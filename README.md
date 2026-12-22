@@ -1,73 +1,42 @@
 # 深空当铺 · 剧情扩展（Plot Expansion）
 
-《深空当铺》（Probably Stolen）的非官方剧情 mod 设计仓库。
+《深空当铺》（Probably Stolen）的非官方剧情 mod 设计仓库：给原版剧情较薄的角色（屠夫、伦警官、通缉犯）补长期剧情与互动，并为买下店铺后的后期提供新目标。
 
-目标：给原版剧情较薄的角色（屠夫、伦警官、通缉犯们）补剧情与长期互动，让玩家为这些关系付出成本，并为买下店铺之后的后期提供新目标。
+> **当前阶段：设计定稿，代码未开始（2026-12-22）**
+> 伦警官线 **v14** 定稿 · 屠夫线定稿 · `src/` 为空 · 游戏内测试未开始
 
-> **当前状态（2026-12-22）**：设计阶段。伦警官线定稿到 **v14**，屠夫线设计定稿；`src/` 尚无代码，游戏内验证尚未开始。
+## 快速入口
 
----
+| 想了解 | 看这里 |
+|---|---|
+| 项目目标、阶段与优先级 | [docs/project-plan.md](docs/project-plan.md) |
+| 伦警官线（v14 完整规则） | [docs/character/len.md](docs/character/len.md) |
+| 屠夫线（来访、委托、举报后三阶段） | [docs/character/butcher.md](docs/character/butcher.md) |
+| 乔治奥 / 索耶 / 埃莉诺 / 杰克逊 | [docs/character/others.md](docs/character/others.md) |
+| 第几天发生什么 | [docs/story/timeline.md](docs/story/timeline.md) |
+| 可视化流程图（离线单文件） | [docs/story/story-flow.html](docs/story/story-flow.html) · [读图说明](docs/story/story-flow.md) |
+| 好感 / 成瘾 / 越界等数值 | [docs/systems/variables.md](docs/systems/variables.md) |
+| 角色、剧情之间的依赖与冲突 | [docs/systems/dependencies.md](docs/systems/dependencies.md) |
+| 已定决定、待定事项、已撤回方案 | [docs/decisions/decisions.md](docs/decisions/decisions.md) |
+| 游戏内验证进度 | [tests/test-log.md](tests/test-log.md) |
+| 改动记录 | [CHANGELOG.md](CHANGELOG.md) |
 
-## 目录结构
+## 目录
 
 ```
-Plot-Expansion/
-├── README.md
-├── CHANGELOG.md                 # 每次改动的记录
-├── docs/                        # 设计资料（不是待执行代码）
-│   ├── project-plan.md          # 目标、阶段、优先级、风险
-│   ├── character/
-│   │   ├── len.md               # 伦警官线：完整玩法与数值
-│   │   ├── butcher.md           # 屠夫线：来访、委托、举报后三阶段
-│   │   └── others.md            # 乔治奥 / 索耶 / 埃莉诺 / 杰克逊（配角）
-│   ├── story/
-│   │   ├── story-flow.md        # 流程图说明（怎么读、怎么改）
-│   │   ├── story-flow.html      # 剧情流程图本体（单文件，离线可用）
-│   │   └── timeline.md          # 原版日程 + Mod 排期总表
-│   ├── systems/
-│   │   ├── variables.md         # 全局变量与数值定义（好感 / 成瘾 / 越界……）
-│   │   └── dependencies.md      # 角色、剧情、系统之间的依赖与冲突
-│   └── decisions/
-│       └── decisions.md         # 已定决定、待定事项、已撤回方案
-├── src/                         # 实际进入游戏的 Mod 源码（目前为空）
-└── tests/                       # 游戏内验证记录
-    └── test-log.md
+docs/    设计资料（策划可读，不含实现细节）
+src/     实际进入游戏的 mod 源码（目前为空）
+tests/   游戏内验证记录
 ```
 
 ## 四条原则
 
-1. **`docs/` 是设计资料，不是待执行的代码。** 写“玩家会看到什么、数值怎么算”，不写类名、方法名、字段名。
+1. **`docs/` 是设计资料，不是待执行的代码。** 写“玩家看到什么、数值怎么算”，不写类名、方法名、字段名。
 2. **`src/` 是真正进入游戏的内容。** 只有能编译、能加载、进过游戏的代码才放这里。
-3. **`tests/` 用来记录哪些内容已经在游戏里验证过。** 没在游戏里跑过的，不算验证。
-4. **`docs/decisions/decisions.md` 记录已经做出的决定。** 已定条目不要反复推翻；要改，就新增一条并把旧条标为已撤回。
-
-## 文档怎么读
-
-- 想知道**项目要做什么、先做什么** → `docs/project-plan.md`
-- 想知道**伦警官怎么设计** → `docs/character/len.md`；数值细节查 `docs/systems/variables.md`
-- 想知道**屠夫怎么设计** → `docs/character/butcher.md`
-- 想知道**某个事件落在第几天** → `docs/story/timeline.md`
-- 想看**可视化流程** → 用浏览器打开 `docs/story/story-flow.html`
-- 想知道**哪些已经拍板、哪些还没定** → `docs/decisions/decisions.md`
-
-## 当前进度
-
-| 模块 | 状态 |
-|---|---|
-| 伦警官线 | 设计 **v14 定稿**；流程图 21 泳道 / 182 节点 / 165 边；`lun` 泳道 51 卡（白线 A 行 15 / 说明中行 20 / 灰线 B 行 16）。内容见 `len.md`，排期见 `timeline.md` |
-| 屠夫线 | 设计定稿：来访与 7 件委托、举报后三阶段；尚未进最终流程图（流程图里为早期版本） |
-| 通缉犯扩展 / 贝利线 | 方向已定，未细化 |
-| 混乱值 | 先埋点，后启用；方案见项目计划 |
-| 第二章 · 霍尔特 | 只写细纲，不实现 |
-| 代码 / 游戏内测试 | 未开始 |
-
-## 待定事项
-
-统一收在 `docs/decisions/decisions.md` 末尾「待定」一节，包括：⑦ 屠夫巡逻日、⑥「不卖武器」判定、盘查预警台词是否改数值、越权成瘾品口径、伦误事致亡事件、三项服务演出细节、交违禁品 500 累计细则、屠夫断电损失方案。
+3. **`tests/` 记录哪些内容已经在游戏里验证过。** 没在游戏里跑过的，不算验证。
+4. **`decisions.md` 记录已经做出的决定。** 已定的不要反复推翻；要改就新增一条，把旧条标为已撤回。
 
 ## 修改约定
 
-- 改设定 / 数值：先改 `decisions.md`（如推翻旧结论）与对应角色 / 系统文档，再改 `story-flow.html`，最后更新 `CHANGELOG.md`。
-- 流程图有可视化编辑器：在浏览器打开后直接改，改动保存在浏览器本地；导出新版本时整份替换 `docs/story/story-flow.html`。
-- 新设计进文档前，先确认不会悄悄推翻 `decisions.md` 里的已定条目。
-- 涉及代码后：`tests/test-log.md` 只记“在游戏里实际看到过”的结果；没跑过的项保持「未验证」。
+- 改设定：同步改对应文档、`decisions.md`（若推翻旧结论）与 `CHANGELOG.md`；改流程图时整份替换 `docs/story/story-flow.html`。
+- `docs/` 保持不含实现细节；流程图在浏览器里的编辑只存在本地，导出后覆盖文件才算落库。

@@ -1,0 +1,37 @@
+# ── 通用 / 系统 ──────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── 编辑器 / IDE ─────────────────────────────
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+
+# ── Mod 构建产物（.NET / Unity）──────────────
+src/**/bin/
+src/**/obj/
+src/**/*.dll
+src/**/*.pdb
+src/**/*.cache
+*.csproj.user
+
+# ── 本地工具 / 反编译 / 原始游戏材料 ─────────
+# 原版程序集、反汇编转储、本地化 dump 不纳入仓库
+probe/
+*.il
+*.bytes
+Assembly-CSharp*.dll
+
+# ── 浏览器测试配置 / 截图（仅测试用）─────────
+_edgeprof*/
+_edge_tmp*/
+*.log
+_flow_shot_*.png
+
+# ── 临时文件 ─────────────────────────────────
+*.tmp
+*.bak
+~$*

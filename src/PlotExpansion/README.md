@@ -7,21 +7,25 @@
 - 官方 `IMod` 入口：`Main.cs`（只做初始化、日志、注销）。
 - `manifest.xml`：模组 ID `plot_expansion`、程序集 `PlotExpansion.dll`、游戏版本 `1.0.1`（本机 1.0.1.5）。
 - F9 调试面板：`DebugPanel.cs`（3 个只读/测试按钮，不修改任何游戏数据）。
-- 构建后自动把 DLL 与 `manifest.xml` 复制到 `E:\SteamLibrary\steamapps\common\Probably Stolen\Mods\PlotExpansion\`。
+- 构建后自动把 DLL 与 `manifest.xml` 复制到 `<游戏安装目录>\Mods\PlotExpansion\`。
 - **不包含**任何伦警官剧情、顾客、对话、存档字段或交易逻辑（M1 起再加）。
 
 ## 构建
 
-需要 .NET SDK（8 或更高；本工程验证用 10.0）。本机已装到用户目录 `C:\Users\garsbary\.dotnet`，需先加入 PATH 或直接用完整路径：
+需要 .NET SDK（8 或更高；本工程验证用 10.0）、Windows 与通过 Steam 正常安装的《深空当铺》。**仓库不包含游戏原版 DLL，也不包含任何本机绝对路径。**
+
+1. 准备本机游戏目录配置（二选一）：
+   - 复制同目录的 `local.props.example` 为 `local.props`（已在 `.gitignore` 中排除，不会被提交），把 `GameDir` 改成你的游戏安装目录；
+   - 或者不建文件，构建时传参：`-p:GameDir="X:\...\Probably Stolen"`。
+2. 在工程目录执行：
 
 ```powershell
-$env:PATH = "C:\Users\garsbary\.dotnet;" + $env:PATH
-cd "C:\Users\garsbary\WorkBuddy\2026-11-19-23-31-47\Plot-Expansion\src\PlotExpansion"
 dotnet build -c Release
 ```
 
-- 若游戏不在 E 盘默认位置：加 `-p:GameDir="你的游戏目录"`。
-- 产物：`bin\Release\netstandard2.1\PlotExpansion.dll`，同时已复制到游戏 `Mods\PlotExpansion\`。
+- 产物：`bin\Release\netstandard2.1\PlotExpansion.dll`，同时已自动复制到 `<游戏安装目录>\Mods\PlotExpansion\`。
+- 只想验证编译、不写入游戏目录时加 `-p:SkipModInstall=true`（例如游戏正在运行或 CI 场景）。
+- 编译缓存（`bin\`、`obj\`）与 `local.props` 均不纳入版本管理。
 
 ## 进入游戏验证（M0）
 
@@ -36,6 +40,6 @@ dotnet build -c Release
 
 ## 测试纪律
 
-- 不动正式存档：测试前先备份 `C:\Users\garsbary\AppData\LocalLow\Questing Goose Studio\Probably Stolen\` 下的存档文件，或新建一个专门测试档。
+- 不动正式存档：测试前先备份存档目录（Windows 下为 `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\`）下的存档文件，或新建一个专门测试档。
 - 不改原版游戏文件：本工程只写 `Mods\PlotExpansion\`，不改 `Managed`、`resources` 等。
 - 所有测试结论记录在仓库 `tests/test-log.md`。

@@ -10,6 +10,7 @@
 | 想了解 | 看这里 |
 |---|---|
 | 项目目标、阶段与优先级 | [docs/project-plan.md](docs/project-plan.md) |
+| 伦警官线 v0.1 实现规格与开发计划 | [docs/specs/len-v0.1-implementation-spec.md](docs/specs/len-v0.1-implementation-spec.md) |
 | 伦警官线（v14 完整规则） | [docs/character/len.md](docs/character/len.md) |
 | 屠夫线（来访、委托、举报后三阶段） | [docs/character/butcher.md](docs/character/butcher.md) |
 | 乔治奥 / 索耶 / 埃莉诺 / 杰克逊 | [docs/character/others.md](docs/character/others.md) |
@@ -25,7 +26,7 @@
 ## 目录
 
 ```
-docs/    设计资料（策划可读，不含实现细节）
+docs/    设计资料（策划可读，不含实现细节）与程序实现规格（docs/specs/）
 src/     实际进入游戏的 mod 源码（M0：PlotExpansion 工程骨架）
 tests/   游戏内验证记录
 ```

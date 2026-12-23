@@ -4,15 +4,26 @@
     Plot Expansion · 伦警官线
     M0 目标：可编译、可被游戏加载、可打印日志、可在 F9 看到调试面板。
     本工程不包含任何伦警官剧情、存档或对话实现（M1 起再逐步加入）。
+
+    游戏安装目录不进仓库：本机路径写在同目录的 local.props（不提交），
+    也可用命令行覆盖：dotnet build -c Release -p:GameDir="X:\...\Probably Stolen"
+    模板见 local.props.example。
   -->
+  <Import Project="local.props" Condition="Exists('local.props')" />
+
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>PlotExpansion</AssemblyName>
     <RootNamespace>PlotExpansion</RootNamespace>
     <Nullable>disable</Nullable>
-    <!-- 游戏安装目录；换机器或换盘时可覆盖：dotnet build -c Release -p:GameDir="X:\...\Probably Stolen" -->
-    <GameDir Condition="'$(GameDir)' == ''">E:\SteamLibrary\steamapps\common\Probably Stolen</GameDir>
+  </PropertyGroup>
+
+  <Target Name="CheckGameDir" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(GameDir)' == ''" Text="未找到游戏安装目录：请复制 local.props.example 为 local.props 并填写 GameDir，或用 -p:GameDir=&quot;...&quot; 指定。" />
+  </Target>
+
+  <PropertyGroup>
     <ManagedDir>$(GameDir)\Probably Stolen_Data\Managed</ManagedDir>
     <ModInstallDir>$(GameDir)\Mods\PlotExpansion</ModInstallDir>
   </PropertyGroup>
@@ -41,8 +52,9 @@
     <None Include="manifest.xml" CopyToOutputDirectory="Never" />
   </ItemGroup>
 
-  <!-- 每次 Build 后自动安装到游戏 Mods\PlotExpansion\；不会修改原版文件 -->
-  <Target Name="InstallMod" AfterTargets="Build">
+  <!-- 每次 Build 后自动安装到游戏 Mods\PlotExpansion\；不会修改原版文件。
+         游戏正在运行或只验证编译时用：dotnet build -c Release -p:SkipModInstall=true -->
+  <Target Name="InstallMod" AfterTargets="Build" Condition="'$(SkipModInstall)' != 'true'">
     <MakeDir Directories="$(ModInstallDir)" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModInstallDir)" />
     <Copy SourceFiles="@(ModFile)" DestinationFiles="@(ModFile->'$(ModInstallDir)\%(RecursiveDir)%(Filename)%(Extension)')" Condition="Exists('%(ModFile.FullPath)')" />

@@ -18,6 +18,7 @@
 | M0-04 | F9 调试面板与 3 个按钮 | 工程 | 通过 | 1.0.1.5 / 2026-12-23 | Special → `Plot Expansion · M0` → 「状态」「测试」两列；打印模组信息（ID `plot_expansion` / 名称 / 0.1.0 / 游戏 1.0.1.5）、打印当前日期（`D27`）、写一条测试日志（`2026-12-23 20:37:16`）；截图 `m0-f9-panel.png`、`m0-f8-logs.png` |
 | M0-05 | `mod-scan plot_expansion` | 工程 | 通过 | 1.0.1.5 / 2026-12-23 | `author: "garsbary"`、`game versions: 1.0.1 (covers 1.0.1.5)`、`assemblies: PlotExpansion.dll`、`methods scanned: 18`、`declared: none`、`detected: none`、`manifest covers everything detected`；截图 `m0-mod-scan.png` |
 | M0-06 | 测试不改正式存档 | 工程 | 通过 | 2026-12-23 | 测试前备份整个存档目录，退出后还原；逐文件 SHA256 与测试前完全一致（`RESTORE_VERIFIED_IDENTICAL`） |
+| M0-07 | 去本机路径重构后重新编译（`local.props` + `SkipModInstall`） | 工程 | 通过 | 1.0.1.5 / 2026-12-23 | 0 警告 0 错误；仅改工程配置，未改 C# 源码；新产物 SHA256 `c02bbaf8…3afc37cbf`；游戏运行中未覆盖已部署副本（仍为 M0 实机验证版 `30eb7e34…21603d90`） |
 
 ## 一、地基
 

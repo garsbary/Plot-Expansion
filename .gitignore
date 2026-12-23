@@ -31,7 +31,24 @@ _edge_tmp*/
 *.log
 _flow_shot_*.png
 
-# ── 临时文件 ─────────────────────────────────
+# ── 本机私有配置 / 凭据（绝不入库）───────────
+local.props
+*.local.props
+.env
+.env.*
+*.token
+*.key
+*.pem
+*.pfx
+id_rsa*
+id_ed25519*
+secrets.json
+*.secrets
+.ssh/
+
+# ── 临时文件 / 压缩包 ────────────────────────
 *.tmp
 *.bak
 ~$*
+*.zip
+*.7z

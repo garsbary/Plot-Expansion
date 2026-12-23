@@ -7,6 +7,25 @@
 
 ---
 
+## [0.1.0 · M0 · repo] · 2026-12-23 · 仓库整理：归档实现规格，移除本机路径与凭据风险
+
+### 文档
+- 新增 `docs/specs/len-v0.1-implementation-spec.md`：审核通过的《伦警官线 v0.1 实现规格与开发计划》（含 2026-12-23 的 11 条决议、Spike S-01 验证方案、M0–M11 开发顺序；归档时脱敏本机路径）。
+- `README.md`：快速入口加入实现规格；`docs/` 说明改为含规格。
+- `docs/story/story-flow.html`：删除保存时生成的 `file:///C:/...` 注释行。
+
+### 工程配置
+- `PlotExpansion.csproj`：移除硬编码的游戏安装路径；游戏目录改为读取被忽略的 `local.props`（或 `-p:GameDir=...`），缺失时给出明确报错；新增 `-p:SkipModInstall=true` 仅编译开关。
+- 新增 `src/PlotExpansion/local.props.example`（模板，入库）；`local.props`（本机真实路径，不提交）。
+- `src/PlotExpansion/README.md`：构建与存档路径改为通用写法，补充 `local.props` 准备步骤。
+- `.gitignore`：新增本地配置与凭据排除（`local.props`、`.env*`、`*.key`、`*.pem`、`id_rsa*`、`id_ed25519*`、`secrets.json` 等）。
+
+### 验证
+- `dotnet build -c Release -p:SkipModInstall=true`（.NET SDK 10.0.405）：0 警告 0 错误；产物 `PlotExpansion.dll` SHA256 `c02bbaf875291daba92eab64b130618a5988da4439f41c422bf04a3dafc37cbf`。
+- 未改任何 C# 源码；原版游戏文件与正式存档未改动；游戏运行期间未覆盖已部署 DLL。
+
+---
+
 ## [0.1.0 · M0] · 2026-12-23 · 工程骨架（可加载、可日志、可 F9）
 
 ### 新增代码（`src/PlotExpansion/`）

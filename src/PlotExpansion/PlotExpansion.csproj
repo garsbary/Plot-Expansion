@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Plot Expansion · 伦警官线
+    M0 目标：可编译、可被游戏加载、可打印日志、可在 F9 看到调试面板。
+    本工程不包含任何伦警官剧情、存档或对话实现（M1 起再逐步加入）。
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>PlotExpansion</AssemblyName>
+    <RootNamespace>PlotExpansion</RootNamespace>
+    <Nullable>disable</Nullable>
+    <!-- 游戏安装目录；换机器或换盘时可覆盖：dotnet build -c Release -p:GameDir="X:\...\Probably Stolen" -->
+    <GameDir Condition="'$(GameDir)' == ''">E:\SteamLibrary\steamapps\common\Probably Stolen</GameDir>
+    <ManagedDir>$(GameDir)\Probably Stolen_Data\Managed</ManagedDir>
+    <ModInstallDir>$(GameDir)\Mods\PlotExpansion</ModInstallDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(ManagedDir)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- 随模组一起安装的非 DLL 文件（manifest 必带；以后有新资源再加） -->
+  <ItemGroup>
+    <ModFile Include="manifest.xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="manifest.xml" />
+    <None Include="manifest.xml" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+
+  <!-- 每次 Build 后自动安装到游戏 Mods\PlotExpansion\；不会修改原版文件 -->
+  <Target Name="InstallMod" AfterTargets="Build">
+    <MakeDir Directories="$(ModInstallDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModInstallDir)" />
+    <Copy SourceFiles="@(ModFile)" DestinationFiles="@(ModFile->'$(ModInstallDir)\%(RecursiveDir)%(Filename)%(Extension)')" Condition="Exists('%(ModFile.FullPath)')" />
+    <Message Importance="high" Text="PlotExpansion 已安装到：$(ModInstallDir)" />
+  </Target>
+
+</Project>

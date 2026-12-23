@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest>
+  <ID>plot_expansion</ID>
+  <Name>Plot Expansion</Name>
+  <Author>garsbary</Author>
+  <ModVersion>0.1.0</ModVersion>
+  <Description>《深空当铺》剧情扩展模组 · 伦警官线（M0 工程骨架，开发中）。</Description>
+  <GameVersions>
+    <Version>1.0.1</Version>
+  </GameVersions>
+  <Prerequisites />
+  <!-- 游戏只加载这里列出的 DLL；其余文件不参与加载 -->
+  <Assemblies>
+    <Assembly>PlotExpansion.dll</Assembly>
+  </Assemblies>
+  <!-- M0 只使用官方接口与游戏自身类型，不声明任何额外能力 -->
+  <Capabilities />
+</Manifest>

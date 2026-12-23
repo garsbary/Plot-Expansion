@@ -7,6 +7,31 @@
 
 ---
 
+## [0.1.0 · M0] · 2026-12-23 · 工程骨架（可加载、可日志、可 F9）
+
+### 新增代码（`src/PlotExpansion/`）
+- `PlotExpansion.csproj`：`netstandard2.1` 工程，引用游戏 `Assembly-CSharp.dll` / `UnityEngine*.dll`（不复制进包）；构建后自动复制 DLL 与 `manifest.xml` 到 `Mods\PlotExpansion\`（不改原版文件）。
+- `manifest.xml`：ID `plot_expansion`、名称 `Plot Expansion`、版本 `0.1.0`、适用 `1.0.1`、无额外能力、程序集 `PlotExpansion.dll`。
+- `Main.cs`：`IMod` 入口，只做 `Init` / `OnEnable` / `OnDisable` 日志与注册/注销调试面板；无顾客、无对话、无存档、无交易。
+- `DebugPanel.cs`：F9 独立面板「Plot Expansion · M0」，两列「状态」「测试」：打印模组信息、打印当前日期（只读 `StoreStation.GetDayCounter()`）、写一条测试日志。
+- `README.md`：构建、部署、游戏内验证与测试纪律。
+- `tests/screenshots/`：M0 实机截图 4 张。
+
+### 验证（2026-12-23，游戏 1.0.1.5 / buildid 27316719）
+- `dotnet build -c Release`（.NET SDK 10.0.405）：成功，0 警告 0 错误；DLL `7680` 字节，SHA256 `30eb7e347703523a3a02c92376d1b7d47de1cba2b96b20e40bbb3f321603d90`。
+- 模组菜单：`Plot Expansion / garsbary / 0.1.0 / 适用 1.0.1 / 权限：无`，激活并重启后正常加载。
+- F8 日志：`Init`、`OnEnable：加载成功，游戏版本=1.0.1.5`、`F9 调试面板已注册`、`[ModLoader] Initialized`、退出时 `OnDisable`；无 Error。
+- F9 面板与 3 个按钮全部成功；打印当前日期得到 `D27`。
+- `mod-scan plot_expansion`：`methods scanned: 18`，`declared: none`，`detected: none`，`manifest covers everything detected`，无拒绝/警告项。
+- 测试存档隔离：原 D27 测试用存档目录测试前备份、退出后还原，逐文件 SHA256 与测试前一致。
+
+### 文档 / 命名同步
+- 越界命名统一：`addictionTier`（成瘾档，0–3）与 `dailyExposureRate`（每日越界增量，0/1/1.5/2）区分；公式统一 **`E = V + 5 × dailyExposureRate`**。同步 `tests/test-log.md` 与仓库 `docs/` 中公式。
+- 规格新增/固化 Spike S-01 验证安排与备用方案（同客户切换 / 同日连续子来访 / 对话回调直收）；**M0 不实现**，M2 才做最小验证。
+- `tests/test-log.md`：新增 M0-01–M0-06 全通过；T-01 置「通过」。
+
+---
+
 ## [v14] · 2026-12-21 · 伦警官线：周五三段式 + 服务重做 + 越界公式
 
 ### 周五到访改为三段

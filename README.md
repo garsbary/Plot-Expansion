@@ -2,8 +2,8 @@
 
 《深空当铺》（Probably Stolen）的非官方剧情 mod 设计仓库：给原版剧情较薄的角色（屠夫、伦警官、通缉犯）补长期剧情与互动，并为买下店铺后的后期提供新目标。
 
-> **当前阶段：设计定稿，代码未开始（2026-12-22）**
-> 伦警官线 **v14** 定稿 · 屠夫线定稿 · `src/` 为空 · 游戏内测试未开始
+> **当前阶段：M0 工程骨架完成（2026-12-23）**
+> 伦警官线 **v14** 定稿 · 屠夫线定稿 · `src/PlotExpansion/` 可编译可加载（仅日志 + F9 面板，无剧情） · 游戏内验证见 `tests/test-log.md`
 
 ## 快速入口
 
@@ -19,13 +19,14 @@
 | 角色、剧情之间的依赖与冲突 | [docs/systems/dependencies.md](docs/systems/dependencies.md) |
 | 已定决定、待定事项、已撤回方案 | [docs/decisions/decisions.md](docs/decisions/decisions.md) |
 | 游戏内验证进度 | [tests/test-log.md](tests/test-log.md) |
+| M0 工程与构建说明 | [src/PlotExpansion/README.md](src/PlotExpansion/README.md) |
 | 改动记录 | [CHANGELOG.md](CHANGELOG.md) |
 
 ## 目录
 
 ```
 docs/    设计资料（策划可读，不含实现细节）
-src/     实际进入游戏的 mod 源码（目前为空）
+src/     实际进入游戏的 mod 源码（M0：PlotExpansion 工程骨架）
 tests/   游戏内验证记录
 ```
 

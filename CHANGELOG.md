@@ -7,6 +7,25 @@
 
 ---
 
+## [0.1.0 · M1-A] · 2026-12-24 · 数据模型、纯函数规则与离线单元测试（待验收）
+
+### 新增代码
+- `src/PlotExpansion/Core/LunState.cs`：§5.1 统一状态表数据模型与默认值（含 `Opportunity`、`PendingReport`、`VisitSnapshot`、`StashDelivery`、`InspectionState`、`RoutineReviewState`、`ReviewFlags` 与阶段/分线/机会状态常量）。纯 C#，不访问游戏对象或存档。
+- `src/PlotExpansion/Core/LunRules.cs`：纯函数规则层——`GetAddictionTier` / `GetDailyExposureRate` 分开命名；`ExpectedExposure`（`E = V + 5 × dailyExposureRate`）与 `IsInspectionTriggered`（`V ≥ 30 || E ≥ 30`）；`AddExposure` / `ApplyDailyExposureTick`；`ApplyFavorDelta` / `GainWeeklyFavor`（每周 +20 上限，晋升 +20 不受上限）；`TryAccrueAddiction` / `AddAddictionReduction` / `CommitPendingAddiction`（三来源合计 +3、结算 0–12、归 0 回白并置感谢）；`CalculateRank` / `CompleteOpportunity`（1..6，⑦ 不参与）；服务扣费表与越权 `50 × 越级等级`。
+- `tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`、`Program.cs`：零外部框架的离线单测控制台工程（`net10.0`），链接 `Core/LunState.cs` 与 `Core/LunRules.cs`；8 组 192 条断言，逐条输出输入/期望/实际，失败退出码 1。
+
+### 配套
+- `.gitignore`：新增 `tests/**/bin/`、`tests/**/obj/`。
+- `docs/plans/m1-implementation-plan.md`：状态改为已确认、按 M1-A / M1-B / M1-C 分批；补充四项特别注意与提交要求。
+- `tests/reports/m1-a/`：批次报告与本批原始编译/测试输出（`report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt`）。
+
+### 验证（离线，未进入游戏）
+- 游戏工程 `dotnet build src/PlotExpansion/PlotExpansion.csproj -c Release -p:SkipModInstall=true`：0 警告 0 错误，退出码 0；产物 DLL 21,504 字节，SHA256 `942b90daa78d933de73a49ee8b0e6b4388b697a3ec50e20b4a9644eab1fb1172`。因 `SkipModInstall=true`，游戏 `Mods\PlotExpansion\` 中仍为 M0 版 DLL（`81e6524e…793260c46`），未部署。
+- 测试工程 `dotnet build`：0 警告 0 错误；`dotnet run -c Release --no-build`：PASS 192 / FAIL 0，退出码 0（首次运行 190/192 为两条期望字符串格式 `0/0` vs `0/0.0`，仅改测试期望后复跑全过）。
+- 未修改 `Main.cs`、`DebugPanel.cs`、`PlotExpansion.csproj`、`manifest.xml`、规格与设计数值；未启动游戏、未接触存档；`mod-scan` 与游戏内验证留 M1-C；M1 整体未完成、未验收。
+
+---
+
 ## [0.1.0 · M1 · plan] · 2026-12-23 · 归档 M1 实施计划（待确认）
 
 - 新增 `docs/plans/m1-implementation-plan.md`：M1「存档与规则内核」的现状检查（M0 已有内容与缺口）、预计新增/修改文件、§5.1 数据结构、纯函数规则层、读档/坏档保护/会话防护、F9 调试面板、离线单测与游戏内验收方案、本阶段明确不做范围。状态：待用户确认，尚未开始编码。

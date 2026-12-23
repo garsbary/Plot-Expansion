@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Plot Expansion · 离线单元测试（M1-A）
+    不依赖游戏运行、不引用游戏 DLL、不写任何存档。
+    直接链接 src/PlotExpansion/Core 下的纯 C# 源码进行编译测试。
+    运行：在 tests/PlotExpansion.Tests 目录执行 dotnet run -c Release
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>PlotExpansion.Tests</AssemblyName>
+    <RootNamespace>PlotExpansion.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\PlotExpansion\Core\LunState.cs" Link="Core\LunState.cs" />
+    <Compile Include="..\..\src\PlotExpansion\Core\LunRules.cs" Link="Core\LunRules.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,197 @@
+using System.Collections.Generic;
+
+namespace PlotExpansion.Core
+{
+    /// <summary>
+    /// 伦警官线自有存档状态（v0.1）。
+    /// 字段名与含义严格对应实现规格 §5.1「统一状态表」；只是内存数据模型，
+    /// 不读写存档、不访问任何游戏对象。JSON 序列化与校验在 M1-B（LunStateCodec）实现。
+    /// </summary>
+    public sealed class LunState
+    {
+        /// <summary>当前状态版本号（§5.1 `schema` 默认 1）。</summary>
+        public const int CurrentSchema = 1;
+
+        /// <summary>v0.1 只有六个晋升机会（①–⑥）；⑦ 不加入（Q-04），留作以后扩展。</summary>
+        public const int OpportunityCount = 6;
+
+        /// <summary>预留字段 `patrolOpp7` 的默认文本（不读写、不参与计算）。</summary>
+        public const string DefaultPatrolOpp7 = "disabled";
+
+        /// <summary>状态版本；以后迁移用。</summary>
+        public int Schema { get; set; } = CurrentSchema;
+
+        /// <summary>阶段：`pre`（D11–D23，原版成瘾为准）/ `post`（D23 后，本 mod 接管）。</summary>
+        public string Phase { get; set; } = LunPhases.Pre;
+
+        /// <summary>分线：空（未定线）/ `white` / `grey`。</summary>
+        public string Line { get; set; } = LunLines.Unset;
+
+        /// <summary>好感（0–100，初始 0，Q-01）。</summary>
+        public int Favor { get; set; }
+
+        /// <summary>本 mod 的成瘾值（0–12；D23 后接管）。</summary>
+        public int Addiction { get; set; }
+
+        /// <summary>越界值（0–30，最小步长 0.5）。</summary>
+        public double Exposure { get; set; }
+
+        /// <summary>每日越界 tick 冻结到哪一天（清查周三结束日）；0 = 未冻结。</summary>
+        public int FrozenUntilDay { get; set; }
+
+        /// <summary>当前警衔 0–5；= min(5, 机会 1..6 中 `done` 的数量)。</summary>
+        public int Rank { get; set; }
+
+        /// <summary>晋升机会 1..6（数组下标 0..5 依次对应机会 ①..⑥）；默认全部 locked、day=0。</summary>
+        public Opportunity[] Opps { get; set; } = CreateDefaultOpps();
+
+        /// <summary>待下周五开场解释的晋升：`{oppId, weekday}`；默认 null。</summary>
+        public PendingReport PendingReport { get; set; }
+
+        /// <summary>上次周五定访日；0 = 还没有定访。</summary>
+        public int LastVisitDay { get; set; }
+
+        /// <summary>当前进行中的到访快照；默认 null，来访结束清空。</summary>
+        public VisitSnapshot Visit { get; set; }
+
+        /// <summary>本次对话中累计、等对话结束才并入 `addiction` 的增减。</summary>
+        public int PendingAddictionDelta { get; set; }
+
+        /// <summary>上次灰线已治好回白，下次周五开场补“戒瘾感谢”。</summary>
+        public bool ThanksPending { get; set; }
+
+        /// <summary>盘查替换已说好、尚未消耗。</summary>
+        public bool InspectionReplaceArmed { get; set; }
+
+        /// <summary>证据消除生效日（次日）；0 = 无待生效。</summary>
+        public int EvidenceRemoveDay { get; set; }
+
+        /// <summary>待投递的物资（L3 / L5）；周一执行后移除。</summary>
+        public List<StashDelivery> StashDeliveries { get; set; } = new List<StashDelivery>();
+
+        /// <summary>晋升③累计价值；只增不减、不过期、不设上限（Q-08）。</summary>
+        public int ContrabandTotal { get; set; }
+
+        /// <summary>内部清查对象（triggeredDay / paperDay / auditorDay / status / result / bountyPaid）；默认 null。</summary>
+        public InspectionState Inspection { get; set; }
+
+        /// <summary>例行评查对象（scheduledDay / done / result / applied）；默认 null。</summary>
+        public RoutineReviewState RoutineReview { get; set; }
+
+        /// <summary>评查后的后续台词标记；默认 null。</summary>
+        public ReviewFlags ReviewFlags { get; set; }
+
+        /// <summary>⑦ 预留字段：v0.1 不读写、不加入、不计错过（Q-04），保持 `disabled`。</summary>
+        public string PatrolOpp7 { get; set; } = DefaultPatrolOpp7;
+
+        /// <summary>误事致死触发占位；v0.1 只写标志与日志，不做事件本体（Q-10）。</summary>
+        public bool DeathPending { get; set; }
+
+        /// <summary>致死占位：当前是否已死（v0.1 不自动写、不自动断线）。</summary>
+        public bool LunDead { get; set; }
+
+        /// <summary>生成一组全新的默认晋升机会（六个，全部 locked / day=0）。</summary>
+        public static Opportunity[] CreateDefaultOpps()
+        {
+            var opps = new Opportunity[OpportunityCount];
+            for (int i = 0; i < opps.Length; i++)
+            {
+                opps[i] = new Opportunity();
+            }
+
+            return opps;
+        }
+    }
+
+    /// <summary>§5.1 晋升机会单项：状态 + 完成日（v0.1 不使用 day=7）。</summary>
+    public sealed class Opportunity
+    {
+        public string State { get; set; } = OpportunityStates.Locked;
+        public int Day { get; set; }
+    }
+
+    /// <summary>§5.1 待下周五开场解释的晋升（一周多件只讲最后一件）。</summary>
+    public sealed class PendingReport
+    {
+        public int OppId { get; set; }
+        public int Weekday { get; set; }
+    }
+
+    /// <summary>§5.1 当前到访快照；每次都从默认值新建，来访结束清空为 null。</summary>
+    public sealed class VisitSnapshot
+    {
+        public int Day { get; set; }
+        public string Kind { get; set; } = "";
+        public string Phase { get; set; } = "";
+        public int RankAtArrival { get; set; }
+        public int TierAtArrival { get; set; }
+        public int FavorAtArrival { get; set; }
+        public bool ServiceUsed { get; set; }
+        public bool ContrabandUsed { get; set; }
+        public bool PurchaseAddiction { get; set; }
+        public bool ContrabandAddiction { get; set; }
+        public bool OverturnAddiction { get; set; }
+        public int WeeklyFavorGained { get; set; }
+    }
+
+    /// <summary>§5.1 待投递物资记录（周一执行后移除）。</summary>
+    public sealed class StashDelivery
+    {
+        public string Kind { get; set; } = "";
+        public int DeliverDay { get; set; }
+        public int PoolVersion { get; set; }
+        public int Seed { get; set; }
+    }
+
+    /// <summary>§5.1 内部清查状态对象。</summary>
+    public sealed class InspectionState
+    {
+        public int TriggeredDay { get; set; }
+        public int PaperDay { get; set; }
+        public int AuditorDay { get; set; }
+        public string Status { get; set; } = "none";
+        public string Result { get; set; } = "";
+        public bool BountyPaid { get; set; }
+    }
+
+    /// <summary>§5.1 例行评查状态对象。</summary>
+    public sealed class RoutineReviewState
+    {
+        public int ScheduledDay { get; set; }
+        public bool Done { get; set; }
+        public string Result { get; set; } = "";
+        public bool Applied { get; set; }
+    }
+
+    /// <summary>§5.1 评查后的后续台词标记。</summary>
+    public sealed class ReviewFlags
+    {
+        public bool LunReviewGood { get; set; }
+        public bool LunReviewWarn { get; set; }
+        public int LunReviewedAtRank { get; set; }
+    }
+
+    /// <summary>§5.1 `phase` 的合法取值。</summary>
+    public static class LunPhases
+    {
+        public const string Pre = "pre";
+        public const string Post = "post";
+    }
+
+    /// <summary>§5.1 `line` 的合法取值（空 = 尚未定线）。</summary>
+    public static class LunLines
+    {
+        public const string Unset = "";
+        public const string White = "white";
+        public const string Grey = "grey";
+    }
+
+    /// <summary>§5.1 晋升机会状态取值。</summary>
+    public static class OpportunityStates
+    {
+        public const string Locked = "locked";
+        public const string Open = "open";
+        public const string Done = "done";
+        public const string Missed = "missed";
+    }
+}

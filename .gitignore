@@ -13,6 +13,8 @@ desktop.ini
 # ── Mod 构建产物（.NET / Unity）──────────────
 src/**/bin/
 src/**/obj/
+tests/**/bin/
+tests/**/obj/
 src/**/*.dll
 src/**/*.pdb
 src/**/*.cache

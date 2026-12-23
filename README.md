@@ -11,6 +11,7 @@
 |---|---|
 | 项目目标、阶段与优先级 | [docs/project-plan.md](docs/project-plan.md) |
 | 伦警官线 v0.1 实现规格与开发计划 | [docs/specs/len-v0.1-implementation-spec.md](docs/specs/len-v0.1-implementation-spec.md) |
+| M1 实施计划（存档与规则内核，待确认） | [docs/plans/m1-implementation-plan.md](docs/plans/m1-implementation-plan.md) |
 | 伦警官线（v14 完整规则） | [docs/character/len.md](docs/character/len.md) |
 | 屠夫线（来访、委托、举报后三阶段） | [docs/character/butcher.md](docs/character/butcher.md) |
 | 乔治奥 / 索耶 / 埃莉诺 / 杰克逊 | [docs/character/others.md](docs/character/others.md) |

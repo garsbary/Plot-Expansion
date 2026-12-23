@@ -23,6 +23,7 @@
 ### 验证
 - `dotnet build -c Release -p:SkipModInstall=true`（.NET SDK 10.0.405）：0 警告 0 错误；产物 `PlotExpansion.dll` SHA256 `c02bbaf875291daba92eab64b130618a5988da4439f41c422bf04a3dafc37cbf`。
 - 未改任何 C# 源码；原版游戏文件与正式存档未改动；游戏运行期间未覆盖已部署 DLL。
+- 游戏关闭后重新部署（`dotnet build -c Release`）：0 警告 0 错误；新 DLL 已写入 `Mods\PlotExpansion\`，编译产物与部署副本一致，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`；以 `-p:Deterministic=true` 连续两次 `-t:Rebuild` 哈希一致。
 
 ---
 

@@ -7,6 +7,19 @@
 
 ---
 
+## [0.1.0 · M1 · docs] · 2026-12-24 · 成瘾规则与每日 tick 修订写入规格（代码待创作者确认）
+
+- 依据创作者 2026-12-24 补充确认（规格 Q-12、`decisions.md` D-51–D-54）：
+  - 成瘾增加：购买环节与上缴环节各为独立 +1 上限（每环节不论多少种/件/不同物品 ID 都只 +1，绝不按 ID 累加；两环节同时触发合计最多 +2）；越权 +1 保留，三源合计最多 +3。
+  - 成瘾减少：赛纳普斯 −10、奥克莫吸 **−1**（原 −2 撤回）；同一次来访同一物品 ID 最多计一次，不同 ID 分别计；去重记录仅属于当前来访、不跨来访。
+  - 增加优先于减少：本次有任一有效正向成瘾增加成交时只结算增加，减少不参与、不抵消、不结转；无增加成交才结算减少；对话结束统一结算并夹 0–12，白线/灰线转换规则不变。
+  - 每日越界 tick：新增 `lastExposureTickDay`（int，默认 0）持久化去重，仅 `day > lastExposureTickDay` 时执行并写回当日（无论是否实际增长）；同日重复/日期回拨不重复加；跨多日只执行一次不补算。
+- 文档更新：`docs/specs/len-v0.1-implementation-spec.md`（§5.1 状态表新增 `lastExposureTickDay`、`pendingAddictionReduction`、`visit.reductionItemIds`，新增「成瘾结算规则」，更新 F-16/F-17/F-27/F-29、U-14/U-20/U-21/U-22、Q-12、T-08、§9/§10 状态）；`docs/systems/variables.md` §1.3/§1.4/§1.6；`docs/decisions/decisions.md`（D-17/D-20/D-22 修订，新增 D-51–D-54 与撤回表）；`docs/character/len.md`；`docs/plans/m1-implementation-plan.md`；`docs/story/story-flow.html`（文字同步，seed JSON 已校验 21 泳道可解析）；工作区根目录同名规格/设定表/总览副本同步。
+- 新增 `docs/plans/m1-addiction-tick-revision-plan.md`：最小代码改动方案（数据结构、`ApplyDailyExposureTick` 水位、按物品 ID 去重、增加优先结算、离线测试清单、预计修改文件、待确认点）。**当前状态：待创作者确认，未修改代码。**
+- **本提交仅文档**：无 `.cs` / 测试代码变更；未重新编译、未重新运行测试、未部署 DLL、未启动游戏、未接触存档（最近一次代码基线仍为 `b41e492`，PASS 204 / FAIL 0）。确认方案后再修订 `LunState.cs` / `LunRules.cs` / `Program.cs`，重新编译并重跑全部离线测试。
+
+---
+
 ## [0.1.0 · M1-A · review] · 2026-12-24 · 复核意见处理：tick 去重方案待确认、减量语义注明、报告行数修正
 
 - `src/PlotExpansion/Core/LunRules.cs`（仅补充 XML 注释，行为未变）：`ApplyDailyExposureTick` 明确调用方契约——同一游戏日最多调用一次，当前不记录当天是否执行，同一天重复调用会重复增加；持久化去重字段（建议 §5.1 增 `lastExposureTickDay`，默认 0）待确认后加入。`AddAddictionReduction` 明确每次实际成交的治疗品各调用一次、同一来访可多次累计（定稿未设每次来访减量次数上限），事件级/单件成交防重复由购买阶段成交调用方负责。

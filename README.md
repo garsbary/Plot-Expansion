@@ -2,8 +2,8 @@
 
 《深空当铺》（Probably Stolen）的非官方剧情 mod 设计仓库：给原版剧情较薄的角色（屠夫、伦警官、通缉犯）补长期剧情与互动，并为买下店铺后的后期提供新目标。
 
-> **当前阶段：M0 工程骨架完成（2026-12-23）**
-> 伦警官线 **v14** 定稿 · 屠夫线定稿 · `src/PlotExpansion/` 可编译可加载（仅日志 + F9 面板，无剧情） · 游戏内验证见 `tests/test-log.md`
+> **当前阶段：M0 工程骨架完成（2026-12-23）；M1 进行中（2026-12-24：M1-A 初版待按成瘾/每日 tick 修订更新并重新验收，M1-B/M1-C 未开始）**
+> 伦警官线 **v14** 定稿（2026-12-24 成瘾规则补充修订） · 屠夫线定稿 · `src/PlotExpansion/` 可编译可加载（仅日志 + F9 面板，无剧情） · 游戏内验证见 `tests/test-log.md`
 
 ## 快速入口
 
@@ -11,7 +11,8 @@
 |---|---|
 | 项目目标、阶段与优先级 | [docs/project-plan.md](docs/project-plan.md) |
 | 伦警官线 v0.1 实现规格与开发计划 | [docs/specs/len-v0.1-implementation-spec.md](docs/specs/len-v0.1-implementation-spec.md) |
-| M1 实施计划（存档与规则内核，待确认） | [docs/plans/m1-implementation-plan.md](docs/plans/m1-implementation-plan.md) |
+| M1 实施计划（存档与规则内核，已确认） | [docs/plans/m1-implementation-plan.md](docs/plans/m1-implementation-plan.md) |
+| M1 成瘾/每日 tick 修订最小代码改动方案（待确认） | [docs/plans/m1-addiction-tick-revision-plan.md](docs/plans/m1-addiction-tick-revision-plan.md) |
 | 伦警官线（v14 完整规则） | [docs/character/len.md](docs/character/len.md) |
 | 屠夫线（来访、委托、举报后三阶段） | [docs/character/butcher.md](docs/character/butcher.md) |
 | 乔治奥 / 索耶 / 埃莉诺 / 杰克逊 | [docs/character/others.md](docs/character/others.md) |

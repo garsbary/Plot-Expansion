@@ -1,6 +1,6 @@
 # 伦警官线 v0.1 · M1 实施计划（存档与规则内核）
 
-> 编写日期：2026-12-23　｜　状态：**已确认（2026-12-24）；按 M1-A / M1-B / M1-C 分批实施（当前 M1-A 待验收）**
+> 编写日期：2026-12-23　｜　状态：**已确认（2026-12-24）；按 M1-A / M1-B / M1-C 分批实施；2026-12-24 成瘾与每日 tick 补充修订已写入规格（§5.1、Q-12、D-51–D-54），最小代码改动方案待创作者确认（M1-A 规则/数据模型待更新并重新验收；M1-B/M1-C 未开始）**
 > 基准：`main` 提交 `fceace7`（M0 工程骨架完成并验证通过，工作区干净）
 > 依据：[实现规格与开发计划](../specs/len-v0.1-implementation-spec.md) §5.1（统一状态表）、§9 M1、§6.2 技术问题（T-06、T-08）、§8.1 Spike S-01
 > 范围：只做 M1「存档与规则内核」。**不制作顾客、对话、日程或伦警官剧情，不提前开发 M2。**
@@ -83,9 +83,9 @@
 顶层 `LunState`（JSON 字段名与规格一致）：
 
 - 存档信息：`schema=1`、`phase="pre"`、`line=""`。
-- 核心数值：`favor=0`（0–100）、`addiction=0`（0–12）、`exposure=0.0`（0–30，步长 0.5）、`frozenUntilDay=0`、`rank=0`（0–5）、`contrabandTotal=0`。
+- 核心数值：`favor=0`（0–100）、`addiction=0`（0–12）、`exposure=0.0`（0–30，步长 0.5）、`frozenUntilDay=0`、`lastExposureTickDay=0`（2026-12-24 新增：每日 tick 持久化去重水位）、`rank=0`（0–5）、`contrabandTotal=0`。
 - 晋升：`opps`（1..6，每项 `{state:"locked", day:0}`，`state` 可为 `locked/open/done/missed`）、`pendingReport`（`oppId`、`weekday`；默认 `null`）。
-- 来访：`lastVisitDay=0`、`visit`（默认 `null`；含 `day/kind/phase/rankAtArrival/tierAtArrival/favorAtArrival/serviceUsed/contrabandUsed/purchaseAddiction/contrabandAddiction/overturnAddiction/weeklyFavorGained`）、`pendingAddictionDelta=0`、`thanksPending=false`、`inspectionReplaceArmed=false`。
+- 来访：`lastVisitDay=0`、`visit`（默认 `null`；含 `day/kind/phase/rankAtArrival/tierAtArrival/favorAtArrival/serviceUsed/contrabandUsed/purchaseAddiction/contrabandAddiction/overturnAddiction/reductionItemIds/weeklyFavorGained`）、`pendingAddictionDelta=0`（正向增加）、`pendingAddictionReduction=0`（待结算成瘾减少，正整数；2026-12-24 新增）、`thanksPending=false`、`inspectionReplaceArmed=false`。
 - 后续里程碑预留：`evidenceRemoveDay=0`、`stashDeliveries=[]`（`kind/deliverDay/poolVersion/seed`）、`inspection`（`triggeredDay/paperDay/auditorDay/status/result/bountyPaid`）、`routineReview`（`scheduledDay/done/result/applied`）、`reviewFlags`（`lunReviewGood/lunReviewWarn/lunReviewedAtRank`）、`patrolOpp7="disabled"`、`deathPending=false`、`lunDead=false`。
 
 存储键（按 §5.1 原文）：
@@ -95,9 +95,9 @@
 
 - **成瘾档/每日增量**：`GetAddictionTier`：0→0，1–4→1，5–8→2，9–12→3；`GetDailyExposureRate`：0→0，1→1，2→1.5，3→2。两者分开命名，不用 `d`。
 - **越界与清查判定**：`ExpectedExposure(V, tier) = V + 5 × dailyExposureRate`；`IsInspectionTriggered(V, tier) = V ≥ 30 || E ≥ 30`（含 `E=30`）；`AddExposure` 限定 0–30、按 0.5 步长。
-- **每日越界 tick（纯函数）**：仅 `line=="grey"`、`phase=="post"`、`day > frozenUntilDay` 时加 `dailyExposureRate`；白线不涨；冻结日（含周三）不涨。
+- **每日越界 tick（纯函数，2026-12-24 修订）**：仅 `day > lastExposureTickDay` 时执行当日处理，且处理完无条件写 `lastExposureTickDay = day`；处理条件为 `line=="grey"`、`phase=="post"`、`day > frozenUntilDay` 时加 `dailyExposureRate`；白线/pre/冻结日/已达 30 不涨但同样写回当日水位；同一游戏日重复调用或日期回拨忽略；跨多日只按传入当天执行一次。
 - **好感**：`ApplyFavorDelta` 夹 0–100；`GainWeeklyFavor` 对购买/交违禁品这类每周增长封顶 ±20（`weeklyFavorGained`），实际只计成功增加的部分；晋升 +20 不受周上限；服务扣费单独按目标等级查表（2 级 −10/+1、3 级 −20/+2、4 级 −30/+3、5 级 −40/+4；越权另计 `50 × 越级等级`，只提供查表，不做服务流程）。
-- **成瘾**：`TryAccrueAddiction` 仅允许购买/交违禁品/越权三个正向来源各一次、合计最多 +3，先累计到 `pendingAddictionDelta`；`AddAddictionReduction` 记录负向（治疗药）；`CommitPendingAddiction` 在对话结束时夹 0–12 并入 `addiction` 并清零 pending。
+- **成瘾（2026-12-24 修订）**：`TryAccrueAddiction` 仍按购买/上缴/越权三来源各记一次（购买环节 +1、上缴环节 +1 为两个独立上限、合计 +2；越权 +1；三源合计最多 +3），购买与上缴不按物品数量/不同 ID 累加；`pendingAddictionDelta` 只存正向增加。`TryAddAddictionReduction(state, itemId, amount)` 按 `visit.reductionItemIds` 去重（同一次来访同一物品 ID 最多计一次、不同 ID 分别计；去重记录随 `visit` 清空），累计到 `pendingAddictionReduction`。`CommitPendingAddiction` 对话结束结算：若本次有任一有效正向增加来源，只结算正向增加、忽略所有减少；否则结算已去重减少；结果夹 0–12，灰线归 0 回白并置 `thanksPending`；清零两个 pending 字段。
 - **警衔与机会**：`CalculateRank` = `min(5, 1..6 中 done 的数量)`；`CompleteOpportunity(1..6)` 要求 `open`、设 `done` 与完成日、+20 好感、重算警衔；不计机会⑦。
 
 ### 4. 读档、坏档保护、会话防串档
@@ -126,8 +126,8 @@
 
 - 成瘾档/每日增量边界：0、1、4、5、8、9、12。
 - 越界判定边界：档 3（rate 2）`V=20 → E=30` 触发；`19.5 → 29.5` 不触发；档 2（rate 1.5）`22.5 → 30` 触发、`22 → 29.5` 不触发；白线 `29.5` 不触发、`30` 触发；`V≥30` 直接触发。
-- 每日 tick：灰线冻结日不加、解冻后加；白线永不加；到 30 封顶。
-- 成瘾：三来源 +3 封顶、重复来源拒绝、提交 +3、12 封顶、减量不低于 0、pending 清空。
+- 每日 tick：灰线冻结日不加、解冻后加；白线永不加；到 30 封顶；**同一游戏日重复调用只加一次**（`lastExposureTickDay` 水位）；白线/pre/冻结日/封顶日也推进水位；日期回拨不加；跨日只执行一次不补算中间日；非正数日无效。
+- 成瘾（2026-12-24 修订）：购买环节 1 种 / 多个不同 ID / 同 ID 多件均只 +1；上缴环节多个不同 ID / 多件均只 +1；购买+上缴同时触发合计 +2；只有购买或只有上缴 +1；越权 +1 另计、三源合计最多 +3；增加与减少同场 → 增加优先，减少不抵消；同 ID 减少多次成交只计一次；不同 ID 减少分别计（赛纳普斯 −10 + 奥克莫吸 −1 = −11）；成瘾 12 时赛纳普斯+奥克莫吸同场 = 1；下次来访同 ID 可重新计（去重不跨来访）；12 封顶、减量不低于 0、pending 清空。
 - 好感：每周 +20 封顶（10+10+10 只成功 20）、0/100 夹取、晋升 +20 不受周上限。
 - 警衔/机会：1..6 完成数→警衔；完成 5 个到 5 级；missed 不计数；机会⑦不参与。
 - 服务价格表与越权 `50 × 越级等级`（2 级→4 级 = 100）。
@@ -161,7 +161,7 @@
 
 | 批次 | 范围 | 状态 |
 |---|---|---|
-| **M1-A** | 数据模型、纯函数规则、离线单元测试 | 已完成编译与离线测试，待验收（报告见 `tests/reports/m1-a/report.md`） |
+| **M1-A** | 数据模型、纯函数规则、离线单元测试 | 初版已完成编译与离线测试（`b41e492`），待验收；**2026-12-24 成瘾与每日 tick 修订已写入规格，最小代码改动方案待确认，确认后更新代码/测试并重新编译、重新验收** |
 | **M1-B** | JSON 存档、坏档保护、会话防串档 | 未开始 |
 | **M1-C** | F9 调试面板、游戏内验证与完整验收 | 未开始 |
 
@@ -177,3 +177,15 @@
 - 每次提交代码都要提供：修改的 `.cs` 文件、对应 GitHub 提交、编译输出、测试输入与实际输出、游戏运行日志、尚未验证的部分；实际代码与测试结果一并推送到 GitHub。
 - 严格遵守已定稿的剧情规则与变量命名；不做 M2 顾客、对话、日程和剧情。
 - 使用独立测试存档，不碰正式存档；最终验收前不提前把项目整体阶段更新为 M1 完成。
+
+---
+
+## 五、2026-12-24 成瘾与每日 tick 补充修订（文档已更新；代码待创作者确认后实施）
+
+> 规格依据：[实现规格 §5.1「成瘾结算规则」](../specs/len-v0.1-implementation-spec.md)、Q-12、T-08；决定记录：`decisions.md` D-51–D-54；变量表：`docs/systems/variables.md` §1.3/§1.4。
+>
+> - **成瘾增加**：购买、上缴各为独立的 +1 上限（每环节无论多少种/件/不同物品 ID 都只 +1；两环节合计最多 +2；绝不按 ID 累加）；越权 +1 保留，三源最多 +3。
+> - **成瘾减少**：赛纳普斯 −10、奥克莫吸 **−1**；同一次来访同一物品 ID 最多计一次、不同 ID 分别计；去重记录仅属当前来访、不跨来访。
+> - **增加优先于减少**：本次有任一有效增加成交时只结算增加，减少不参与、不抵消；无增加成交才结算减少；对话结束统一结算并夹 0–12，回白规则不变。
+> - **每日 tick 去重**：新增 `lastExposureTickDay`（默认 0），仅 `day > lastExposureTickDay` 时执行并写回当日（无论是否实际增长）；同一天重复触发/日期回拨不再加；跨多日只执行一次不补算。
+> - **最小代码改动方案**（`LunState.cs`、`LunRules.cs`、`Program.cs` 具体改动、新增测试与命令）见本轮回复；**未经确认不修改代码，不进入 M1-B**。现有 M1-A 代码与历史测试报告 `tests/reports/m1-a/` 为旧规则证据，修订实现后重新生成新的测试输出/报告。

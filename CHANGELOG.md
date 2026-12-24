@@ -7,6 +7,19 @@
 
 ---
 
+## [0.1.0 · M1 · docs · okomoxi] · 2026-12-24 · 奥克莫吸只认注射器与纯度门槛（代码仍未修改）
+
+- 反编译核实（`Assembly-CSharp.dll`）：
+  - `liquid_nomore` 是瓶内液体/活性成分 ID（`nomore`），不能独立售卖，不是物品 ID；不得作为成瘾减少物品。
+  - 可交易的奥克莫吸物品为 `item_pink_alt_injector`（`MedsItemDirectory.Injector`，注册键 `pink_alt_injector`），由 `SetNomoreInjectorPurity(45, 60)` / `ChemFinisherRecipe.SetCompositionByPurity(item, 45, 60, 4000, "nomore")` 经 `ChemicalProductHelper.GradeProduct` 生成；常量 `NOMORE_PROTOTYPE_MIN_PURITY=45`、`MAX=60`。
+  - 实际纯度存于 `GameItem` 标签 `CHEMICAL_PRODUCT_PURITY_TAG`（double，0–100），公开读取 `ChemicalProductHelper.GetPurity(GameItem)`（无标签返回 0）。
+  - 等级（`CATEGORY_CHEMICAL_PURITY`，`GetCurrentChemicalConditionId` + `GetGradeNumber`）：`lab_pure`(≥99)=6、`pharma_grade`(≥90)=5、`near_pharma`(≥80)=4、`street_standard`(≥60)=3、`cut_product`(≥45，掺兑级)=2、`junk_grade`(≥30)=1、`starch_grade`(<30)=0；**达标门槛：纯度 ≥45.0（掺兑级及以上）**。
+- 规则修订：同一次来访中，符合纯度条件（≥45%）的 `item_pink_alt_injector` 无论成交多少件只计一次 **−1**；未达门槛/缺纯度数据不计；`liquid_nomore` 永不作为减量物品 ID；赛纳普斯 −10、购买/上缴独立 +1 上限、增加优先等其余规则不变。
+- 文档同步：`docs/specs/len-v0.1-implementation-spec.md`（§4.1 增纯度行、§5.1 成瘾减少、F-16/F-29、U-14/U-21、Q-12、T-12/T-13、修订注记）、`docs/systems/variables.md`、`docs/decisions/decisions.md`（D-17/D-22/D-52 指向 D-55，新增 D-55，撤回表）、`docs/character/len.md`、`docs/plans/m1-addiction-tick-revision-plan.md`（API 改为 `TryAddAddictionReduction(state, itemId, purityPercent)` 等，新增游戏数据核实记录与纯度测试清单）、`docs/plans/m1-implementation-plan.md`、`docs/story/story-flow.html`（文字同步，seed JSON 仍 21/182/165）；根目录同名规格/设定表/总览副本同步。
+- **本提交仍仅文档，未修改任何 `.cs` / 测试代码**；最近代码基线 `b41e492` 测试 PASS 204 / FAIL 0；未重新编译/部署、未启动游戏、未接触存档。M1-A 修订方案待创作者再次确认，未进入 M1-B。
+
+---
+
 ## [0.1.0 · M1 · docs] · 2026-12-24 · 成瘾规则与每日 tick 修订写入规格（代码待创作者确认）
 
 - 依据创作者 2026-12-24 补充确认（规格 Q-12、`decisions.md` D-51–D-54）：

@@ -5,6 +5,7 @@
 > 本轮更新（2026-12-23 下午）：§6.1 改为“已定 + 仍待补细节”；同步修订 §0、§1.1、§3、§4.3、§5.1、U-10/U-13/U-16/U-19/U-20/U-21/U-22/U-23/U-27/U-28/U-29、§6.2、§7、§9、§10.1、§11
 > 2026-12-23 晚（M0）：§2/§5.1 统一 `addictionTier` 与 `dailyExposureRate`，公式统一 `E = V + 5 × dailyExposureRate`；§9.1 固化 Spike S-01 的验证安排与备用方案（M0 不实现）
 > 2026-12-24（创作者补充确认，成瘾规则修订）：§5.1、F-16/F-17/F-29、U-14/U-20/U-21/U-22、§6.1（Q-12）；新增 `lastExposureTickDay`、`pendingAddictionReduction`、`visit.reductionItemIds`；奥克莫吸改为 −1；购买/上缴成瘾增加各自独立 +1 上限；成瘾减少按物品 ID 每次来访去重；增加优先于减少。**本节规则确认后先更新文档，代码在创作者确认最小改动方案后实施。**
+> 2026-12-24 晚（追加核实）：奥克莫吸成瘾减少只认可交易物品 `item_pink_alt_injector`（奥克莫吸注射器），且实际纯度须达到掺兑级及以上（≥45%）；`liquid_nomore` 是瓶内液体/活性成分 ID，不是独立物品 ID，不单独触发。实际字段、枚举与判定依据见 §4.1 与 T-13；**代码仍未修改，等待创作者再次确认。**
 > 设计基准：Plot-Expansion 仓库 `docs/character/len.md`、`docs/systems/variables.md`、`docs/story/timeline.md`、`docs/decisions/decisions.md`（均对应 **v14**，2026-12-21）
 > 技术核对：本机游戏程序集反编译（`<游戏安装目录>/Probably Stolen_Data/Managed/Assembly-CSharp.dll`）、官方 Mod 指南（`ModdingGuide.zh-CN.md`，本机参考副本，不随仓库分发）、CorpPresence 源码（上游仓库 `aamobe/corppresence`（本机参考副本，不随仓库分发））
 
@@ -101,7 +102,7 @@
 | F-13 | 购买 | 每次周五 | 预算 = 随机(10–50) + 2×天数 + 25×警衔；预算内、清单上有的都收；购买 +10 好感（每周上限内） | U-14 |
 | F-14 | 购买清单·白线 | 白线 | 食物 + 烟；不收赛纳普斯 / 奥克莫吸、不收成瘾品 | U-14 |
 | F-15 | 购买清单·灰线·水检测 | 灰线 | 水必须检出芬太或梦帽菇萃取液，且欣快感「微弱」以上（≥档 1）才收；否则说“我要的不是这种水”并拒收这瓶 | U-14 |
-| F-16 | 购买清单·灰线·其他 | 灰线 | 食物、烟、酒、止痛药；赛纳普斯/奥克莫吸第一次摆上先吐槽一句、之后照收（−10 / −1 成瘾）；梦魇菇萃取液不感兴趣 | U-14 |
+| F-16 | 购买清单·灰线·其他 | 灰线 | 食物、烟、酒、止痛药；赛纳普斯/奥克莫吸第一次摆上先吐槽一句、之后照收（赛纳普斯 −10；奥克莫吸注射器 `item_pink_alt_injector` 纯度≥掺兑级时 −1）；梦魇菇萃取液不感兴趣 | U-14 |
 | F-17 | 购买阶段成瘾变化 | 灰线买了掺药水/成瘾品 | 该次购买环节合计最多 +1 成瘾（不论成交多少种/件/不同物品 ID，绝不按 ID 累加）；酒不算；与上缴环节独立 | U-14、U-21 |
 | F-18 | 按铃/预算耗尽 | 购买阶段按铃，或预算花光 | 结束购买、进入近况；进入近况后按铃无效；只对伦本次定访生效，普通顾客与屠夫线照旧 | U-05 |
 | F-19 | 近况三选一 | 进入近况时 | “需要帮助 / 交违禁品 / 没事”；用掉一项后回“还有事吗”，只给剩余项 + 常驻“算了 / 还帮不上忙”；点“没事”才结束访问 | U-15 |
@@ -119,7 +120,7 @@
 | F-26 | 越权 | 灰线专属；成瘾档 1/2/3 可越 1/2/3 级；目标等级好感 + 越界基础 +1；越级>0 **当面给价值 50×越级、带成瘾品标签的物品** | 例：2 级档 2 做 4 级证据消除 = −30 好感 / +4 越界 / 当面交 100 价值成瘾品 / +1 成瘾 | U-16、U-19 |
 | F-27 | 交违禁品 | 每次周五 1 次；点交易收走所有带违禁品或赃物标签的物品，+10 好感；**纯上缴、不给钱** | 白线收全部；灰线收全部但留 `item_dream_dust`（一小瓶“梦尘”）和芬太片自用（不计累计）；赛纳普斯/奥克莫吸不是违禁品、不在范围；灰线上缴含成瘾品时上缴环节合计只 +1（不论多少种/件/ID，绝不按 ID 累加；与购买环节独立）；「算了」返回不占次数；累计只增不减、不过期，对话结束结算 | U-20 |
 | F-28 | 好感引擎 | 全程 | 0–100；购买+10、交违禁品+10（每周最多+20）；服务/越权说好当场扣；晋升各+20；评查最多±1；不够置灰 | U-21 |
-| F-29 | 成瘾引擎 | 灰线涨、白线恒 0 | 0–12；购买/上缴两个环节各有独立 +1 上限（每环节不论物品数/ID 只 +1，两环节同时触发合计最多 +2），越权另按现有规则 +1（整次来访三源合计最多 +3）；对话结束统一结算；**增加优先于减少**（本次有有效增加成交则减少不参与结算）；赛纳普斯 −10、奥克莫吸 −1（同一次来访同一物品 ID 的减少只计一次，不同 ID 分别计，去重记录不跨来访）；归 0 回白 | U-21 |
+| F-29 | 成瘾引擎 | 灰线涨、白线恒 0 | 0–12；购买/上缴两个环节各有独立 +1 上限（每环节不论物品数/ID 只 +1，两环节同时触发合计最多 +2），越权另按现有规则 +1（整次来访三源合计最多 +3）；对话结束统一结算；**增加优先于减少**（本次有有效增加成交则减少不参与结算）；赛纳普斯 −10、奥克莫吸注射器（`item_pink_alt_injector`，实际纯度≥掺兑级/45%）−1（同一次来访同一物品 ID 的减少只计一次；不同 ID 分别计；去重记录不跨来访；`liquid_nomore` 只是液体成分、不算独立物品）；归 0 回白 | U-21 |
 | F-30 | 越界引擎与内部清查 | 越界 0–30；每周五对话结束判 | `V ≥ 30` 或 `E = V + 5 × dailyExposureRate ≥ 30` → 清 0、冻结每日 tick 到周三清查结束；周日纸条 → 下周三督察；**v0.1 一题实验版**：「你觉得伦警官是什么样的人？」友善/一般/很差/我要举报 → 漂亮/勉强/翻车/卖人（举报伦入狱、赏金 250）；白线 `dailyExposureRate=0` | U-22 |
 
 ### 3.4 两种被查与致死占位
@@ -175,7 +176,8 @@
 | 犯罪数据 / 证据消除 | `SecData`（`crimeAmount[]`、`evidenceLevel`、`OnNewDay`、`OnFixerUsed`、`GetTotalCrimeValue` 等）；`NetworkUpgrade.GetWildFixerTier()` 返回 1/2/3；`WILD_FIXER_PERCENT`、`WILD_FIXER_FLAT` 按档位取值；`SecData.OnNewDay` 每天对 `evidenceLevel < 80` 的罪名扣 20 | U-19 |
 | 垃圾场隐蔽储物格 | `PlayerStore.dumpingGroundStashFound`（是否已发现）；`HiddenStashHelper`：`Ground`、`Holder`、`PlaceOnGround`、`FindFreePlace`、`ParkForSave / RestoreAfterSave`、`IsStash`、`IsRepaired`、`OnOpened`、`Discover`；`HiddenStashHelper.FindIn`；`ScavHelper.SpawnDumpingGroundLoot` 是普通拾荒池（物资投放不走它） | U-18 |
 | 水 / 化学成分 | `WaterHelper.GetLiquidParts`、`WaterHelper.InitLiquidContainerItem`、`ChemicalFeedbackHelper.GetEuphoriaLevel`（累加后阈值 750/1000/1600/2200 → 等级 1–4，1 即“微弱”）、`ChemicalFeedbackHelper.QueueFeedbackClient`（掺药水回访来源） | U-14 |
-| 违禁品 / 赃物 / 成瘾品 | `ContrabandHelper.CONTRABAND_ITEM_TAG`、`ContrabandHelper.CONTRABAND_LEVEL_*`；`StolenHelper.STOLEN_TAG`；成瘾品按**物品标签**判定（Q-07，具体标签常量 M5/M6 核对，T-12）；物品 ID：芬太 `liquid_fanta`、梦帽菇萃取液 `liquid_dream_cap_extract`、梦魇菇萃取液 `liquid_nightmare_extract`、赛纳普斯 `item_black_injector`、奥克莫吸 `liquid_nomore` / `item_pink_alt_injector`、咖啡因药片 `item_caffeine_pill`、一小瓶“梦尘”`item_dream_dust`、一小瓶“梦魇尘”`item_nightmare_dust`（Q-08 已定：以原版为准，一小瓶“梦尘”= `item_dream_dust`） | U-14、U-16、U-19、U-20 |
+| 违禁品 / 赃物 / 成瘾品 | `ContrabandHelper.CONTRABAND_ITEM_TAG`、`ContrabandHelper.CONTRABAND_LEVEL_*`；`StolenHelper.STOLEN_TAG`；成瘾品按**物品标签**判定（Q-07，具体标签常量 M5/M6 核对，T-12）；物品 ID：芬太 `liquid_fanta`、梦帽菇萃取液 `liquid_dream_cap_extract`、梦魇菇萃取液 `liquid_nightmare_extract`、赛纳普斯 `item_black_injector`、奥克莫吸注射器 `item_pink_alt_injector`（`liquid_nomore` 仅为瓶内液体/活性成分 ID，不是可交易物品 ID）、咖啡因药片 `item_caffeine_pill`、一小瓶“梦尘”`item_dream_dust`、一小瓶“梦魇尘”`item_nightmare_dust`（Q-08 已定：以原版为准，一小瓶“梦尘”= `item_dream_dust`） | U-14、U-16、U-19、U-20 |
+| 奥克莫吸注射器纯度（2026-12-24 已核实） | `MedsItemDirectory.Injector` 生成 `item_pink_alt_injector`：`SetNomoreInjectorPurity(item, 45, 60)` → `ChemFinisherRecipe.SetCompositionByPurity(item, min=45, max=60, volume=4000, activeIngredientId="nomore")` → `ChemicalProductHelper.GradeProduct(item)`。实际纯度存于 `GameItem` 标签 `CHEMICAL_PRODUCT_PURITY_TAG`（double，0–100），由公开方法 `ChemicalProductHelper.GetPurity(GameItem)` 读取（无标签返回 0）；等级 Feature 为 `CATEGORY_CHEMICAL_PURITY`，条件 id 经 `GetCurrentChemicalConditionId(item)` + `GetGradeNumber(id)` 判定：`lab_pure`(≥99)=6、`pharma_grade`(≥90)=5、`near_pharma`(≥80)=4、`street_standard`(≥60)=3、`cut_product`(≥45，掺兑级)=2、`junk_grade`(≥30)=1、`starch_grade`(<30)=0。**达标门槛：实际纯度 ≥45.0（grade ≥2，掺兑级及以上）**；`liquid_nomore` 不能独立售卖，不参与判定 | U-14、U-21 |
 | 市场委托 / 举报 | `StoreRequestList.LunRetirementParty`（原版“退休烧烤派对”委托存在）；举报事件走 `StoreClient` 的 `reportReward` 等字段与 `PlayerStore.OnCustomerReported`/`StoreClient.tryInterceptReport`（具体触发点需核对，见 U-26） | U-26 |
 | 存档 / 读档 | 官方 `ModHelper` 的 Set/GetModData；日切/读档钩子 `ModHook.OnGameLoaded*`、`OnNewGameStarted`；`PlayerStore.runID` 可用于绑定校验 | U-01 |
 
@@ -236,16 +238,18 @@
   - 同一环节重复成交不重复加；白线成瘾恒 0、不记任何来源。
 - **成瘾减少（仅灰线购买阶段照收；白线不收）**
   - 赛纳普斯（`item_black_injector`）：成瘾减少 **−10**。
-  - 奥克莫吸（`liquid_nomore` / `item_pink_alt_injector`）：成瘾减少 **−1**（原 −2 撤回）。
+  - 奥克莫吸：只认可交易物品 **`item_pink_alt_injector`**（奥克莫吸注射器），且**实际纯度达到掺兑级及以上（纯度 ≥45%，即 `cut_product` / `street_standard` / `near_pharma` / `pharma_grade` / `lab_pure`）**才产生 **−1**（原 −2 撤回）。纯度未达掺兑级（`junk_grade` / `starch_grade`）或缺少纯度数据（`GetPurity` 返回 0）不计。
+  - **`liquid_nomore` 不是物品 ID**：它是瓶内液体/活性成分 ID，不能作为独立物品售卖，不触发成瘾减少，也不写入 `visit.reductionItemIds`。
   - 同一次来访中，**同一个物品 ID** 的成瘾减少效果最多计数一次；同一 ID 即使多次成交，也只产生一次减少效果。
-  - **不同物品 ID** 的成瘾减少物品可以分别计算（例：赛纳普斯 −10 与奥克莫吸 −1 同时成交 → 合计 −11）。
+  - **不同物品 ID** 的成瘾减少物品可以分别计算（例：赛纳普斯 −10 与合规的 `item_pink_alt_injector` −1 同时成交 → 合计 −11）。同一次来访中多支合规的 `item_pink_alt_injector` 仍只算 **−1 一次**（同一物品 ID 去重）。
+  - 判定来源（2026-12-24 反编译核实）：`ChemicalProductHelper.GetPurity(GameItem)` 读取 `CHEMICAL_PRODUCT_PURITY_TAG` 的 double（0–100；由 `GradeProduct` 按活性成分量 / 总液量 × 100 写入）；另可用 `GetCurrentChemicalConditionId` + `GetGradeNumber` 得到等级编号（`cut_product`=2 及以上）。`item_pink_alt_injector` 由 `MedsItemDirectory.Injector` 经 `SetNomoreInjectorPurity(45, 60)` 与 `InitChemicalProduct("nomore")` 生成；缺失标签的旧/异常物品按 0 处理，不达标。
   - 去重记录 `visit.reductionItemIds` 只属于当前来访，来访结束随 `visit` 清空，不得影响下一次来访；下一次来访同一 ID 可重新计一次。
 - **增加优先于减少（对话结束统一结算）**
   - 同一次来访中，只要存在**有效成瘾增加物品实际成交**（购买 / 上缴 / 越权任一来源已成功记录），就只结算成瘾增加，购买与上缴分别按各自 +1 上限计算；本次所有成瘾减少**不参与结算、不与成瘾增加值相抵消**，也不结转到下次。
   - 如果本次没有成瘾增加物品成交，才结算已去重的成瘾减少。
   - 结算式：`addiction = clamp(addiction + delta, 0, 12)`，其中 `delta = hasIncrease ? +pendingAddictionDelta : -pendingAddictionReduction`；`hasIncrease` = 本次来访购买 / 上缴 / 越权任一正向来源已成功记录（等价于 `pendingAddictionDelta > 0`）。
   - 灰线最终成瘾为 0 → `line=white`、`thanksPending=true`、`addiction=0`；白线恒 0；未定线（`line` 为空）只清 pending、不改 `addiction` / `line`。
-  - 边界例：成瘾 12 时同场成交赛纳普斯与奥克莫吸（无增加）→ 12 − 10 − 1 = **1**（仍灰线，不是 0）。
+  - 边界例：成瘾 12 时同场成交赛纳普斯与合规的 `item_pink_alt_injector`（无增加）→ 12 − 10 − 1 = **1**（仍灰线，不是 0）。
 - **临时记录清理**
   - 结算后 `pendingAddictionDelta` 与 `pendingAddictionReduction` 均清零。
   - `visit.reductionItemIds`、`visit.purchaseAddiction` / `contrabandAddiction` / `overturnAddiction` 等本次来访临时记录随来访结束（`visit` 清空为 `null`）一起清理，不得污染下一次来访。
@@ -361,11 +365,11 @@
 - **触发 / 前置**：每周五、开场之后；`visit.phase=buy`。
 - **原生依赖**：`StoreClient` 购买配置（`clientBuyingTagList / clientBuyingIdList / clientBlackTagList / willAcceptItem`、`clientIntent=BUY 或 SELLNBUY`）；`SetBudget`；`OnItemBought` 或 `OnItemSold` 钩子（取实际成交）；预算 `client.GetBudget() / GetBudget()<=0` / `IsClientBusinessDone`（Spike S-01）；水检测用 `WaterHelper.GetLiquidParts` + `ChemicalFeedbackHelper.GetEuphoriaLevel`；药剂回访来源 `ChemicalFeedbackHelper.QueueFeedbackClient`（需只屏蔽伦的成交触发的回访）。
 - **读取数据**：`rankAtArrival`、`day`、`line`、`addiction`（成瘾档仅灰线）；D19（`phase=pre`）两线共用：清单按 食物 + 烟，不检水；物品类型/标签/成分/欣快感；预算。
-- **修改数据**：预算 = `随机(10–50) + 2*day + 25*rankAtArrival`（每次生成时随机一次，整场不变）；购买成功：`favor += 10`（受每周 +20 上限约束，见 U-21）；购买阶段实际成交任一掺药水/成瘾品（酒不算）：整个购买环节记为 +1（无论成交多少种/件/不同物品 ID，均不按 ID 累加；只记一次），记 `pendingAddictionDelta += 1` 并更新 `visit.purchaseAddiction`；灰线购买阶段成交赛纳普斯/奥克莫吸：按物品 ID 去重记入成瘾减少（同一来访同一 ID 只计一次，不同 ID 分别计；仅在没有有效增加成交时参与结算）。
-- **对话/选项**：无选择；开场白可由文档拟定【台词待补】；买完/花完/按铃后由 U-05 转近况。白线清单：食物+烟；灰线清单：食物、烟、酒、止痛药、水（检测通过）、赛纳普斯/奥克莫吸（第一次摆上先吐槽；−10 / −1 成瘾减少，按 ID 每次来访去重）；拒收梦魇菇萃取液；非清单物品原版不收。
+- **修改数据**：预算 = `随机(10–50) + 2*day + 25*rankAtArrival`（每次生成时随机一次，整场不变）；购买成功：`favor += 10`（受每周 +20 上限约束，见 U-21）；购买阶段实际成交任一掺药水/成瘾品（酒不算）：整个购买环节记为 +1（无论成交多少种/件/不同物品 ID，均不按 ID 累加；只记一次），记 `pendingAddictionDelta += 1` 并更新 `visit.purchaseAddiction`；灰线购买阶段成交赛纳普斯/奥克莫吸：赛纳普斯（`item_black_injector`）−10；奥克莫吸只认实际成交的 `item_pink_alt_injector` 且 `ChemicalProductHelper.GetPurity(item) >= 45.0`（掺兑级及以上）才 −1，未达门槛/无纯度数据不计；`liquid_nomore` 是瓶内液体成分，不按物品记。均按物品 ID 去重记入 `pendingAddictionReduction`（同一来访同一 ID 只计一次，不同 ID 分别计；仅在没有有效增加成交时参与结算）。
+- **对话/选项**：无选择；开场白可由文档拟定【台词待补】；买完/花完/按铃后由 U-05 转近况。白线清单：食物+烟；灰线清单：食物、烟、酒、止痛药、水（检测通过）、赛纳普斯/奥克莫吸注射器（第一次摆上先吐槽；赛纳普斯 −10；奥克莫吸注射器 `item_pink_alt_injector` 仅纯度≥掺兑级时 −1；均按 ID 每次来访去重）；拒收梦魇菇萃取液；非清单物品原版不收。
 - **结束条件**：预算耗尽 / 玩家按铃 / 玩家不再放东西由按铃结束；进入 U-15；对话结束结算成瘾。
 - **保存状态**：`visit.purchaseAddiction`、`pendingAddictionDelta`、`pendingAddictionReduction`、`visit.reductionItemIds`、`weeklyFavorGained`、`purchase flag`。
-- **游戏内测试**：① 白线放赛纳普斯、成瘾品、酒、水 → 只收食物/烟（白线清单不含酒/水/药）；② 灰线放清水 → 拒收且说“我要的不是这种水”；③ 灰线放掺芬太/梦帽菇萃取液且欣快感微弱的网 → 收；仅梦魇菇萃取液/欣快感 0 → 不收；④ 灰线第一次放赛纳普斯 → 先吐槽，再放 → 收；⑤ 同一购买环节买 1 种、多种不同 ID、同 ID 多件 → 只涨 1 成瘾，酒不涨；⑥ 预算公式用日志核对；⑦ 原本会来掺药水回访的顾客不再出现；⑧ 买完/预算 0/按铃三种都能进近况；⑨ 同一次来访买赛纳普斯多次只减 10 一次；赛纳普斯与奥克莫吸同场各减 10/1 一次；买成瘾品同时买治疗药 → 成瘾增加优先、治疗不抵消。
+- **游戏内测试**：① 白线放赛纳普斯、成瘾品、酒、水 → 只收食物/烟（白线清单不含酒/水/药）；② 灰线放清水 → 拒收且说“我要的不是这种水”；③ 灰线放掺芬太/梦帽菇萃取液且欣快感微弱的网 → 收；仅梦魇菇萃取液/欣快感 0 → 不收；④ 灰线第一次放赛纳普斯 → 先吐槽，再放 → 收；⑤ 同一购买环节买 1 种、多种不同 ID、同 ID 多件 → 只涨 1 成瘾，酒不涨；⑥ 预算公式用日志核对；⑦ 原本会来掺药水回访的顾客不再出现；⑧ 买完/预算 0/按铃三种都能进近况；⑨ 同一次来访买赛纳普斯多次只减 10 一次；赛纳普斯与合规奥克莫吸注射器同场各减 10/1 一次；买成瘾品同时买治疗药 → 成瘾增加优先、治疗不抵消；⑩ 奥克莫吸注射器纯度边界：<45% 不计减量、≥45% 计 −1；同场多支合规注射器仍只 −1 一次；`liquid_nomore` 液体本身不按物品计。
 
 #### U-15 近况三选一与循环菜单
 - **触发 / 前置**：购买结束，伦问“最近怎么样？”。
@@ -435,12 +439,12 @@
 - **读取数据**：`favor`、`addiction`、`pendingAddictionDelta`、`pendingAddictionReduction`、`line`、`visit`（含 `purchaseAddiction` / `contrabandAddiction` / `overturnAddiction` / `reductionItemIds`）、`rank`、机会完成。
 - **修改数据**：
   - 好感：初始 0（Q-01）；D12/D16/D23 每次完成交易 +10（按铃遣散不算）；D19 起购买 +10、交违禁品 +10（每周累计上限 +20）；晋升各 +20；服务/越权当场扣；夹在 0–100。
-  - 成瘾（详见 §5.1「成瘾结算规则」）：仅灰线；**购买环节**所有成瘾增加物品成交合计最多 +1（不按物品 ID/件数累加）；**上缴环节**所有成瘾增加物品成交合计最多 +1（不按物品 ID/件数累加）；两环节上限独立，同时触发合计最多 +2；越权付成瘾品按现有规则 +1（越级 >0、整笔一次），三源合计最多 +3。购买阶段成交的治疗药按物品 ID 记入减少：赛纳普斯 −10、奥克莫吸 −1；**同一来访同一物品 ID 只计一次**，不同 ID 分别计；去重记录仅属于当前来访（`visit.reductionItemIds`），来访结束清空。**增加优先于减少**：本次来访只要有任一有效正向增加成交（购买/上缴/越权），只结算正向增加，所有成瘾减少不参与、不抵消；没有增加成交时才结算减少。对话结束 `addiction = clamp(addiction + delta, 0, 12)`；灰线结果 0 → `line=white`、`thanksPending=true`、`addiction=0`（白线此后恒 0、不再转灰）；灰线 `addictionTier`：`1–4→1 / 5–8→2 / 9–12→3`；对应 `dailyExposureRate`：`1 / 1.5 / 2`（白线两者恒 0）。结算后 `pendingAddictionDelta` 与 `pendingAddictionReduction` 清零；`visit` 结束时清空全部临时记录。
+  - 成瘾（详见 §5.1「成瘾结算规则」）：仅灰线；**购买环节**所有成瘾增加物品成交合计最多 +1（不按物品 ID/件数累加）；**上缴环节**所有成瘾增加物品成交合计最多 +1（不按物品 ID/件数累加）；两环节上限独立，同时触发合计最多 +2；越权付成瘾品按现有规则 +1（越级 >0、整笔一次），三源合计最多 +3。购买阶段成交的治疗药按物品 ID 记入减少：赛纳普斯 −10、奥克莫吸只认 `item_pink_alt_injector` 且实际纯度 ≥45%（掺兑级及以上）时 −1（`liquid_nomore` 只是液体成分，不是独立物品）；**同一来访同一物品 ID 只计一次**，不同 ID 分别计；去重记录仅属于当前来访（`visit.reductionItemIds`），来访结束清空。**增加优先于减少**：本次来访只要有任一有效正向增加成交（购买/上缴/越权），只结算正向增加，所有成瘾减少不参与、不抵消；没有增加成交时才结算减少。对话结束 `addiction = clamp(addiction + delta, 0, 12)`；灰线结果 0 → `line=white`、`thanksPending=true`、`addiction=0`（白线此后恒 0、不再转灰）；灰线 `addictionTier`：`1–4→1 / 5–8→2 / 9–12→3`；对应 `dailyExposureRate`：`1 / 1.5 / 2`（白线两者恒 0）。结算后 `pendingAddictionDelta` 与 `pendingAddictionReduction` 清零；`visit` 结束时清空全部临时记录。
   - 治瘾/扣药在菜单按到店快照计算，不中途改档。
 - **对话/选项**：无直接对话（由各模块调用）。
 - **结束条件**：每次对话结束调用 `SettleAtDialogueEnd()`；若玩家中途退出/关游戏未结算，下次应按存档时状态（见技术风险：存档点只在夜间，需测试）。
 - **保存状态**：`favor`、`addiction`、`line`、`thanksPending`、`pendingAddictionDelta`、`pendingAddictionReduction`。
-- **游戏内测试**：① 同次来袭购买多种不同 ID / 同 ID 多件的成瘾增加物品 → 购买环节只 +1；上缴多种/多件/不同 ID 成瘾品 → 上缴环节只 +1；两环节都触发 → 合计 +2；再加越权 → 最多 +3；② 酒不涨；③ 成瘾 1 → 奥克莫吸（−1）后归 0 回白/感谢；④ 成瘾 12 时同场赛纳普斯 + 奥克莫吸 → 12−10−1=1（仍灰线，不是 0）；⑤ 同一次来访赛纳普斯多次成交 → 只减 10 一次；不同 ID 的赛纳普斯与奥克莫吸分别计（−11）；下次来访相同 ID 可重新计；⑥ 同场有有效成瘾增加成交与治疗药 → 只结算增加、减少不抵消（如 +1 与 −10 → 实际 +1）；⑦ 每周买+交最多 +20，服务扣费可使净减少但不会突破 100；⑧ 灰线归 0 后下周变白、不收赛纳普斯/奥克莫吸/不能越权、没有每日越界；⑨ 新档初始好感 0；D12/D16/D23 各完成交易后到店为 10/20/30，按铃遣散的那次不加。
+- **游戏内测试**：① 同次来袭购买多种不同 ID / 同 ID 多件的成瘾增加物品 → 购买环节只 +1；上缴多种/多件/不同 ID 成瘾品 → 上缴环节只 +1；两环节都触发 → 合计 +2；再加越权 → 最多 +3；② 酒不涨；③ 成瘾 1 → 合规奥克莫吸注射器（`item_pink_alt_injector`，纯度≥45%）−1 后归 0 回白/感谢；④ 成瘾 12 时同场赛纳普斯 + 合规注射器 → 12−10−1=1（仍灰线，不是 0）；⑤ 同一次来访赛纳普斯多次成交 → 只减 10 一次；不同 ID 的赛纳普斯与合规注射器分别计（−11）；下次来访相同 ID 可重新计；同一来访多支合规注射器仍只 −1 一次；⑥ 纯度边界：`GetPurity < 45`（如 44.9）不计，≥45.0 才计；`liquid_nomore` 不按物品计；⑦ 同场有有效成瘾增加成交与治疗药 → 只结算增加、减少不抵消（如 +1 与 −10 → 实际 +1）；⑧ 每周买+交最多 +20，服务扣费可使净减少但不会突破 100；⑨ 灰线归 0 后下周变白、不收赛纳普斯/奥克莫吸/不能越权、没有每日越界；⑩ 新档初始好感 0；D12/D16/D23 各完成交易后到店为 10/20/30，按铃遣散的那次不加。
 
 #### U-22 越界引擎与内部清查（v0.1 一题实验版）
 - **触发 / 前置**：服务/越权当场加越界；灰线每日 tick；每周五对话结束判定；触发后周日纸条 → 下周三督察。**Q-05 已定：v0.1 先只做一个问题的可行性实验，不做“4 题对账/补口/错 2”那套计分。**
@@ -558,7 +562,7 @@
 | **Q-09** | 三项服务与文案细节？ | **按默认**：周一开门前投递；L3 低价值非食物杂货 / L5 高价值治安部物资（我草拟清单后送审）；文本先用占位 | U-17、U-18、U-19、U-27 |
 | **Q-10** | 误事致死事件本体与纯度数据？ | **致死事件暂不制作，后续补充；触发条件不变**（纯度判定依据游戏里已有） | U-29、M11 |
 | **Q-11** | 盘查预警“保不准会提前”与无倒计时时说什么？ | **只是台词**（不改盘查日期）；**没有倒计时（店里干净）时说“最近你的店没什么问题”** | U-13 |
-| **Q-12** | 成瘾规则补充修订（2026-12-24 创作者确认） | **成瘾增加**：购买与上缴为两个独立 +1 上限（每环节不论种/件/ID 只 +1；同时触发合计最多 +2；绝不按 ID 分别累加；越权 +1 仍另计、三源最多 +3）。**成瘾减少**：赛纳普斯 −10、奥克莫吸 −1；同一来访同一物品 ID 只计一次，不同 ID 分别计，去重记录不跨来访。**增加优先**：本次有有效增加成交时只结算增加，减少不参与、不抵消；无增加才结算减少；对话结束统一结算并夹 0–12，回白规则不变。**每日越界 tick**：新增 `lastExposureTickDay` 持久化去重（同一游戏日最多执行一次，处理当日即写水位）。 | §5.1、U-14、U-20、U-21、U-22 |
+| **Q-12** | 成瘾规则补充修订（2026-12-24 创作者确认） | **成瘾增加**：购买与上缴为两个独立 +1 上限（每环节不论种/件/ID 只 +1；同时触发合计最多 +2；绝不按 ID 分别累加；越权 +1 仍另计、三源最多 +3）。**成瘾减少**：赛纳普斯 −10；奥克莫吸只认可交易物品 `item_pink_alt_injector` 且纯度达到掺兑级及以上（≥45%）时 −1（`liquid_nomore` 是液体成分、不是物品 ID，不单独计）；同一来访同一物品 ID 只计一次，不同 ID 分别计，去重记录不跨来访。**增加优先**：本次有有效增加成交时只结算增加，减少不参与、不抵消；无增加才结算减少；对话结束统一结算并夹 0–12，回白规则不变。**每日越界 tick**：新增 `lastExposureTickDay` 持久化去重（同一游戏日最多执行一次，处理当日即写水位）。 | §5.1、U-14、U-20、U-21、U-22 |
 
 **仍待你补的细节（不阻断 M0–M8；进入对应验收前给我一句即可）**
 
@@ -587,7 +591,8 @@
 | T-09 | 中文文本/立绘复用 `officer_lun` 之外，督察/政审干事用哪张原版立绘与名字 | 先文字说话人 + 通用治安部立绘；不新增美术（Q-09 定稿后再调） |
 | T-10 | 多周事件叠加（④/⑤与报级、⑥窗口、评查、清查同周） | 用状态表单测“周历组合”；所有日切/开场逻辑先后顺序在 M1/M2 固化为优先级表 |
 | T-11 | 卖人分支的**赏金 250 发放**与“伦入狱”状态（Q-05） | M10 前核对原版发钱/入狱/通缉相关接口；优先调用原版只加钱，避免触发通缉或原版伦线残留；`lunArrested` 自建并防重复发赏金 |
-| T-12 | **成瘾品物品标签常量**与芬太片纯度 / 梦尘成分字段（Q-07、Q-10） | M6 前核对 `NARCOTIC`/相关标签并列出命中物品清单给策划过目；M11 前核对纯度与混合成分字段（`WaterHelper.GetLiquidParts`、`ChemicalFeedbackHelper`） |
+| T-12 | **成瘾品物品标签常量**与芬太片纯度 / 梦尘成分字段（Q-07、Q-10） | M6 前核对 `NARCOTIC`/相关标签并列出命中物品清单给策划过目；M11 前核对纯度与混合成分字段（`WaterHelper.GetLiquidParts`、`ChemicalFeedbackHelper`）；奥克莫吸注射器纯度已确认见 T-13 |
+| T-13 | 奥克莫吸注射器纯度判定（2026-12-24 已确认） | **已确认**：`item_pink_alt_injector` 的纯度由原版 `ChemicalProductHelper.GradeProduct` 写入 `CHEMICAL_PRODUCT_PURITY_TAG`，公开读取 `ChemicalProductHelper.GetPurity(GameItem)`（0–100 double，缺失返回 0）；等级 id 经 `GetCurrentChemicalConditionId` + `GetGradeNumber`：`cut_product`=2（≥45%）及以上达标；`liquid_nomore` 仅为液体成分。实现时在成交结算处读取实际成交 `GameItem` 的 `GetPurity(item)`（缺失按 0 不达标），先做离线阈值单测，M4 实机再核对真实成交物品实例 |
 
 ---
 

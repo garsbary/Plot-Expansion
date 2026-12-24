@@ -12,7 +12,7 @@
 | 项目目标、阶段与优先级 | [docs/project-plan.md](docs/project-plan.md) |
 | 伦警官线 v0.1 实现规格与开发计划 | [docs/specs/len-v0.1-implementation-spec.md](docs/specs/len-v0.1-implementation-spec.md) |
 | M1 实施计划（存档与规则内核，已确认） | [docs/plans/m1-implementation-plan.md](docs/plans/m1-implementation-plan.md) |
-| M1 成瘾/每日 tick 修订最小代码改动方案（越权优先级已确认，其余待确认） | [docs/plans/m1-addiction-tick-revision-plan.md](docs/plans/m1-addiction-tick-revision-plan.md) |
+| M1 成瘾/每日 tick 修订最小代码改动方案（已批准；M1-A rev2 已实施待验收） | [docs/plans/m1-addiction-tick-revision-plan.md](docs/plans/m1-addiction-tick-revision-plan.md) |
 | 伦警官线（v14 完整规则） | [docs/character/len.md](docs/character/len.md) |
 | 屠夫线（来访、委托、举报后三阶段） | [docs/character/butcher.md](docs/character/butcher.md) |
 | 乔治奥 / 索耶 / 埃莉诺 / 杰克逊 | [docs/character/others.md](docs/character/others.md) |

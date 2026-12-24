@@ -39,6 +39,12 @@ namespace PlotExpansion.Core
         /// <summary>每日越界 tick 冻结到哪一天（清查周三结束日）；0 = 未冻结。</summary>
         public int FrozenUntilDay { get; set; }
 
+        /// <summary>
+        /// 每日越界 tick 已处理的最高游戏日（持久化去重水位）；0 = 尚未处理（D1 起可处理）。
+        /// 仅当传入 day &gt; 本字段时执行当日处理并写回 day；白线 / pre / 冻结日 / 已达 30 也推进水位。
+        /// </summary>
+        public int LastExposureTickDay { get; set; }
+
         /// <summary>当前警衔 0–5；= min(5, 机会 1..6 中 `done` 的数量)。</summary>
         public int Rank { get; set; }
 
@@ -54,8 +60,17 @@ namespace PlotExpansion.Core
         /// <summary>当前进行中的到访快照；默认 null，来访结束清空。</summary>
         public VisitSnapshot Visit { get; set; }
 
-        /// <summary>本次对话中累计、等对话结束才并入 `addiction` 的增减。</summary>
+        /// <summary>
+        /// 本次对话中累计、等对话结束才并入 `addiction` 的正向成瘾增加（≥0）；
+        /// 购买 / 上缴 / 越权三个来源各 +1，合计最多 +3。
+        /// </summary>
         public int PendingAddictionDelta { get; set; }
+
+        /// <summary>
+        /// 本次对话中累计、等对话结束才结算的成瘾减少总量（正数表示减多少）；
+        /// 赛纳普斯 10、合规 `item_pink_alt_injector` 1；仅在没有有效正向增加时生效。
+        /// </summary>
+        public int PendingAddictionReduction { get; set; }
 
         /// <summary>上次灰线已治好回白，下次周五开场补“戒瘾感谢”。</summary>
         public bool ThanksPending { get; set; }
@@ -131,6 +146,10 @@ namespace PlotExpansion.Core
         public bool PurchaseAddiction { get; set; }
         public bool ContrabandAddiction { get; set; }
         public bool OverturnAddiction { get; set; }
+
+        /// <summary>本次来访已计入成瘾减少的物品 ID（按 Ordinal 去重）；只属当前来访，随 Visit 清空。</summary>
+        public List<string> ReductionItemIds { get; set; } = new List<string>();
+
         public int WeeklyFavorGained { get; set; }
     }
 

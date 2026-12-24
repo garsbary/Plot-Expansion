@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace PlotExpansion.Core
 {
@@ -39,6 +40,21 @@ namespace PlotExpansion.Core
 
         /// <summary>每次来访由三个正向来源累计的成瘾最多 +3（购买 / 交违禁品 / 越权各一次）。</summary>
         public const int MaxAddictionGainPerVisit = 3;
+
+        /// <summary>赛纳普斯物品 ID（成瘾减少 −10，不受纯度参数影响）。</summary>
+        public const string SanapusItemId = "item_black_injector";
+
+        /// <summary>赛纳普斯成瘾减少值（正数表示减多少）。</summary>
+        public const int SanapusAddictionReduction = 10;
+
+        /// <summary>奥克莫吸唯一可交易物品：奥克莫吸注射器（`liquid_nomore` 只是瓶内液体成分，不是物品 ID）。</summary>
+        public const string OkomoxiInjectorItemId = "item_pink_alt_injector";
+
+        /// <summary>合规奥克莫吸注射器的成瘾减少值（同一次来访同一物品 ID 最多计一次）。</summary>
+        public const int OkomoxiAddictionReduction = 1;
+
+        /// <summary>奥克莫吸注射器产生成瘾减少所需的最低实际纯度（掺兑级 `cut_product` 下限 45%）。</summary>
+        public const double OkomoxiMinPurityPercent = 45.0;
 
         /// <summary>越权成瘾品价值单位：每个越级等级 50。</summary>
         public const int OverreachContrabandUnitValue = 50;
@@ -165,12 +181,14 @@ namespace PlotExpansion.Core
         }
 
         /// <summary>
-        /// 每日越界 tick（日切用）：仅灰线、`phase=post`、`day > frozenUntilDay` 时
-        /// 加当天的 `dailyExposureRate`；白线不加、冻结日（含冻结结束的周三当天）不加。
-        /// 返回是否改变了 exposure。调用顺序：每天开始时执行一次（含周五当天）；
+        /// 每日越界 tick（日切用）：带持久化去重水位 `LastExposureTickDay`。
+        /// 仅当 `day &gt;= 1` 且 `day &gt; state.LastExposureTickDay` 时执行当日处理，并**无条件**写回
+        /// `state.LastExposureTickDay = day`（白线 / `pre` / 冻结日 / 已达 30 也算该日已处理）。
+        /// 涨越界条件仍为：灰线、`phase=post`、`day &gt; frozenUntilDay`、`rate &gt; 0`；加当天的 `dailyExposureRate`。
+        /// 白线不加；冻结日（含冻结结束的周三当天）不加；跨多日只按传入当天执行一次、不补算中间日；
+        /// 日期回拨或同一天重复调用直接返回 false、不改状态。
+        /// 返回是否实际改变了 exposure。调用顺序：每天开始时执行一次（含周五当天）；
         /// 周五对话结束再用更新后的 V 计算 E = V + 5 × dailyExposureRate。
-        /// 调用方契约：同一游戏日最多调用一次。本函数只按传入 day 计算，不记录“当天是否已执行”，
-        /// 同一天重复调用会重复增加；持久化去重字段（如 `lastExposureTickDay`）需先确认并补入 §5.1，M1-A 未添加。
         /// </summary>
         public static bool ApplyDailyExposureTick(LunState state, int day)
         {
@@ -178,6 +196,14 @@ namespace PlotExpansion.Core
             {
                 throw new ArgumentNullException(nameof(state));
             }
+
+            if (day < 1 || day <= state.LastExposureTickDay)
+            {
+                return false;
+            }
+
+            // 先推进水位：无论当天是否实际加越界，同一游戏日都只处理一次。
+            state.LastExposureTickDay = day;
 
             if (!string.Equals(state.Line, LunLines.Grey, StringComparison.Ordinal)
                 || !string.Equals(state.Phase, LunPhases.Post, StringComparison.Ordinal)
@@ -245,8 +271,10 @@ namespace PlotExpansion.Core
 
         /// <summary>
         /// 尝试记一次本次来访的正向成瘾来源（购买 / 交违禁品 / 越权）。
-        /// 仅灰线、且存在当前到访快照时有效；每个来源每次来访只成功一次，三源合计最多 +3。
+        /// 仅灰线、且存在当前到访快照时有效；三个来源各自独立、每个来源每次来访只成功一次（各 +1），
+        /// 三源合计最多 +3；购买与上缴绝不按物品数量或物品 ID 累加。
         /// 成功时把 +1 累计到 `pendingAddictionDelta`（对话结束才并入 `addiction`）。
+        /// 任一来访来源成功都会在 `CommitPendingAddiction` 触发「成瘾增加优先于减少」。
         /// </summary>
         public static bool TryAccrueAddiction(LunState state, AddictionSource source)
         {
@@ -301,32 +329,93 @@ namespace PlotExpansion.Core
         }
 
         /// <summary>
-        /// 记录一次成瘾减量（赛纳普斯 −10、奥克莫吸 −2 等），先累计到 `pendingAddictionDelta`，
-        /// 对话结束统一结算。仅灰线有效；amount 取正数表示减多少。
-        /// 语义：每次实际成交的治疗品各调用一次，同一来访可多次累计（定稿未设每次来访减量次数上限）。
-        /// 事件级 / 单件成交防重复由调用方（购买阶段成交结算）负责，本函数不做来源去重或次数限制。
+        /// 按物品 ID 与实际纯度查表得到成瘾减少值（正数表示减多少；0 = 不产生减少）。
+        /// 赛纳普斯 `item_black_injector` → 10（忽略纯度参数）；
+        /// 奥克莫吸只认可交易注射器 `item_pink_alt_injector`，且纯度须 ≥ 45.0（掺兑级及以上）→ 1（NaN 不达标）；
+        /// `liquid_nomore` 只是瓶内液体/活性成分 ID，不是可交易物品，永久返回 0；未知 ID 返回 0。
         /// </summary>
-        public static bool AddAddictionReduction(LunState state, int amount)
+        public static int GetAddictionReductionAmount(string itemId, double purityPercent)
+        {
+            if (string.IsNullOrWhiteSpace(itemId))
+            {
+                return 0;
+            }
+
+            if (string.Equals(itemId, SanapusItemId, StringComparison.Ordinal))
+            {
+                return SanapusAddictionReduction;
+            }
+
+            if (string.Equals(itemId, OkomoxiInjectorItemId, StringComparison.Ordinal))
+            {
+                if (!double.IsNaN(purityPercent) && purityPercent >= OkomoxiMinPurityPercent)
+                {
+                    return OkomoxiAddictionReduction;
+                }
+
+                return 0;
+            }
+
+            return 0;
+        }
+
+        /// <summary>
+        /// 为本次来访记录一次成瘾减少：仅灰线、有当前 `Visit`、物品 ID 非空且按规则可产生减少时有效；
+        /// 按 `Visit.ReductionItemIds`（Ordinal）在同一来访内去重——同一物品 ID 只计一次，不同 ID 分别计；
+        /// 未达纯度门槛、`liquid_nomore` 或未知 ID 不记，也不占用去重名额。
+        /// 成功时把减少量累计到 `pendingAddictionReduction`（不修改 `pendingAddictionDelta`），
+        /// 由 `CommitPendingAddiction` 在无任何有效正向增加时才结算；即使本次已有增加也允许记录，以保证成交顺序无关。
+        /// 去重列表只属当前来访：调用方来访结束时清空 `Visit`，下一次来访重新计算。
+        /// </summary>
+        public static bool TryAddAddictionReduction(LunState state, string itemId, double purityPercent)
         {
             if (state == null)
             {
                 throw new ArgumentNullException(nameof(state));
             }
 
-            if (amount <= 0 || !string.Equals(state.Line, LunLines.Grey, StringComparison.Ordinal))
+            if (!string.Equals(state.Line, LunLines.Grey, StringComparison.Ordinal) || string.IsNullOrWhiteSpace(itemId))
             {
                 return false;
             }
 
-            state.PendingAddictionDelta -= amount;
+            VisitSnapshot visit = state.Visit;
+            if (visit == null)
+            {
+                return false;
+            }
+
+            int amount = GetAddictionReductionAmount(itemId, purityPercent);
+            if (amount <= 0)
+            {
+                return false;
+            }
+
+            if (visit.ReductionItemIds == null)
+            {
+                visit.ReductionItemIds = new List<string>();
+            }
+
+            for (int i = 0; i < visit.ReductionItemIds.Count; i++)
+            {
+                if (string.Equals(visit.ReductionItemIds[i], itemId, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+            }
+
+            visit.ReductionItemIds.Add(itemId);
+            state.PendingAddictionReduction += amount;
             return true;
         }
 
         /// <summary>
-        /// 对话结束统一结算成瘾：`addiction = clamp(addiction + pendingAddictionDelta, 0, 12)`，
-        /// 并清空 `pendingAddictionDelta`。
-        /// 灰线归 0 → `line=white`、`thanksPending=true`、`addiction=0`（回白后不再转灰）。
-        /// 白线恒 0；未定线（`phase=pre` 等空 line）只清 pending、不改 addiction/line。
+        /// 对话结束统一结算成瘾：取出并清空 `pendingAddictionDelta` / `pendingAddictionReduction`。
+        /// 只要购买 / 上缴 / 越权任一来源本次产生有效正向增加（`gain &gt; 0` 或对应 visit 标记为真），
+        /// 就只结算正向增加，本次所有成瘾减少不生效（不抵消、不结转）；否则结算已去重的减少。
+        /// 灰线：`addiction = clamp(addiction + delta, 0, 12)`，归 0 → `line=white`、`thanksPending=true`、`addiction=0`
+        /// （回白后不再转灰）。白线恒 0；未定线（`phase=pre` 等空 line）只清 pending、不改 addiction/line。
+        /// 不在此函数清空 `Visit`（由调用方来访结束时统一置空）。
         /// </summary>
         public static void CommitPendingAddiction(LunState state)
         {
@@ -335,12 +424,29 @@ namespace PlotExpansion.Core
                 throw new ArgumentNullException(nameof(state));
             }
 
-            int pending = state.PendingAddictionDelta;
+            int gain = state.PendingAddictionDelta;
+            int reduction = state.PendingAddictionReduction;
             state.PendingAddictionDelta = 0;
+            state.PendingAddictionReduction = 0;
+
+            if (gain < 0)
+            {
+                gain = 0;
+            }
+
+            if (reduction < 0)
+            {
+                reduction = 0;
+            }
+
+            VisitSnapshot visit = state.Visit;
+            bool hasIncrease = gain > 0
+                || (visit != null && (visit.PurchaseAddiction || visit.ContrabandAddiction || visit.OverturnAddiction));
 
             if (string.Equals(state.Line, LunLines.Grey, StringComparison.Ordinal))
             {
-                long sum = (long)state.Addiction + pending;
+                long delta = hasIncrease ? gain : -reduction;
+                long sum = (long)state.Addiction + delta;
                 int next = sum < AddictionMin ? AddictionMin : (sum > AddictionMax ? AddictionMax : (int)sum);
                 if (next <= 0)
                 {

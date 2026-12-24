@@ -1,0 +1,430 @@
+Plot Expansion · M1-A rev2 离线单元测试（成瘾规则与每日 tick 修订）
+被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs
+测试工程：tests/PlotExpansion.Tests（net10.0，不依赖游戏运行，不读写存档）
+格式：[PASS/FAIL] 场景（输入） | 期望=... 实际=...
+
+
+── 1. 成瘾档 addictionTier 与每日越界增量 dailyExposureRate（分开命名） ──
+[PASS] addictionTier：line=grey addiction=0 | 期望=0 实际=0
+[PASS] addictionTier：line=grey addiction=1 | 期望=1 实际=1
+[PASS] addictionTier：line=grey addiction=4 | 期望=1 实际=1
+[PASS] addictionTier：line=grey addiction=5 | 期望=2 实际=2
+[PASS] addictionTier：line=grey addiction=8 | 期望=2 实际=2
+[PASS] addictionTier：line=grey addiction=9 | 期望=3 实际=3
+[PASS] addictionTier：line=grey addiction=12 | 期望=3 实际=3
+[PASS] addictionTier：line=white addiction=9（白线恒 0） | 期望=0 实际=0
+[PASS] addictionTier：line=空 addiction=9（未定线恒 0） | 期望=0 实际=0
+[PASS] dailyExposureRate：tier=0 | 期望=0.0 实际=0.0
+[PASS] dailyExposureRate：tier=1 | 期望=1.0 实际=1.0
+[PASS] dailyExposureRate：tier=2 | 期望=1.5 实际=1.5
+[PASS] dailyExposureRate：tier=3 | 期望=2.0 实际=2.0
+[PASS] state：白线 addiction=12 → addictionTier=0、dailyExposureRate=0 | 期望=0/0.0 实际=0/0.0
+[PASS] state：灰线 addiction=9 → addictionTier=3、dailyExposureRate=2 | 期望=3/2.0 实际=3/2.0
+
+── 2. E = V + 5 × dailyExposureRate 与周五触发边界（V ≥ 30 或 E ≥ 30，含等号） ──
+[PASS] E：V=20, tier=3(rate=2) → 20+10 | 期望=30.0 实际=30.0
+[PASS] 触发：V=20, tier=3 → E=30（等号） | 期望=True 实际=True
+[PASS] E：V=19.5, tier=3 → 29.5 | 期望=29.5 实际=29.5
+[PASS] 触发：V=19.5, tier=3 → E=29.5 不触发 | 期望=False 实际=False
+[PASS] E：V=22.5, tier=2(rate=1.5) → 30 | 期望=30.0 实际=30.0
+[PASS] 触发：V=22.5, tier=2 → E=30（等号） | 期望=True 实际=True
+[PASS] E：V=22, tier=2 → 29.5 | 期望=29.5 实际=29.5
+[PASS] 触发：V=22, tier=2 → E=29.5 不触发 | 期望=False 实际=False
+[PASS] E：V=25, tier=1(rate=1) → 30 | 期望=30.0 实际=30.0
+[PASS] 触发：V=25, tier=1 → E=30（等号） | 期望=True 实际=True
+[PASS] 触发：V=24.5, tier=1 → E=29.5 不触发 | 期望=False 实际=False
+[PASS] E：白线(tier=0) V=29.5 → E=V=29.5 | 期望=29.5 实际=29.5
+[PASS] 触发：白线 V=29.5 → 不触发 | 期望=False 实际=False
+[PASS] 触发：白线 V=30 → E=V=30 触发 | 期望=True 实际=True
+[PASS] 触发：V ≥ 30 直接触发（tier=0） | 期望=True 实际=True
+[PASS] 触发：灰线 tier=1、V=30（V ≥ 30 直接触发） | 期望=True 实际=True
+[PASS] state：灰线 addiction=9（tier=3）V=20 → E | 期望=30.0 实际=30.0
+[PASS] state：灰线 addiction=9 V=20 → 触发 | 期望=True 实际=True
+[PASS] state：灰线 addiction=9 V=19.5 → 不触发 | 期望=False 实际=False
+[PASS] state：灰线 addiction=9 V=19.5 → E | 期望=29.5 实际=29.5
+[PASS] state：白线 addiction=12 V=30 → 触发（白线 rate=0，E=V） | 期望=True 实际=True
+[PASS] state：白线 addiction=12 V=29.5 → 不触发 | 期望=False 实际=False
+
+── 3. 越界增减（0–30、步长 0.5）与每日 tick 去重（lastExposureTickDay，含周五时序） ──
+[PASS] AddExposure(0, 0.5) | 期望=0.5 实际=0.5
+[PASS] AddExposure(10, 1.5) | 期望=11.5 实际=11.5
+[PASS] AddExposure(29.5, 2) → 封顶 30 | 期望=30.0 实际=30.0
+[PASS] AddExposure(0, -1) → 下限 0 | 期望=0.0 实际=0.0
+[PASS] ClampExposure(1.2) → 按 0.5 步长取 1.0 | 期望=1.0 实际=1.0
+[PASS] ClampExposure(1.3) → 按 0.5 步长取 1.5 | 期望=1.5 实际=1.5
+[PASS] tick：初始水位 lastExposureTickDay=0（默认） | 期望=0 实际=0
+[PASS] tick：灰线 post day=1 frozenUntilDay=0 exposure=5 → 涨 | 期望=True 实际=True
+[PASS] tick：涨后 exposure=7 | 期望=7.0 实际=7.0
+[PASS] tick：处理后水位 lastExposureTickDay=1 | 期望=1 实际=1
+[PASS] tick：同一天再次调用 day=1 → 拒绝 | 期望=False 实际=False
+[PASS] tick：同日重复调用后 exposure 仍 7（不重复涨） | 期望=7.0 实际=7.0
+[PASS] tick：同日重复调用后水位仍 1 | 期望=1 实际=1
+[PASS] tick：跨日 day=2 正常涨 | 期望=True 实际=True
+[PASS] tick：day=2 后 exposure=9 | 期望=9.0 实际=9.0
+[PASS] tick：day=2 后水位=2 | 期望=2 实际=2
+[PASS] tick：冻结日 day=10（= frozenUntilDay）不涨 | 期望=False 实际=False
+[PASS] tick：冻结日 exposure 保持 5 | 期望=5.0 实际=5.0
+[PASS] tick：冻结日处理也推进水位到 10 | 期望=10 实际=10
+[PASS] tick：冻结日同日重复 day=10 → 拒绝 | 期望=False 实际=False
+[PASS] tick：冻结日日期回拨 day=9 → 拒绝 | 期望=False 实际=False
+[PASS] tick：冻结日回拨后水位仍 10 | 期望=10 实际=10
+[PASS] tick：解冻后 day=11 恢复涨 | 期望=True 实际=True
+[PASS] tick：解冻后 exposure=7 | 期望=7.0 实际=7.0
+[PASS] tick：解冻后水位=11 | 期望=11 实际=11
+[PASS] tick：phase=pre day=1 不涨 | 期望=False 实际=False
+[PASS] tick：phase=pre exposure 保持 5 | 期望=5.0 实际=5.0
+[PASS] tick：phase=pre 也推进水位到 1 | 期望=1 实际=1
+[PASS] tick：phase=pre 同日重复 day=1 → 拒绝 | 期望=False 实际=False
+[PASS] tick：phase=pre day=2 仍不涨但水位到 2 | 期望=2 实际=2
+[PASS] tick：白线 day=1 不涨 | 期望=False 实际=False
+[PASS] tick：白线 exposure 保持 5 | 期望=5.0 实际=5.0
+[PASS] tick：白线 day=1 也推进水位到 1 | 期望=1 实际=1
+[PASS] tick：白线同日重复 day=1 → 拒绝 | 期望=False 实际=False
+[PASS] tick：白线 day=2 仍不涨、水位到 2 | 期望=2 实际=2
+[PASS] tick：白线 exposure 仍 5 | 期望=5.0 实际=5.0
+[PASS] tick：tier=2(rate=1.5) day=3 exposure=10 → 涨 | 期望=True 实际=True
+[PASS] tick：tier=2 涨后 exposure=11.5 | 期望=11.5 实际=11.5
+[PASS] tick：tier=2 水位=3 | 期望=3 实际=3
+[PASS] tick：exposure=29, rate=2 → 涨至 30 封顶 | 期望=True 实际=True
+[PASS] tick：封顶后 exposure=30 | 期望=30.0 实际=30.0
+[PASS] tick：封顶当日水位=1 | 期望=1 实际=1
+[PASS] tick：已达 30 后 day=2 不涨 | 期望=False 实际=False
+[PASS] tick：已达 30 后 exposure 仍 30 | 期望=30.0 实际=30.0
+[PASS] tick：已达 30 后水位仍推进到 2 | 期望=2 实际=2
+[PASS] tick：初始 exposure=30 day=1 不涨 | 期望=False 实际=False
+[PASS] tick：初始 exposure=30 水位推进到 1 | 期望=1 实际=1
+[PASS] tick：初始 exposure=30 保持 30 | 期望=30.0 实际=30.0
+[PASS] tick：day=5 首次 → 涨至 7 | 期望=True 实际=True
+[PASS] tick：day=5 后 exposure=7 | 期望=7.0 实际=7.0
+[PASS] tick：日期回拨 day=4 → 拒绝 | 期望=False 实际=False
+[PASS] tick：回拨后 exposure 仍 7 | 期望=7.0 实际=7.0
+[PASS] tick：回拨后水位仍 5 | 期望=5 实际=5
+[PASS] tick：再次 day=5（同日）→ 拒绝 | 期望=False 实际=False
+[PASS] tick：day=6 恢复涨 | 期望=True 实际=True
+[PASS] tick：day=6 后 exposure=9、水位=6 | 期望=9.0/6 实际=9.0/6
+[PASS] tick 跳日：day=5 首次执行 → 7 | 期望=True 实际=True
+[PASS] tick 跳日：day=5 → day=8 只执行一次（+2 而非 +6） | 期望=True 实际=True
+[PASS] tick 跳日：跳日后 exposure=9（不补算 6/7） | 期望=9.0 实际=9.0
+[PASS] tick 跳日：跳日后水位=8 | 期望=8 实际=8
+[PASS] tick 跳日：同日 day=8 再调用拒绝 | 期望=False 实际=False
+[PASS] tick 跳日：拒绝后 exposure 仍 9 | 期望=9.0 实际=9.0
+[PASS] tick：day=0 无效（不改状态） | 期望=False 实际=False
+[PASS] tick：day=0 后 exposure 仍 5、水位仍 0 | 期望=5.0/0 实际=5.0/0
+[PASS] tick：day=-1 无效 | 期望=False 实际=False
+[PASS] tick：day=-1 后水位仍 0 | 期望=0 实际=0
+[PASS] tick 旧档默认：LastExposureTickDay=0 可处理 D1 | 期望=True 实际=True
+[PASS] tick 旧档默认：D1 后 exposure=7、水位=1 | 期望=7.0/1 实际=7.0/1
+[PASS] tick 已持久化水位：day=19 同日拒绝 | 期望=False 实际=False
+[PASS] tick 已持久化水位：拒绝后 exposure=5、水位=19 | 期望=5.0/19 实际=5.0/19
+[PASS] tick 已持久化水位：day=20 正常涨 | 期望=True 实际=True
+[PASS] tick 已持久化水位：day=20 后 exposure=7、水位=20 | 期望=7.0/20 实际=7.0/20
+[PASS] 周五时序：日切 tick 前 V=18, E=28 → 尚未触发 | 期望=False 实际=False
+[PASS] 周五时序：周五每日开始 tick（day=19）执行 | 期望=True 实际=True
+[PASS] 周五时序：tick 后当前 V=20 | 期望=20.0 实际=20.0
+[PASS] 周五时序：tick 后水位=19 | 期望=19 实际=19
+[PASS] 周五时序：同日再次 tick（day=19）拒绝 | 期望=False 实际=False
+[PASS] 周五时序：重复 tick 后 V 仍 20 | 期望=20.0 实际=20.0
+[PASS] 周五时序：对话结束 E=20+5×2=30 → 触发 | 期望=True 实际=True
+[PASS] 周五时序对照：tick（day=19）执行 | 期望=True 实际=True
+[PASS] 周五时序对照：tick 后 V=18 | 期望=18.0 实际=18.0
+[PASS] 周五时序对照：对话结束 E=18+10=28 → 不触发 | 期望=False 实际=False
+
+── 4. 好感（0–100）与每周 +20 上限 ──
+[PASS] ApplyFavorDelta：95 + 10 → 封顶 100 | 期望=100 实际=100
+[PASS] ApplyFavorDelta：3 - 10 → 下限 0 | 期望=0 实际=0
+[PASS] ApplyFavorDelta：50 + 10 | 期望=60 实际=60
+[PASS] ApplyFavorDelta：50 - 30（4 级服务扣费） | 期望=20 实际=20
+[PASS] 每周好感：favor=0 周累计=0 尝试+10（第 1 次） | 期望=10/10/10 实际=10/10/10
+[PASS] 每周好感：favor=10 周累计=10 尝试+10（第 2 次） | 期望=20/20/10 实际=20/20/10
+[PASS] 每周好感：favor=20 周累计=20 尝试+10（第 3 次，封顶） | 期望=20/20/0 实际=20/20/0
+[PASS] 每周好感：favor=50 周累计=15 尝试+10 → 只生效 5 | 期望=55/20/5 实际=55/20/5
+[PASS] 每周好感：favor=95 周累计=0 尝试+10 → 好感只成功 5、周累计只计 5 | 期望=100/5/5 实际=100/5/5
+[PASS] 每周好感：favor=40 周累计=20 尝试+10 → 不生效 | 期望=40/20/0 实际=40/20/0
+[PASS] 每周好感：amount=-5 → 不生效 | 期望=40/20/0 实际=40/20/0
+[PASS] 晋升：favor=50 且周累计已满 20，完成机会① | 期望=True 实际=True
+[PASS] 晋升后：favor=70（+20 不受周上限）、周累计仍 20 | 期望=70/20 实际=70/20
+
+── 5. 成瘾正向上限：购买 +1 / 上缴 +1 / 越权 +1 独立、合计最多 +3（不按物品 ID 累加） ──
+[PASS] 常量 MaxAddictionGainPerVisit=3 | 期望=3 实际=3
+[PASS] 白线：购买来源不记 | 期望=False 实际=False
+[PASS] 白线：pendingAddictionDelta 保持 0 | 期望=0 实际=0
+[PASS] 白线：visit.PurchaseAddiction 保持 false | 期望=False 实际=False
+[PASS] 灰线但无 visit 快照：不记来源 | 期望=False 实际=False
+[PASS] 灰线无 visit：pendingAddictionDelta 保持 0 | 期望=0 实际=0
+[PASS] 购买环节：5 次调用（模拟多种/多件/多 ID）仅成功 1 次 | 期望=1 实际=1
+[PASS] 购买环节：pendingAddictionDelta=+1 | 期望=1 实际=1
+[PASS] 购买环节：仅 PurchaseAddiction=true | 期望=True/False/False 实际=True/False/False
+[PASS] 购买环节单独：8+1=9 | 期望=9 实际=9
+[PASS] 上缴环节：第 1 次成功 | 期望=True 实际=True
+[PASS] 上缴环节：第 2 次拒绝（多 ID/多件不累加） | 期望=False 实际=False
+[PASS] 上缴环节：pendingAddictionDelta=+1 | 期望=1 实际=1
+[PASS] 上缴环节单独：8+1=9 | 期望=9 实际=9
+[PASS] 越权来源：第 1 次成功 | 期望=True 实际=True
+[PASS] 越权来源：第 2 次拒绝（整笔一次） | 期望=False 实际=False
+[PASS] 越权来源：pendingAddictionDelta=+1 | 期望=1 实际=1
+[PASS] 越权来源单独：8+1=9 | 期望=9 实际=9
+[PASS] 组合：购买成功 | 期望=True 实际=True
+[PASS] 组合：上缴成功 | 期望=True 实际=True
+[PASS] 组合：购买+上缴 → pending=2 | 期望=2 实际=2
+[PASS] 组合：购买+上缴重复上缴拒绝 | 期望=False 实际=False
+[PASS] 组合：重复拒绝后 pending 仍 2 | 期望=2 实际=2
+[PASS] 组合：购买+上缴 → 8+2=10 | 期望=10 实际=10
+[PASS] 组合：购买+越权 → 第 2 个来源成功 | 期望=True 实际=True
+[PASS] 组合：购买+越权 → pending=2 | 期望=2 实际=2
+[PASS] 组合：购买+越权 → 8+2=10 | 期望=10 实际=10
+[PASS] 组合：上缴+越权 → 第 2 个来源成功 | 期望=True 实际=True
+[PASS] 组合：上缴+越权 → pending=2 | 期望=2 实际=2
+[PASS] 组合：上缴+越权 → 8+2=10 | 期望=10 实际=10
+[PASS] 灰线：购买第 1 次成功 | 期望=True 实际=True
+[PASS] 灰线：购买后 pending=1 | 期望=1 实际=1
+[PASS] 灰线：购买第 2 次（重复来源）拒绝 | 期望=False 实际=False
+[PASS] 灰线：购买重复后 pending 仍 1 | 期望=1 实际=1
+[PASS] 灰线：交违禁品第 1 次成功 | 期望=True 实际=True
+[PASS] 灰线：交违禁品后 pending=2 | 期望=2 实际=2
+[PASS] 灰线：交违禁品重复拒绝 | 期望=False 实际=False
+[PASS] 灰线：越权第 1 次成功 | 期望=True 实际=True
+[PASS] 灰线：越权后 pending=3（三来源合计 +3） | 期望=3 实际=3
+[PASS] 灰线：越权重复拒绝 | 期望=False 实际=False
+[PASS] 灰线：三来源用尽后 pending 仍 3（封顶） | 期望=3 实际=3
+[PASS] 灰线：结算前 addiction 仍 8（未直接改） | 期望=8 实际=8
+[PASS] 对话结束结算：8+3=11 | 期望=11 实际=11
+[PASS] 对话结束结算：line 保持 grey | 期望=grey 实际=grey
+[PASS] 对话结束结算：pendingAddictionDelta 清空为 0 | 期望=0 实际=0
+[PASS] 对话结束结算：pendingAddictionReduction 清空为 0 | 期望=0 实际=0
+[PASS] 对话结束结算：thanksPending 仍 false | 期望=False 实际=False
+[PASS] 成瘾封顶前：addiction=11 pending=3 | 期望=11/3 实际=11/3
+[PASS] 成瘾封顶：11+3 → 夹到 12 | 期望=12 实际=12
+[PASS] 成瘾封顶后：pending 清空 | 期望=0 实际=0
+[PASS] 成瘾封顶后：line 保持 grey | 期望=grey 实际=grey
+[PASS] 无来源无 pending：灰线 8 保持 8 | 期望=8 实际=8
+[PASS] 无来源无 pending：line 保持 grey | 期望=grey 实际=grey
+[PASS] 非法来源 (AddictionSource)99 → 拒绝 | 期望=False 实际=False
+[PASS] 非法来源拒绝后 pending 仍 0 | 期望=0 实际=0
+
+── 6. 成瘾减少：赛纳普斯 −10 / 合规奥克莫吸注射器 −1（纯度 ≥45%）、liquid_nomore 不计、同来访按物品 ID 去重 ──
+[PASS] 常量：SanapusItemId | 期望=item_black_injector 实际=item_black_injector
+[PASS] 常量：SanapusAddictionReduction=10 | 期望=10 实际=10
+[PASS] 常量：OkomoxiInjectorItemId | 期望=item_pink_alt_injector 实际=item_pink_alt_injector
+[PASS] 常量：OkomoxiAddictionReduction=1 | 期望=1 实际=1
+[PASS] 常量：OkomoxiMinPurityPercent=45 | 期望=45.0 实际=45.0
+[PASS] 查表：赛纳普斯 purity=0 → 10 | 期望=10 实际=10
+[PASS] 查表：赛纳普斯 purity=100 → 10 | 期望=10 实际=10
+[PASS] 查表：赛纳普斯 purity=NaN → 10（忽略纯度） | 期望=10 实际=10
+[PASS] 查表：注射器 purity=0 → 0 | 期望=0 实际=0
+[PASS] 查表：注射器 purity=-1 → 0 | 期望=0 实际=0
+[PASS] 查表：注射器 purity=44.9 → 0 | 期望=0 实际=0
+[PASS] 查表：注射器 purity=44.999 → 0 | 期望=0 实际=0
+[PASS] 查表：注射器 purity=NaN → 0 | 期望=0 实际=0
+[PASS] 查表：注射器 purity=45.0 → 1（含等号，掺兑级下限） | 期望=1 实际=1
+[PASS] 查表：注射器 purity=59.999 → 1 | 期望=1 实际=1
+[PASS] 查表：注射器 purity=60 → 1 | 期望=1 实际=1
+[PASS] 查表：注射器 purity=80 → 1 | 期望=1 实际=1
+[PASS] 查表：注射器 purity=90 → 1 | 期望=1 实际=1
+[PASS] 查表：注射器 purity=99 → 1 | 期望=1 实际=1
+[PASS] 查表：注射器 purity=100 → 1 | 期望=1 实际=1
+[PASS] 查表：liquid_nomore purity=0 → 0 | 期望=0 实际=0
+[PASS] 查表：liquid_nomore purity=45 → 0 | 期望=0 实际=0
+[PASS] 查表：liquid_nomore purity=100 → 0 | 期望=0 实际=0
+[PASS] 查表：未知物品 item_other purity=100 → 0 | 期望=0 实际=0
+[PASS] 查表：itemId=null → 0 | 期望=0 实际=0
+[PASS] 查表：itemId=空 → 0 | 期望=0 实际=0
+[PASS] 查表：itemId=空白 → 0 | 期望=0 实际=0
+[PASS] 白线：赛纳普斯减少不记 | 期望=False 实际=False
+[PASS] 白线：pendingAddictionReduction 保持 0 | 期望=0 实际=0
+[PASS] 白线：未写入 reductionItemIds | 期望=0 实际=0
+[PASS] 灰线无 visit：赛纳普斯减少不记 | 期望=False 实际=False
+[PASS] 灰线无 visit：pendingAddictionReduction 保持 0 | 期望=0 实际=0
+[PASS] itemId=null → 拒绝 | 期望=False 实际=False
+[PASS] itemId=空 → 拒绝 | 期望=False 实际=False
+[PASS] itemId=空白 → 拒绝 | 期望=False 实际=False
+[PASS] 空 ID 拒绝后 pendingReduction=0、列表空 | 期望=0/0 实际=0/0
+[PASS] liquid_nomore purity=100 → 拒绝 | 期望=False 实际=False
+[PASS] liquid_nomore 拒绝后 pendingReduction=0 | 期望=0 实际=0
+[PASS] liquid_nomore 不写入 reductionItemIds | 期望=0 实际=0
+[PASS] 注射器 purity=44.9 → 拒绝 | 期望=False 实际=False
+[PASS] 低纯度拒绝后 pendingReduction=0 | 期望=0 实际=0
+[PASS] 低纯度不合格不占用去重名额（列表仍空） | 期望=0 实际=0
+[PASS] 注射器 purity=45.0 → 记 −1（成功） | 期望=True 实际=True
+[PASS] 合规注射器后 pendingReduction=1 | 期望=1 实际=1
+[PASS] reductionItemIds=[item_pink_alt_injector] | 期望=item_pink_alt_injector 实际=item_pink_alt_injector
+[PASS] 同 ID 再次成交 purity=60 → 拒绝（同来访同 ID 只计一次） | 期望=False 实际=False
+[PASS] 同 ID 重复后 pendingReduction 仍 1 | 期望=1 实际=1
+[PASS] 同 ID 重复后列表仍 1 项 | 期望=1 实际=1
+[PASS] 多支合规注射器（45/60/99）仅 1 次成功 | 期望=1 实际=1
+[PASS] 多支合规注射器：pendingReduction=1（不是 3） | 期望=1 实际=1
+[PASS] 多支合规注射器：reductionItemIds 仅 1 项 | 期望=1 实际=1
+[PASS] 赛纳普斯第 1 次成交 purity=0 → 记 −10 | 期望=True 实际=True
+[PASS] 赛纳普斯第 2 次成交 → 拒绝（同 ID 去重） | 期望=False 实际=False
+[PASS] 赛纳普斯重复后 pendingReduction=10 | 期望=10 实际=10
+[PASS] 赛纳普斯重复后 pendingDelta=0（不混入正向字段） | 期望=0 实际=0
+[PASS] 赛纳普斯重复后列表仅 1 项 | 期望=1 实际=1
+[PASS] 不同 ID：赛纳普斯成交成功 | 期望=True 实际=True
+[PASS] 不同 ID：合规注射器成交成功 | 期望=True 实际=True
+[PASS] 不同 ID：pendingReduction=11 | 期望=11 实际=11
+[PASS] 不同 ID：reductionItemIds 两项 | 期望=item_black_injector,item_pink_alt_injector 实际=item_black_injector,item_pink_alt_injector
+[PASS] 不同 ID：pendingDelta 仍 0 | 期望=0 实际=0
+[PASS] 先记增加：购买来源成功 | 期望=True 实际=True
+[PASS] 已有增加时仍允许记录赛纳普斯减少 | 期望=True 实际=True
+[PASS] 已有增加时仍允许记录合规注射器减少 | 期望=True 实际=True
+[PASS] 记录后：pendingDelta=1、pendingReduction=11 | 期望=1/11 实际=1/11
+[PASS] 来访1：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 来访1：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 来访1：12−11=1、仍灰线 | 期望=1/grey 实际=1/grey
+[PASS] 来访1：结算后 pendingReduction 清空为 0 | 期望=0 实际=0
+[PASS] 来访1：Visit 及其去重列表保留（由调用方来访结束时清空） | 期望=2 实际=2
+[PASS] 来访2：新 Visit 的 reductionItemIds 为空 | 期望=0 实际=0
+[PASS] 来访2：同一赛纳普斯 ID 可重新记录 | 期望=True 实际=True
+[PASS] 来访2：同一合规注射器 ID 可重新记录 | 期望=True 实际=True
+[PASS] 来访2：重新累计 pendingReduction=11 | 期望=11 实际=11
+[PASS] 来访2：1−11 → 0 回白并置感谢 | 期望=0/white/True 实际=0/white/True
+
+── 7. 对话结束结算：增加优先适用于全部三源（购买/上缴/越权任一有效增加则本次所有减少不生效、不抵消、不结转） ──
+[PASS] 无增加：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 无增加：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 无增加：结算前 pendingDelta=0、pendingReduction=11 | 期望=0/11 实际=0/11
+[PASS] 无增加：成瘾 12−11 → 1（不是 0） | 期望=1 实际=1
+[PASS] 无增加：仍灰线 | 期望=grey 实际=grey
+[PASS] 无增加：thanksPending 仍 false | 期望=False 实际=False
+[PASS] 无增加：两个 pending 均清空 | 期望=0/0 实际=0/0
+[PASS] 无增加：Visit 不由 Commit 清空（留给调用方） | 期望=True 实际=True
+[PASS] 成瘾 1：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 成瘾 1：−1 → 0 回白 | 期望=0/white 实际=0/white
+[PASS] 成瘾 1：thanksPending=true | 期望=True 实际=True
+[PASS] 成瘾 1：低纯度注射器 44.9 记录失败 | 期望=False 实际=False
+[PASS] 成瘾 1：低纯度注射器结算后仍 1、不回白 | 期望=1/grey 实际=1/grey
+[PASS] 成瘾 1：低纯度注射器未置 thanksPending | 期望=False 实际=False
+[PASS] 成瘾 2：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 成瘾 2−10 → 0（不低于 0） | 期望=0 实际=0
+[PASS] 成瘾 2−10 → white | 期望=white 实际=white
+[PASS] 成瘾 2−10 → thanksPending=true | 期望=True 实际=True
+[PASS] 成瘾 3−11 → 0（夹取下限） | 期望=0 实际=0
+[PASS] 成瘾 3−11 → white | 期望=white 实际=white
+[PASS] 购买增加优先：购买来源成功 | 期望=True 实际=True
+[PASS] 购买增加优先：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 购买增加优先：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 购买增加优先：只结算增加 8+1=9（减少 −11 不生效） | 期望=9 实际=9
+[PASS] 购买增加优先：仍灰线、thanksPending=false | 期望=grey/False 实际=grey/False
+[PASS] 购买增加优先：pendingReduction 清空为 0（不结转） | 期望=0 实际=0
+[PASS] 先减后增：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 先减后增：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 先减后增：购买来源记录成功 | 期望=True 实际=True
+[PASS] 先减后增：增加优先 → 8+1=9（减少不抵消） | 期望=9 实际=9
+[PASS] 上缴增加优先：上缴来源成功 | 期望=True 实际=True
+[PASS] 上缴增加优先：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 上缴增加优先：只结算增加 8+1=9（减少 −10 不生效） | 期望=9 实际=9
+[PASS] 上缴增加优先：仍灰线、pendingReduction=0 | 期望=grey/0 实际=grey/0
+[PASS] 越权增加优先：越权来源成功 | 期望=True 实际=True
+[PASS] 越权增加优先：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 越权增加优先：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 越权增加优先：只结算增加 8+1=9（减少 −11 不生效） | 期望=9 实际=9
+[PASS] 越权增加优先：仍灰线、thanksPending=false、pendingReduction=0 | 期望=grey/False/0 实际=grey/False/0
+[PASS] 购买+上缴 + 赛纳普斯：只结算 +2 → 10（减少不生效） | 期望=10 实际=10
+[PASS] 购买+越权 + 合规注射器：只结算 +2 → 10（减少不生效） | 期望=10 实际=10
+[PASS] 上缴+越权 + 赛纳普斯：只结算 +2 → 10（减少不生效） | 期望=10 实际=10
+[PASS] 三源全触发 + 全部减少：只结算 +3 → 11（减少不生效） | 期望=11 实际=11
+[PASS] 三源全触发：pendingReduction 清空为 0 | 期望=0 实际=0
+[PASS] 三源全触发 + 减少：11+3 夹到 12（不是被治疗药拉低） | 期望=12 实际=12
+[PASS] 三源封顶后：仍灰线 | 期望=grey 实际=grey
+[PASS] 成瘾 12 + 越权 +1 且有赛纳普斯：增加优先 → 12 封顶（不降为 2） | 期望=12 实际=12
+[PASS] 成瘾 12 越权优先：仍灰线 | 期望=grey 实际=grey
+[PASS] 越级 0：GetOverreachLevel(4,4)=0 | 期望=0 实际=0
+[PASS] 越级 0：不产生越权成瘾增加（OverturnAddiction=false） | 期望=False 实际=False
+[PASS] 越级 0：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 越级 0 且无其他增加：减少正常结算 8−10 → 0 回白 | 期望=0/white 实际=0/white
+[PASS] 越级 0 结算：thanksPending=true | 期望=True 实际=True
+[PASS] 仅 pendingDelta=1（标志全 false）+ 减少 10：优先 → 9 | 期望=9 实际=9
+[PASS] 仅 pendingDelta 分支：pendingReduction 清空 | 期望=0 实际=0
+[PASS] 仅标志为真（pendingDelta=0）+ 减少 10：仍触发优先 → 保持 8 | 期望=8 实际=8
+[PASS] 仅标志分支：pendingReduction 清空 | 期望=0 实际=0
+[PASS] 不结转：来访1 购买优先 → 8+1=9 | 期望=9 实际=9
+[PASS] 不结转：结算后 pendingReduction=0 | 期望=0 实际=0
+[PASS] 不结转：来访2 无任何记录时再次结算仍 9（不会回放上次的 −10） | 期望=9 实际=9
+[PASS] 不结转：来访2 仍灰线 | 期望=grey 实际=grey
+[PASS] 下一次来访重新计算：来访2 赛纳普斯可重新记录 | 期望=True 实际=True
+[PASS] 下一次来访重新计算：新记录 pendingReduction=10 | 期望=10 实际=10
+[PASS] 下一次来访无增加：9−10 → 0 回白并置感谢 | 期望=0/white/True 实际=0/white/True
+[PASS] 白线结算：addiction 恒 0 | 期望=0 实际=0
+[PASS] 白线结算：pendingDelta=0、pendingReduction=0 | 期望=0/0 实际=0/0
+[PASS] 白线结算：line 保持 white | 期望=white 实际=white
+[PASS] 白线结算：thanksPending 不被改写 | 期望=False 实际=False
+[PASS] 未定线保护：pendingDelta=0、pendingReduction=0 | 期望=0/0 实际=0/0
+[PASS] 未定线保护：addiction 保持 5 | 期望=5 实际=5
+[PASS] 未定线保护：line 保持空 | 期望= 实际=
+
+── 8. 警衔 rank = min(5, 机会 1..6 中 done 数量) 与晋升机会 ──
+[PASS] 默认：6 个晋升机会（①–⑥） | 期望=6 实际=6
+[PASS] 默认：opportunity[1] = locked/0 | 期望=locked/0 实际=locked/0
+[PASS] 默认：CalculateRank=0 | 期望=0 实际=0
+[PASS] 默认：state.Rank=0 | 期望=0 实际=0
+[PASS] 混合态：done 3 / open 1 / missed 1 / locked 1 → rank=3（missed 不算） | 期望=3 实际=3
+[PASS] 5 项 done（第 6 项 locked）→ rank=5 | 期望=5 实际=5
+[PASS] 6 项 done → min(5,6)=5 | 期望=5 实际=5
+[PASS] 数组含第 7 项且 done：只统计 1..6 → rank=2 | 期望=2 实际=2
+[PASS] 完成 locked 的①：拒绝 | 期望=False 实际=False
+[PASS] 拒绝后：① 仍 locked/0 | 期望=locked/0 实际=locked/0
+[PASS] 拒绝后：favor 仍 0 | 期望=0 实际=0
+[PASS] 拒绝后：rank 仍 0 | 期望=0 实际=0
+[PASS] 完成 open 的②：成功 | 期望=True 实际=True
+[PASS] ② 置 done 并记录完成日 | 期望=done/30 实际=done/30
+[PASS] 完成②：好感 +20 | 期望=20 实际=20
+[PASS] 完成②：重算 rank=1 | 期望=1 实际=1
+[PASS] 对已 done 的②再次完成：拒绝 | 期望=False 实际=False
+[PASS] 重复完成被拒后：favor 仍 20 | 期望=20 实际=20
+[PASS] 重复完成被拒后：完成日仍 30 | 期望=30 实际=30
+[PASS] 完成 missed 的③：拒绝 | 期望=False 实际=False
+[PASS] missed 被拒后：③ 仍 missed | 期望=missed 实际=missed
+[PASS] oppId=0：拒绝 | 期望=False 实际=False
+[PASS] oppId=7（⑦不加入 v0.1）：拒绝 | 期望=False 实际=False
+[PASS] oppId=-1：拒绝 | 期望=False 实际=False
+[PASS] 非法 oppId 后：favor 仍 0、rank 仍 0 | 期望=0/0 实际=0/0
+[PASS] 4 done + 完成 open 的⑤（favor=95 → 封顶 100）：成功 | 期望=True 实际=True
+[PASS] 完成⑤后：rank=5 | 期望=5 实际=5
+[PASS] 完成⑤后：favor 封顶 100 | 期望=100 实际=100
+[PASS] 完成⑤后：⑤ 记录完成日 55 | 期望=done/55 实际=done/55
+
+── 9. 服务扣费表与越权（50 × 越级等级） ──
+[PASS] 服务扣好感：目标等级 2 → -10 | 期望=10 实际=10
+[PASS] 服务加越界：目标等级 2 → +1 | 期望=1 实际=1
+[PASS] 服务扣好感：目标等级 3 → -20 | 期望=20 实际=20
+[PASS] 服务加越界：目标等级 3 → +2 | 期望=2 实际=2
+[PASS] 服务扣好感：目标等级 4 → -30 | 期望=30 实际=30
+[PASS] 服务加越界：目标等级 4 → +3 | 期望=3 实际=3
+[PASS] 服务扣好感：目标等级 5 → -40 | 期望=40 实际=40
+[PASS] 服务加越界：目标等级 5 → +4 | 期望=4 实际=4
+[PASS] 1 级无服务：好感扣费 0 | 期望=0 实际=0
+[PASS] 1 级无服务：越界 0 | 期望=0 实际=0
+[PASS] 非法目标等级 6：好感扣费 0 | 期望=0 实际=0
+[PASS] 非法目标等级 0：越界 0 | 期望=0 实际=0
+[PASS] 越级等级：2 → 4 | 期望=2 实际=2
+[PASS] 越级等级：4 → 4（本职） | 期望=0 实际=0
+[PASS] 越级等级：5 → 2（不越级） | 期望=0 实际=0
+[PASS] 越级等级：1 → 5 | 期望=4 实际=4
+[PASS] 越权成瘾品价值：2 → 4（50×2） | 期望=100 实际=100
+[PASS] 越权成瘾品价值：4 → 4（本职为 0） | 期望=0 实际=0
+[PASS] 越权成瘾品价值：1 → 5（50×4） | 期望=200 实际=200
+[PASS] 越权额外越界：2 → 4 → +1 | 期望=1 实际=1
+[PASS] 越权额外越界：4 → 4 → 0 | 期望=0 实际=0
+[PASS] 服务总越界：2 → 4（基础 3 + 越权 1） | 期望=4 实际=4
+[PASS] 服务总越界：4 → 4（基础 3） | 期望=3 实际=3
+[PASS] 服务总越界：1 → 5（基础 4 + 越权 1） | 期望=5 实际=5
+[PASS] 越权示例：当前 2 级 → 4 级扣好感 | 期望=30 实际=30
+[PASS] 越权示例：当前 2 级 → 4 级越界增量 | 期望=4 实际=4
+[PASS] 越权示例：当前 2 级 → 4 级成瘾品价值 | 期望=100 实际=100
+[PASS] 越权示例：灰线记录越权成瘾源 | 期望=True 实际=True
+[PASS] 越权示例：pendingAddictionDelta=+1（对话结束才结算） | 期望=1 实际=1
+
+── 10. 数据模型默认值（§5.1，含 2026-12-24 新增字段） ──
+[PASS] 新状态默认值（24 项标量/对象字段） | 期望=schema=1|phase=pre|line=|favor=0|addiction=0|exposure=0.0|frozenUntilDay=0|lastExposureTickDay=0|rank=0|pendingReport=null|lastVisitDay=0|visit=null|pendingAddictionDelta=0|pendingAddictionReduction=0|thanksPending=False|inspectionReplaceArmed=False|evidenceRemoveDay=0|contrabandTotal=0|inspection=null|routineReview=null|reviewFlags=null|patrolOpp7=disabled|deathPending=False|lunDead=False 实际=schema=1|phase=pre|line=|favor=0|addiction=0|exposure=0.0|frozenUntilDay=0|lastExposureTickDay=0|rank=0|pendingReport=null|lastVisitDay=0|visit=null|pendingAddictionDelta=0|pendingAddictionReduction=0|thanksPending=False|inspectionReplaceArmed=False|evidenceRemoveDay=0|contrabandTotal=0|inspection=null|routineReview=null|reviewFlags=null|patrolOpp7=disabled|deathPending=False|lunDead=False
+[PASS] stashDeliveries 默认是空列表（非 null） | 期望=empty 实际=empty
+[PASS] opps 默认 6 项 | 期望=6 实际=6
+[PASS] opps 默认全部 locked/0 | 期望=locked/0,locked/0,locked/0,locked/0,locked/0,locked/0 实际=locked/0,locked/0,locked/0,locked/0,locked/0,locked/0
+[PASS] 默认状态 CalculateRank=0 | 期望=0 实际=0
+[PASS] 新状态之间不共享机会数组（另一个新状态①仍 locked/0） | 期望=locked/0 实际=locked/0
+[PASS] 修改一个状态的①后，另一个新状态 rank 仍 0 | 期望=0 实际=0
+[PASS] VisitSnapshot 默认值（reductionItemIds 为空列表） | 期望=day=0|kind=|phase=|rankAtArrival=0|tierAtArrival=0|favorAtArrival=0|serviceUsed=False|contrabandUsed=False|purchaseAddiction=False|contrabandAddiction=False|overturnAddiction=False|reductionItemIds=empty|weeklyFavorGained=0 实际=day=0|kind=|phase=|rankAtArrival=0|tierAtArrival=0|favorAtArrival=0|serviceUsed=False|contrabandUsed=False|purchaseAddiction=False|contrabandAddiction=False|overturnAddiction=False|reductionItemIds=empty|weeklyFavorGained=0
+[PASS] VisitSnapshot.ReductionItemIds 非 null 且为空 | 期望=empty 实际=empty
+[PASS] 不同 VisitSnapshot 不共享 reductionItemIds 列表（B 仍空） | 期望=0 实际=0
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+总计：PASS 401 / FAIL 0
+结果：全部通过（退出码 0）

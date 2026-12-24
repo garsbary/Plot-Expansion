@@ -7,6 +7,23 @@
 
 ---
 
+## [0.1.0 · M1-A · rev2] · 2026-12-24 · 成瘾规则、奥克莫吸注射器纯度与每日 tick 去重实施（待验收）
+
+- **`src/PlotExpansion/Core/LunState.cs`**（197 → 216 行）：新增 `LunState.LastExposureTickDay`（int，默认 0）、`LunState.PendingAddictionReduction`（int，默认 0）、`VisitSnapshot.ReductionItemIds`（`List<string>`，默认空列表）；`PendingAddictionDelta` 注释收紧为仅正向增加。
+- **`src/PlotExpansion/Core/LunRules.cs`**（529 → 635 行）：
+  - `ApplyDailyExposureTick` 实现持久化水位：`day < 1` 或 `day <= LastExposureTickDay` 直接返回 false；`day >` 水位时无条件写回 `LastExposureTickDay = day`，再按灰线 / post / 未冻结 / rate>0 条件决定是否加 `dailyExposureRate`；同日重复、日期回拨、跳日不补算。
+  - 新增常量 `SanapusItemId = "item_black_injector"`、`SanapusAddictionReduction = 10`、`OkomoxiInjectorItemId = "item_pink_alt_injector"`、`OkomoxiAddictionReduction = 1`、`OkomoxiMinPurityPercent = 45.0`；`liquid_nomore` 不定义为减量物品。
+  - 新增 `GetAddictionReductionAmount(itemId, purityPercent)`：赛纳普斯 10（忽略纯度）；`item_pink_alt_injector` 仅实际纯度 ≥45.0（非 NaN）为 1；`liquid_nomore` / 未知 / 空 ID 为 0。
+  - 以 `TryAddAddictionReduction(state, itemId, purityPercent)` 取代旧 `AddAddictionReduction(state, amount)`：仅灰线、有 `Visit`、非空 ID、查表正数才记录；未达标不占去重名额；按 `Visit.ReductionItemIds`（Ordinal）同一来访同 ID 只计一次、不同 ID 分别计；累计到 `PendingAddictionReduction`，不碰 `PendingAddictionDelta`；不跨来访（随 `Visit` 清空）。
+  - `CommitPendingAddiction` 先取出并清零两个 pending；`hasIncrease = gain > 0 || Visit 任一正向来源标记为真`；任一来源有效增加则只结算正向增加，本次所有减少不生效、不抵消、不结转；无任何增加才结算减少；灰线夹 0–12、归 0 回白并置 `thanksPending`，白线恒 0，未定线只清 pending。
+- **`tests/PlotExpansion.Tests/Program.cs`**（614 → 1067 行）：更新为新 API 与 10 组测试，共 **PASS 401 / FAIL 0**（退出码 0）。
+- **编译**：MOD 工程 `-c Release -p:SkipModInstall=true` 与测试工程均 **0 警告 0 错误**；产物 `PlotExpansion.dll` 23,040 字节，SHA256 `5f690115a931380907d017954139b127bc8f84780a8686e1d173b648df8a8144`；**未部署**（游戏内仍为 M0 版 7,680 字节 `81e6524e…793260c46`）。
+- **报告与原始日志**：`tests/reports/m1-a-rev2/report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt`（430 行）；旧 `tests/reports/m1-a/` 保留为旧规则历史证据并加后注。
+- **纪律**：未改 `Main.cs`、`DebugPanel.cs`、工程配置、`manifest.xml`；未启动游戏、未接触存档；未进入 M1-B；M1-A rev2 待代码审查与创作者验收。
+- 配套状态文档：`docs/plans/m1-addiction-tick-revision-plan.md`（已批准、已实施待验收）、`docs/plans/m1-implementation-plan.md`、`README.md`。
+
+---
+
 ## [0.1.0 · M1 · docs · priority] · 2026-12-24 · 成瘾增加优先确认适用于全部三源（代码仍未修改）
 
 - 创作者确认：成瘾增加优先于减少适用于同一次来访的**全部成瘾增加来源**——购买环节 +1、上缴环节 +1、越权支付成瘾品 +1，三源相互独立、各上限 +1、合计最多 +3。

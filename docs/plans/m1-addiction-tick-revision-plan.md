@@ -1,6 +1,6 @@
 # M1 最小代码改动方案：成瘾规则、奥克莫吸注射器纯度与每日越界 tick 修订
 
-> 编写日期：2026-12-24（晚更新：奥克莫吸物品 ID 与纯度门槛；增加优先适用范围）　｜　状态：**越权成瘾增加优先级已获创作者确认（2026-12-24，适用于全部三源）；其余确认点仍待确认，尚未修改任何 `.cs` / 测试代码**
+> 编写日期：2026-12-24（晚更新：奥克莫吸物品 ID 与纯度门槛；增加优先适用范围）　｜　状态：**方案已获创作者批准（2026-12-24，commit `cd64ac4`）；M1-A rev2 已实施并完成编译与离线测试（PASS 401 / FAIL 0），待代码审查与创作者验收；未进入 M1-B**
 > 依据：规格 [`len-v0.1-implementation-spec.md`](../specs/len-v0.1-implementation-spec.md) §4.1/§5.1「成瘾结算规则」、F-16/F-17/F-29、U-14/U-20/U-21/U-22、Q-12、T-13；决定记录 `decisions.md` D-51–D-55；变量说明 `docs/systems/variables.md` §1.3/§1.4。
 > 范围：只修订 M1-A 数据模型、纯函数规则与离线单元测试；**不进入 M1-B，不改 `Main.cs` / `DebugPanel.cs` / 工程文件 / `manifest.xml`，不部署、不启动游戏、不接触存档。**
 
@@ -122,14 +122,14 @@
 
 **不改**：`Main.cs`、`DebugPanel.cs`、`PlotExpansion.csproj`、`manifest.xml`、`local.props`；不部署、不启动游戏、不接触任何正式存档；不进入 M1-B。
 
-## 五、需要确认的点
+## 五、确认点与批准记录（2026-12-24 已全部批准）
 
 1. 数据字段名/默认值：`LastExposureTickDay=0`、`PendingAddictionReduction=0`、`VisitSnapshot.ReductionItemIds=[]`。
 2. 移除旧 `AddAddictionReduction(state, amount)`，改用 `TryAddAddictionReduction(state, itemId, purityPercent)`；新增 `GetAddictionReductionAmount(itemId, purityPercent)`：仅 `item_black_injector`→10（忽略纯度）、`item_pink_alt_injector` 且纯度 ≥45.0→1；`liquid_nomore` 与其余 ID→0。
 3. 奥克莫吸纯度门槛定为 **45.0**：与游戏 `GradeProduct` 的 `cut_product` 下限（常量 45）及 `GetGradeNumber("cut_product")=2` 一致；`junk_grade` / `starch_grade` 不计；`GetPurity` 缺失返回 0 按不达标。是否同意直接以 `purityPercent >= 45.0` 作为核心规则（游戏侧用 `ChemicalProductHelper.GetPurity(item)` 取值；必要时可交叉用 `GetGradeNumber(GetCurrentChemicalConditionId(item)) >= 2` 核对）。
-4. **已确认（2026-12-24 创作者）**：越权成瘾品 +1 算“有效正向增加成交”，成瘾增加优先适用于购买、上缴、越权全部三源；任一来源产生有效增加，本次所有成瘾减少均不生效、不抵消、不结转；下一次来访重新判断并清空临时状态。叙事依据：一边给解毒药一边给毒品要求越权 = 助戒断又利用依赖，不能同时获益。其余第 1、2、3、5、6 项仍待创作者确认。
+4. **已确认（2026-12-24 创作者）**：越权成瘾品 +1 算“有效正向增加成交”，成瘾增加优先适用于购买、上缴、越权全部三源；任一来源产生有效增加，本次所有成瘾减少均不生效、不抵消、不结转；下一次来访重新判断并清空临时状态。叙事依据：一边给解毒药一边给毒品要求越权 = 助戒断又利用依赖，不能同时获益。以上第 1、2、3、5、6 项已随 2026-12-24 批准的 M1-A 最小代码改动方案（`cd64ac4`）一并确认。
 5. 跳日只执行一次每日 tick、不补算中间日；tick 水位在当天任何未涨情形（白线/pre/冻结日/已 30）也推进。
-6. 上述通过后按本方案修改代码、重编译并跑全部离线测试；**M1-A 重新验收前不进入 M1-B**。
+6. 本方案已在 M1-A rev2 实施（见 `tests/reports/m1-a-rev2/report.md`）；**M1-A 重新验收前不进入 M1-B**。
 
 ## 六、游戏数据核实记录（2026-12-24，反编译 `Assembly-CSharp.dll`）
 

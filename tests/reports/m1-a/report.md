@@ -4,7 +4,7 @@
 > 对应计划：[docs/plans/m1-implementation-plan.md](../../docs/plans/m1-implementation-plan.md)（已确认，2026-12-24 起按 M1-A / M1-B / M1-C 分批实施）
 > 纪律：未改动 `Main.cs`、`DebugPanel.cs`、`manifest.xml`、`PlotExpansion.csproj` 与任何设计/规格/数值文档；未部署 DLL、未运行游戏、未接触正式存档；未制作顾客、对话、日程或剧情（不开发 M2）。
 > 行数口径：`wc -l`（UTF-8、LF、含空行与注释；文件末尾单个换行不额外计一行）。复核时用 `git show <commit>:<file> | wc -l` 与 `wc -l` 双重复核。
-> **后注（2026-12-24）**：本报告记录的是 M1-A 初版（旧成瘾规则：奥克莫吸 −2、减少可重复累计、tick 无持久化去重）的测试结果；创作者已补充修订成瘾规则与每日 tick（见规格 §5.1「成瘾结算规则」、Q-12、`decisions.md` D-51–D-54）。本报告保留为旧规则历史证据；待按 `docs/plans/m1-addiction-tick-revision-plan.md` 确认并修改代码后，将重新编译、重跑全部离线测试并在 `tests/reports/m1-a-rev2/` 生成新报告。
+> **后注（2026-12-24）**：本报告记录的是 M1-A 初版（旧成瘾规则：奥克莫吸 −2、减少可重复累计、tick 无持久化去重）的测试结果；创作者已补充修订成瘾规则与每日 tick（见规格 §5.1「成瘾结算规则」、Q-12、`decisions.md` D-51–D-54）。本报告保留为旧规则历史证据；**2026-12-24 已完成 M1-A rev2**（按 `docs/plans/m1-addiction-tick-revision-plan.md` 实施，重新编译 0 警告 0 错误、离线测试 PASS 401 / FAIL 0），新报告见 `tests/reports/m1-a-rev2/report.md`。
 
 ## 1. 修改的 .cs 文件
 

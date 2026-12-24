@@ -132,6 +132,18 @@ Plot Expansion · M1-A 离线单元测试
 [PASS] 减量结算：2-10 → 0（不低于 0） | 期望=0 实际=0
 [PASS] 减量结算：2-10 → line=white | 期望=white 实际=white
 [PASS] 减量结算：2-10 → thanksPending=true | 期望=True 实际=True
+[PASS] 灰线多件治疗：赛纳普斯 -10 成交一次 | 期望=True 实际=True
+[PASS] 灰线多件治疗：奥克莫吸 -2 成交一次 | 期望=True 实际=True
+[PASS] 灰线多件治疗：多次减量累计 pending=-12 | 期望=-12 实际=-12
+[PASS] 灰线多件治疗：结算前 addiction 仍 12 | 期望=12 实际=12
+[PASS] 灰线多件治疗：结算 12-12 → 0 | 期望=0 实际=0
+[PASS] 灰线多件治疗：归 0 回 white | 期望=white 实际=white
+[PASS] 灰线多件治疗：归 0 置 thanksPending | 期望=True 实际=True
+[PASS] 灰线多件治疗：pending 清空 | 期望=0 实际=0
+[PASS] 同一治疗品两次成交：第 1 次 -10 | 期望=True 实际=True
+[PASS] 同一治疗品两次成交：第 2 次仍可记录 -10（核心函数不按来源去重） | 期望=True 实际=True
+[PASS] 同一治疗品两次成交：pending=-20 | 期望=-20 实际=-20
+[PASS] 同一治疗品两次成交：结算 12-20 → 0（不低于 0） | 期望=0 实际=0
 [PASS] 白线结算：addiction 恒 0 | 期望=0 实际=0
 [PASS] 白线结算：pending 清空 | 期望=0 实际=0
 [PASS] 白线结算：line 保持 white | 期望=white 实际=white
@@ -213,5 +225,5 @@ Plot Expansion · M1-A 离线单元测试
 [PASS] VisitSnapshot 默认值 | 期望=day=0|kind=|phase=|rankAtArrival=0|tierAtArrival=0|favorAtArrival=0|serviceUsed=False|contrabandUsed=False|purchaseAddiction=False|contrabandAddiction=False|overturnAddiction=False|weeklyFavorGained=0 实际=day=0|kind=|phase=|rankAtArrival=0|tierAtArrival=0|favorAtArrival=0|serviceUsed=False|contrabandUsed=False|purchaseAddiction=False|contrabandAddiction=False|overturnAddiction=False|weeklyFavorGained=0
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-总计：PASS 192 / FAIL 0
+总计：PASS 204 / FAIL 0
 结果：全部通过（退出码 0）

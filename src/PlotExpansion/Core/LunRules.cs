@@ -169,6 +169,8 @@ namespace PlotExpansion.Core
         /// 加当天的 `dailyExposureRate`；白线不加、冻结日（含冻结结束的周三当天）不加。
         /// 返回是否改变了 exposure。调用顺序：每天开始时执行一次（含周五当天）；
         /// 周五对话结束再用更新后的 V 计算 E = V + 5 × dailyExposureRate。
+        /// 调用方契约：同一游戏日最多调用一次。本函数只按传入 day 计算，不记录“当天是否已执行”，
+        /// 同一天重复调用会重复增加；持久化去重字段（如 `lastExposureTickDay`）需先确认并补入 §5.1，M1-A 未添加。
         /// </summary>
         public static bool ApplyDailyExposureTick(LunState state, int day)
         {
@@ -301,6 +303,8 @@ namespace PlotExpansion.Core
         /// <summary>
         /// 记录一次成瘾减量（赛纳普斯 −10、奥克莫吸 −2 等），先累计到 `pendingAddictionDelta`，
         /// 对话结束统一结算。仅灰线有效；amount 取正数表示减多少。
+        /// 语义：每次实际成交的治疗品各调用一次，同一来访可多次累计（定稿未设每次来访减量次数上限）。
+        /// 事件级 / 单件成交防重复由调用方（购买阶段成交结算）负责，本函数不做来源去重或次数限制。
         /// </summary>
         public static bool AddAddictionReduction(LunState state, int amount)
         {

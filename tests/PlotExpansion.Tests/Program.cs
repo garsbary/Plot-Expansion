@@ -287,6 +287,27 @@ namespace PlotExpansion.Tests
             Check("减量结算：2-10 → line=white", LunLines.White, bigReduce.Line);
             Check("减量结算：2-10 → thanksPending=true", true, bigReduce.ThanksPending);
 
+            // 同一来访多件治疗品：每次实际成交调用一次，逐次累计（定稿未设每次来访减量次数上限）
+            var multiTreat = GreyPost(12, 0.0);
+            multiTreat.Visit = new VisitSnapshot();
+            Check("灰线多件治疗：赛纳普斯 -10 成交一次", true, LunRules.AddAddictionReduction(multiTreat, 10));
+            Check("灰线多件治疗：奥克莫吸 -2 成交一次", true, LunRules.AddAddictionReduction(multiTreat, 2));
+            Check("灰线多件治疗：多次减量累计 pending=-12", -12, multiTreat.PendingAddictionDelta);
+            Check("灰线多件治疗：结算前 addiction 仍 12", 12, multiTreat.Addiction);
+            LunRules.CommitPendingAddiction(multiTreat);
+            Check("灰线多件治疗：结算 12-12 → 0", 0, multiTreat.Addiction);
+            Check("灰线多件治疗：归 0 回 white", LunLines.White, multiTreat.Line);
+            Check("灰线多件治疗：归 0 置 thanksPending", true, multiTreat.ThanksPending);
+            Check("灰线多件治疗：pending 清空", 0, multiTreat.PendingAddictionDelta);
+
+            var sameTreatTwice = GreyPost(12, 0.0);
+            sameTreatTwice.Visit = new VisitSnapshot();
+            Check("同一治疗品两次成交：第 1 次 -10", true, LunRules.AddAddictionReduction(sameTreatTwice, 10));
+            Check("同一治疗品两次成交：第 2 次仍可记录 -10（核心函数不按来源去重）", true, LunRules.AddAddictionReduction(sameTreatTwice, 10));
+            Check("同一治疗品两次成交：pending=-20", -20, sameTreatTwice.PendingAddictionDelta);
+            LunRules.CommitPendingAddiction(sameTreatTwice);
+            Check("同一治疗品两次成交：结算 12-20 → 0（不低于 0）", 0, sameTreatTwice.Addiction);
+
             // 白线结算恒 0
             var whiteSettle = new LunState
             {

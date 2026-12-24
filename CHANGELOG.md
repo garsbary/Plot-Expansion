@@ -7,6 +7,28 @@
 
 ---
 
+## [0.1.0 · M1 · docs · purchase-drug-detection] · 2026-12-25 · 购买机制、化学成品检测与药物效果规则同步（代码未修改）
+
+- **创作者正式确认的规则**：
+  - **常规「止痛药」购买池（灰线）**：「止痛药」仍是剧情暗语、不是物品 ID/分类；实际指 4 种带麻醉品标签物品：`pink_injector`（奥克西莫注射器，不检测纯度/欣快/毒性）、`pure_white_injector`（纳洛通注射器，不检测）、`dream_dust`（一小瓶“梦尘”，检测真实纯度/欣快/毒性）、`fanta_pill`（芬太片，检测真实纯度/欣快/毒性）。
+  - **特殊购买（灰线）**：`pink_alt_injector`（奥克莫吸注射器，不带麻醉品标签；真实纯度 ≥45% 且实际欣快度=0 且实际毒性=0 三项全满足才 −1，否则无治疗效果）；`black_injector`（赛纳普斯注射器，不带麻醉品标签、无纯度/成分数据、不可自制；特殊允许购买、不检测、−10 保留）。
+  - **化学成品检测机制**：伦能检测真实纯度、不信玩家改过的显示等级/标签、不达购买要求拒收；但检测纯度不代表能检测具体化学成分，无法识别混入成分，合格纯度仍可能高欣快/高毒性；固定检测范围仅 `dream_dust`、`fanta_pill`、`pink_alt_injector`。
+  - **成型机原液规则**：配方只决定成品 ID，药效只由原液实际成分决定，选配方不生成有效成分；同一成品 ID 可因原液不同而有完全不同纯度/欣快/毒性；保留两示例：100% `liquid_nomore` 制 `dream_dust` 纯度 0（淀粉级）拒收（改标签仍被识破）；45% `liquid_dream_cap_extract` + 55% `liquid_nightmare_extract` 制 `dream_dust` 纯度 45% 通过检测但可能高毒致死。
+  - **欣快度与成瘾度**：同时具有欣快感与毒性（非“成瘾性”）的液体为 `liquid_fanta`、`liquid_nightmare_extract`、`liquid_nightmare_cap_mush`；`dream_dust`/`fanta_pill` 按成品实际欣快度判定：≥1000 才属有效成瘾品，<1000 不增加，750–999 记录 `lowPotencyFeedbackPending` 于下一次来访专门台词反馈并清理（不叠加连续低药效惩罚、不得靠当前成瘾度反推）；购买环节成交至少一种有效成瘾品最多 +1，不按数量/种类/ID 累加；三源独立 +1 与增加优先于减少规则不变。
+  - **毒性死亡判定**：实际毒性 ≥750 触发死亡结局、<750 暂不触发（MOD 自定义门槛；不得改回原版 1000 致命门槛；不新增 750 以下中毒/不适状态）；欣快度与毒性独立；事件本体沿用 Q-10 暂留空（T-16 待确认）。
+  - **移除掺药水购买**：`mini_bottle`、`small_bottled_water`、`bottled_water`、`large_bottled_water`、`water_pitcher`、`water_jug`、`water_tank` 一律拒收、不检测；旧“检出芬太/梦帽菇且欣快感微弱以上才收 / 我要的不是这种水”规则删除。
+- **反编译核实（游戏 1.0.1.5，记录于规格 §4.1、T-13–T-16）**：
+  - 物品实际 `GameItem.identifier` 为目录注册键**裸 ID**（`pink_injector`/`pure_white_injector`/`dream_dust`/`fanta_pill`/`pink_alt_injector`/`black_injector`/容器等）；`item_<id>_name` 是本地化键。**旧文档/旧代码 `item_*` 写法与现有 `LunRules.cs` 常量需后续修正（本次未改）**。
+  - 真实纯度：`ChemicalProductHelper.GetPurity(item)` 读 `CHEMICAL_PRODUCT_PURITY_TAG`；`GetCurrentChemicalConditionId` 读显示条件（可被改标签），真实条件在 `ItemFeature.realCondition`；`GetPurityGradeDifference` 为原版识破差异依据。
+  - 欣快度：`ChemicalFeedbackHelper.GetEuphoriaLevel(item)` 仅返回等级（<750=0、750–999=1、≥1000=2…）；`IsToxic`=毒性≥750、`IsLethal`=≥1000、`GetLethalDose`=floor(总量/1000)；`IsNarcotic(item)` 实际是欣快度≥750、不是标签检查。**精确“欣快度=0 / 毒性=0”无公开 API**（等级 0 / IsToxic false 只表示 <750），需小D确认（T-15）。
+  - 成型机 `CanOutput` 只查液量/干燥，不查活性成分；`GradeProduct` 按活性成分/总液量×100 写入真实纯度（阈值 99/90/80/60/45/30）。
+  - 常规池 4 件通过 `SetGameItemType("NARCOTIC")`；`pink_alt_injector`（`MEDICAL`+`InitNarcoticRelief`）与 `black_injector`（`MEDICAL`+`LUXURY_ITEM`）不带 `NARCOTIC`。
+- **文档同步**：`docs/specs/len-v0.1-implementation-spec.md`（顶部注记、F-14–F-17B、F-29、F-33、§4.1 新增命名/检测/成型机行、§5.1 新增 `lowPotencyFeedbackPending` 并重写购买/检测/成瘾规则、U-14/U-19/U-20/U-21/U-29、Q-08/Q-10/Q-12/Q-13 更新 + 新增 Q-14–Q-16、T-12/T-13 更新 + T-14–T-16、M4/M11）、`docs/systems/variables.md`、`docs/decisions/decisions.md`（D-16/D-17/D-22/D-23/D-52/D-55 更新、新增 D-57–D-60、撤回表）、`docs/character/len.md`、`docs/PROJECT-HANDOFF.md`、`docs/story/story-flow.html`（仅规则摘要文字，seed JSON 仍 21 泳道/182 节点/165 边）、`tests/test-log.md` T-14（仍为未验证），以及根目录副本（规格/设定与数值表/剧情总览）。
+- **待确认（T-16，未猜测）**：梦尘/芬太片纯度门槛具体数值；`bottled_water_premium` 是否也排除；不合格 `pink_alt_injector` 是否收购/是否计成瘾/是否按毒性致死；`pink_injector`/`pure_white_injector` 是否固定计购买 +1；同场有效成瘾品+低药效品时低药效反馈是否仍记录；死亡事件本体实现阶段。
+- **未修改代码**：未改任何 `.cs`、工程配置、`manifest.xml`；未编译、未运行测试（基线仍为 `0b6ad2c` 的 0 警告 0 错误 / PASS 401 / FAIL 0，本次未重跑）；未部署、未启动游戏、未接触存档、未实机验证；**未进入 M1-B 或 M2**。
+
+---
+
 ## [0.1.0 · M1 · docs · item-classification] · 2026-12-24 · 购买物品分类与成瘾度判定规则同步（代码未修改）
 
 - **创作者正式确认**：

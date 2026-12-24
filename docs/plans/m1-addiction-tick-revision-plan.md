@@ -1,6 +1,6 @@
 # M1 最小代码改动方案：成瘾规则、奥克莫吸注射器纯度与每日越界 tick 修订
 
-> 编写日期：2026-12-24（晚更新：奥克莫吸物品 ID 与纯度门槛）　｜　状态：**待创作者再次确认（尚未修改任何 `.cs` / 测试代码）**
+> 编写日期：2026-12-24（晚更新：奥克莫吸物品 ID 与纯度门槛；增加优先适用范围）　｜　状态：**越权成瘾增加优先级已获创作者确认（2026-12-24，适用于全部三源）；其余确认点仍待确认，尚未修改任何 `.cs` / 测试代码**
 > 依据：规格 [`len-v0.1-implementation-spec.md`](../specs/len-v0.1-implementation-spec.md) §4.1/§5.1「成瘾结算规则」、F-16/F-17/F-29、U-14/U-20/U-21/U-22、Q-12、T-13；决定记录 `decisions.md` D-51–D-55；变量说明 `docs/systems/variables.md` §1.3/§1.4。
 > 范围：只修订 M1-A 数据模型、纯函数规则与离线单元测试；**不进入 M1-B，不改 `Main.cs` / `DebugPanel.cs` / 工程文件 / `manifest.xml`，不部署、不启动游戏、不接触存档。**
 
@@ -76,7 +76,7 @@
 
 1. 取出 `gain = PendingAddictionDelta`、`reduction = PendingAddictionReduction`、`visit` 引用；随后两个 pending 字段清零。
 2. `hasIncrease = gain > 0 || visit != null && (visit.PurchaseAddiction || visit.ContrabandAddiction || visit.OverturnAddiction)`。
-   - 说明：购买、上缴、越权任一有效成瘾增加成交都算有效增加（越权也是当面成交的成瘾品，按现有 +1 规则保留）。
+   - 说明：购买、上缴、越权任一有效成瘾增加成交都算有效增加（越权也是当面成交的成瘾品，按现有 +1 规则保留）。**2026-12-24 创作者确认：增加优先适用于全部三源（购买 +1 / 上缴 +1 / 越权 +1，各自独立、合计最多 +3）；任一来源产生有效增加，本次所有成瘾减少物品均不生效，不抵消、不结转；下一次来访重新判断并清空临时记录。** 叙事依据：玩家一边给伦警官解毒药、一边又给他毒品并要求他越权办事，等于一边帮助他戒断、一边利用他的依赖，两种行为不能同时获得收益。
 3. 灰线：
    - 有增加：`delta = +gain`；`reduction` 忽略（不抵消、不结转）。
    - 无增加：`delta = -reduction`。
@@ -93,7 +93,7 @@
   - 购买环节：1 种成瘾增加物品 → +1；多个不同 ID → 仍 +1；同 ID 多次成交 → 仍 +1；重复调用来源被拒。
   - 上缴环节：多个不同 ID/多件 → 仍 +1；与购买独立。
   - 同一次来访购买 + 上缴都触发 → 合计 +2；只有购买 → +1；只有上缴 → +1；再触发越权 → 合计最多 +3。
-  - 增加优先：购买有增加同时有赛纳普斯/合规注射器减少（含先记减少后记增加两种顺序）→ 只结算 +1，减少不抵消；上缴有增加 + 减少 → 只 +1；越权有增加 + 减少 → 只 +1。
+  - 增加优先（2026-12-24 创作者确认适用于全部三源）：购买有增加同时有赛纳普斯/合规注射器减少（含先记减少后记增加两种顺序）→ 只结算 +1，减少不生效；上缴有增加 + 减少 → 只 +1；越权有增加 + 减少 → 只 +1；购买+上缴+越权三源都触发且同场有治疗药 → 只结算 +3，治疗全部不生效；仅越权 +1 + 赛纳普斯 −10 → 只 +1；无任何增加时治疗药正常结算；下一次来访清空 `visit`/pending 后，同 ID 减少可重新记录并在无增加时结算，上次未生效的减少不结转。
   - 减少去重：同一赛纳普斯 ID 多次成交 → 只 −10 一次；同一 `item_pink_alt_injector` ID 多次成交（多支合规）→ 只 −1 一次；不同 ID 分别计；赛纳普斯 + 合规注射器 → −11。
   - 奥克莫吸纯度门槛：`item_pink_alt_injector` purity `0` / `44.9` / `44.999` → 不记（false）；`45.0` / `59.999` / `60` / `80` / `90` / `99` → 记 −1；`liquid_nomore` 即使传 ≥45 也返回 false；缺失标签按 `0`（可由测试直接以 0 表示）不记；低纯度不合格的注射器不占用去重名额。
   - 赛纳普斯不受纯度参数影响：purity 传 0 仍 −10。
@@ -101,6 +101,7 @@
   - 下一次来访重新计：来访结束清空 `visit` 后新建 `VisitSnapshot`，同 ID 减少可再次记录/结算一次。
   - 白线：增加与减少均不记；无 `visit` 时减少不记；空 ID / 低纯度拒绝。
   - 每日 tick 去重：同一天重复调用只涨一次；白线/pre/冻结日/封顶日也写回水位；日期回拨不涨；跨日恢复涨；跳日只执行一次不补算；`day < 1` 无效；旧默认 0 可处理 D1。
+  - 三源上限与优先级补充：购买/上缴/越权各 +1、两两组合 +2、三源 +3；同源重复/多物品/多 ID 不累加；越权仅 +1 且同场有减少 → 只 +1；越级 0 不产生增加、不触发优先级；三源任一增加与减少同场（含先减后增）→ 减少全部不生效；下一次来访重置后可重新结算减少。
 - 编译与运行命令（确认后执行）：
   - `dotnet build src/PlotExpansion/PlotExpansion.csproj -c Release -p:SkipModInstall=true --nologo`（需 0 警告 0 错误；不部署）
   - `dotnet build tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj -c Release --nologo`
@@ -126,7 +127,7 @@
 1. 数据字段名/默认值：`LastExposureTickDay=0`、`PendingAddictionReduction=0`、`VisitSnapshot.ReductionItemIds=[]`。
 2. 移除旧 `AddAddictionReduction(state, amount)`，改用 `TryAddAddictionReduction(state, itemId, purityPercent)`；新增 `GetAddictionReductionAmount(itemId, purityPercent)`：仅 `item_black_injector`→10（忽略纯度）、`item_pink_alt_injector` 且纯度 ≥45.0→1；`liquid_nomore` 与其余 ID→0。
 3. 奥克莫吸纯度门槛定为 **45.0**：与游戏 `GradeProduct` 的 `cut_product` 下限（常量 45）及 `GetGradeNumber("cut_product")=2` 一致；`junk_grade` / `starch_grade` 不计；`GetPurity` 缺失返回 0 按不达标。是否同意直接以 `purityPercent >= 45.0` 作为核心规则（游戏侧用 `ChemicalProductHelper.GetPurity(item)` 取值；必要时可交叉用 `GetGradeNumber(GetCurrentChemicalConditionId(item)) >= 2` 核对）。
-4. 越权成瘾品 +1 也算“有效正向增加成交”，会触发增加优先、让本次治疗药减少不参与结算（保留现有越权 +1 规则）。
+4. **已确认（2026-12-24 创作者）**：越权成瘾品 +1 算“有效正向增加成交”，成瘾增加优先适用于购买、上缴、越权全部三源；任一来源产生有效增加，本次所有成瘾减少均不生效、不抵消、不结转；下一次来访重新判断并清空临时状态。叙事依据：一边给解毒药一边给毒品要求越权 = 助戒断又利用依赖，不能同时获益。其余第 1、2、3、5、6 项仍待创作者确认。
 5. 跳日只执行一次每日 tick、不补算中间日；tick 水位在当天任何未涨情形（白线/pre/冻结日/已 30）也推进。
 6. 上述通过后按本方案修改代码、重编译并跑全部离线测试；**M1-A 重新验收前不进入 M1-B**。
 

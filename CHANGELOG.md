@@ -7,6 +7,19 @@
 
 ---
 
+## [0.1.0 · M1 · docs · m1-c-plan-rev3] · 2026-12-26 · M1-C 方案 rev3：按审查意见 R1–R4 修订（原始 JSON 可用性与重试、双段内存快照、S-105 修正；纯文档；非编码授权；未编码/部署/实机）
+
+- **基线**：代码基线 `fe04d4f`；文档基线 `eac55d3`（rev2 方案）。三项创作者决定**原样保留不变**：D-C-1=B（只读探查 `OnHandlingNightlyServicesLate`，暂不实现自动保存）、D-C-2=B（`Loaded` 与 `BadLocked` 均允许强制重置为默认状态 JSON）、Dirty 重新读取=B（同按钮限时连续两次点击确认，明确放弃未保存修改）。
+- **方案修订**：`docs/plans/m1-c-implementation-plan.md`（rev3）：
+  - **R1（审查明确要求）**：按 `fe04d4f` 的 `OnGameLoadedNormal()` 现状，`Has` 抛异常、`Get` 抛异常、`Get` 成功返回 `null`、非法字符串与外层 catch 均会进入 `BadLocked` 且 `RawText` 可能为 null，不能仅凭 `RawText==null` 判断原文可用性。修订 `TryForceReset`：建议在服务新增只读 `RawTextPresence` 四态（`Unknown`/`KeyAbsent`/`ValueNull`/`ValueString`）并在构造、`OnGameLoadedNormal`、`OnNewGameStarted`、`TrySave`、`TryForceReset`、`Shutdown` 全路径维护；`BadLocked` 且 `RawTextPresence=Unknown` 必须先只读重试 `Has/Get` 确认，确认键不存在或成功取得原值（含成功读到 `null`）才允许继续；重试仍失败拒绝并保持 `BadLocked`/`RawText`/`RawTextPresence=Unknown`/`LoadError`/`Dirty`/当前令牌不变、不写状态键；重试仅局部证据不提前改写字段；快照 payload 三态明确区分键不存在（`absent`）、键存在成功读到 null（`value_null`）、键存在为具体字符串（`value_string`，含空串）；快照写入+读回逐字符校验仍为强制前置。
+  - **R2（小D技术建议，非创作者决定，待审查确认）**：`Loaded` 且 `Dirty=true` 强制重置前，快照明确分段同时记录存储原文段（三态 + UTF-8 Base64 原文）与当前内存状态经 `LunStateCodec.TrySerialize` 的 JSON（`present`/`not_applicable` + Base64），附 UTC 时间/原状态/`Dirty`/slot/runID/令牌代次；两段标签分明不混淆；若当前内存状态序列化失败则在写任何存储前拒绝重置，保持字段/`Dirty`/令牌不变。
+  - **R3（审查明确要求）**：`OnGameLoadedNormal()` 为无参方法，不接收 `SaveSessionToken`；S-105 改为分别测试无存档对象调用、`Shutdown` 后调用、F9 重读入口无有效令牌拒绝（纯入口令牌解析 helper）及 null 令牌服务方法拒绝；失败路径不写存储、不建新会话/不改状态。
+  - **R4（同步）**：同步 §0、§1、§2.2/§2.4/§2.8–§2.10、§3.1–§3.4/§3.6/§3.7/§3.9、§4 分批验收、§5.1（第 23 组 S-70–S-89、第 24 组 S-90–S-97、第 25 组 S-100–S-105 修正）、§5.3（T-C-05、T-C-23～T-C-28 等及实机可构造性说明）、§5.4、§6.1–§6.3、§7 限制、§8 来源、§9 状态；新增风险 R-23–R-26、小D建议 S-C-7–S-C-9；实机无法安全构造的读取异常/成功读到 null 由离线覆盖并须如实标注。
+- **本轮权限边界**：仅修改 `docs/plans/m1-c-implementation-plan.md`、`docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md`、`docs/plans/m1-implementation-plan.md` 注记、`CHANGELOG.md`；**未修改任何 `.cs`、测试程序、工程配置、`manifest.xml` 或游戏文件；未编译、未运行测试、未部署、未启动游戏、未读取或修改存档；未订阅夜切钩子；未开始 M1-C-1 编码**。
+- **后续**：提交并推送文档，停止等待 ChatGPT 对 rev3 的审查；未经方案审查通过及创作者明确批准，不得开始 M1-C 编码；D-C-3～D-C-8 仍待创作者裁定。
+
+---
+
 ## [0.1.0 · M1 · docs · m1-c-plan-rev2] · 2026-12-26 · M1-C 方案 rev2：记录创作者三项设计决定并修订只读探查/强制重置/Dirty 重读设计（纯文档；非编码授权；未编码/部署/实机）
 
 - **创作者决定（原样记录于方案 §6.1）**：D-C-1：B——先对 `OnHandlingNightlyServicesLate` 做只读日志探查，暂不实现自动保存；探查结束后另行提交结果，由创作者决定是否加入自动保存。D-C-2：B——`Loaded` 和 `BadLocked` 两种状态均允许强制重置，重置目标为默认状态 JSON。Dirty 状态下重新读取：B——允许重新读取，但必须经过同一按钮限时连续两次点击确认，明确放弃未保存修改。

@@ -1,10 +1,10 @@
-# M1-C 实施前技术调查与详细实施方案（rev2 · 已记录创作者三项决定；待审查与批准）
+# M1-C 实施前技术调查与详细实施方案（rev3 · 已记录创作者三项决定 + 审查修订 R1–R4；待审查与批准）
 
-> 编制日期：2026-12-26；rev2 修订：2026-12-26（记录创作者已正式确定的三项设计决定并同步修订方案）
-> 仓库文档基线：`main` @ `5b719c1`（`5b719c128a3df9af24cfc81abafb585c06a5f176`，上一版 M1-C 方案）；代码基线 `fe04d4f`（`fe04d4fc2d88f1966a800daee67aedbab427b8f7`）
-> 状态：**仅完成技术调查、方案与创作者决定记录；本次为纯文档修订，不是编码授权。M1-C 尚未开始，未获编码、部署或实机批准。**
+> 编制日期：2026-12-26；rev2 修订：2026-12-26（记录创作者三项设计决定）；**rev3 修订：2026-12-26（按对 rev2 的审查意见 R1–R4 修订：BadLocked 原始 JSON 可用性与读取异常重试、Dirty 强制重置双段内存快照、S-105 无参 `OnGameLoadedNormal` 测试修正、全文同步）**
+> 仓库文档基线：`main` @ `eac55d3`（`eac55d3d5795bf54ee0b0ca641b5f116e9ce59d2`，rev2 M1-C 方案；上一版 `5b719c1`）；代码基线 `fe04d4f`（`fe04d4fc2d88f1966a800daee67aedbab427b8f7`）
+> 状态：**仅完成技术调查、方案、创作者决定记录与审查修订；本次为纯文档修订，不是编码授权。M1-C 尚未开始，未获编码、部署或实机批准。**
 > **本次只批准方案中的“`OnHandlingNightlyServicesLate` 只读日志探查设计”（设计层面）；不批准现在开始订阅钩子或编写任何代码，不批准实现自动保存。**
-> 本轮未修改任何 `.cs`、测试程序、工程配置、`manifest.xml` 或游戏文件；未编译、未运行测试、未部署、未启动游戏、未接触存档。
+> 本轮（rev3）未修改任何 `.cs`、测试程序、工程配置、`manifest.xml` 或游戏文件；未编译、未运行测试、未部署、未启动游戏、未接触存档。
 > 证据口径：**静态取证（只读反编译 / IL 调用链扫描）≠ 游戏实机验证**。文中“已确认”仅指静态取证或离线测试层面；凡标注“待实机验证”的项目不得视为已通过。离线测试通过、ChatGPT 代码审查通过、创作者验收通过、游戏实机验证是四种不同状态，不能互相替代。
 
 ---
@@ -20,10 +20,15 @@
    - **D-C-2：B**——`Loaded` 和 `BadLocked` 两种状态**均允许强制重置**，重置目标为**默认状态 JSON**。
    - **Dirty 状态下重新读取：B**——**允许重新读取**，但必须经过**同一按钮限时连续两次点击确认**，明确放弃未保存修改。
 6. **`OnHandlingNightlyServicesLate` 仍只有静态调查结论**：该钩子只在 `PlayerStore.EndNight()` 中触发，位于 `BeginDay()`（`dayCounter++`）与同流程末尾 `SaveGame()` 之前；game over 分支不调用 `SaveGame()`。**按 D-C-1=B，M1-C-1/M1-C-2 不订阅夜切钩子、不实现自动保存**；只读探查单列为 M1-C-3（仅设计获准，执行须另行批准），产出独立报告；自动保存是否实施留待创作者依据探查结果另行决定，不在本方案预先批准。
-7. **受控强制重置 `TryForceReset` 设计要点**：只允许 `Loaded` / `BadLocked`；`NotLoaded`、未活动、已 `Shutdown`、过期令牌、旧存档引用/旧 runID 全部拒绝；重置前**强制记录原始 JSON 快照**（快照键写入 + 读回逐字符校验；日志记录时间/原状态/存档身份/原文/操作结果），**快照记录失败即拒绝重置**（采用本次修订建议）；随后用 `LunStateCodec` 生成并通过校验的默认状态 JSON 写入当前存档对象内存 `modData`，成功后签发**新会话令牌**（旧令牌失效）、状态 `Loaded`、`Dirty=false`（明确为“已写入内存 modData”的提交语义，不代表落盘）。
+7. **受控强制重置 `TryForceReset` 设计要点（rev3 按 R1/R2 修订）**：只允许 `Loaded` / `BadLocked`；`NotLoaded`、未活动、已 `Shutdown`、过期令牌、旧存档引用/旧 runID 全部拒绝；重置前**强制记录快照与日志**（快照键写入 + 读回逐字符校验；**快照失败即拒绝重置**）。
+   - **原始存储内容必须已确认（R1）**：服务必须区分“状态键不存在（`KeyAbsent`）/ 键存在且成功读到 `null`（`ValueNull`）/ 键存在且读到具体字符串（`ValueString`，含空串 `""`）/ 尚未成功读取（`Unknown`）”，**不得仅凭 `RawText == null` 判断**（小D建议新增只读 `RawTextPresence` 标记，在 `OnGameLoadedNormal`/`OnNewGameStarted`/`TrySave`/`TryForceReset`/`Shutdown` 全路径维护）。若 `BadLocked` 由 `Has`/`Get` 读取异常导致（`RawTextPresence=Unknown`），必须先重新尝试读取当前状态键：确认键不存在，或确认键存在并成功取得原值（含成功读到 `null`），才允许继续快照与重置；重试仍失败则拒绝重置，保持 `BadLocked`、原文信息（`RawText` 与 `RawTextPresence`）、`LoadError`、`Dirty`、当前令牌不变，不写状态键。JSON 解析失败但原文已成功读取（`ValueString`/`ValueNull`）可直接快照与重置。
+   - **快照双段内容（R2，小D技术建议、非创作者决定，待审查确认）**：`Loaded` 且 `Dirty=true` 强制重置时，快照明确分段记录（不得混淆）①原始存储 JSON（存储三态标记 + 原文）②当前内存状态经 `LunStateCodec` 校验序列化得到的 JSON ③原状态/`Dirty`/存档身份/操作时间；`BadLocked` 无内存状态记 `not_applicable`。当前内存状态序列化失败时**拒绝重置**（不静默丢弃无法记录的状态、不写快照/状态键、不改状态/令牌）。
+   - 快照 payload 使用固定前缀信封，明确区分键不存在 / 键存在值为 null / 键存在为具体字符串；随后用 `LunStateCodec` 生成并通过校验的默认状态 JSON 写入当前存档对象内存 `modData`，成功后签发**新会话令牌**（旧令牌失效）、`Status=Loaded`、`RawText=defaultJson`、`RawTextPresence=ValueString`、`Dirty=false`（明确为“已写入内存 modData”的提交语义，不代表落盘）。
 8. **Dirty 状态下重新读取设计要点**：按钮只从**当前 `PlayerStore.modData` 内存对象**读取（**不是**从磁盘重读 `.es3`）；`Dirty=false` 直接读取；`Dirty=true` 第一次点击仅进入限时确认状态并明确记录“将放弃未保存修改”，限时内再次点击同一按钮且重新验证所有会话条件通过后才执行；超时、令牌失效、换档、新游戏、重新加载、Shutdown、点击其他按钮均取消确认且不改状态/Dirty/存储。
-9. **测试安全方法**：存档目录为 `C:\Users\garsbary\AppData\LocalLow\Questing Goose Studio\Probably Stolen`。沿用 M0 的“完整备份 → 只用新建测试存档槽 → 退出后 `robocopy /MIR` 还原 → 逐文件 SHA256 一致”流程；不加载、不改写正式存档槽；测试期间关闭游戏进程后才做备份/还原；需处理 Steam 云与游戏自带自动保存的干扰（见 §6.3 决定项）。
-10. **建议分批**：M1-C-1 代码（F9 + `TryForceReset` + 重新读取确认 + 离线测试，不部署、不订阅夜切钩子、不自动保存）→ M1-C-2 部署 + 实机核心验证 + `mod-scan` + 还原校验 → M1-C-3 夜切钩子**只读探查**（设计已纳入本方案，执行须另行批准；无自动保存）→ M1-C-4 文档收尾与 M1 整体验收申请（含探查报告；若创作者决定实施自动保存，另立批次并另行审查批准）。每批提交后停止，等待审查/验收后再进入下一批。
+9. **rev3 审查修订 R1–R4（仅文档修订；不改变三项创作者决定）**：R1 修复 `BadLocked` 原始 JSON 未必可用问题——`Has/Get` 异常导致 `BadLocked` 必须重试读取确认，失败拒绝并保持锁定与原文信息；快照三态区分键不存在/值 null/具体字符串。R2 增加 `Dirty=true` 强制重置时的双段内存快照（存储原文 + 当前内存状态序列化 JSON，分段标记；序列化失败拒绝重置；属小D建议，非创作者决定）。R3 修正 S-105：`OnGameLoadedNormal()` 不接收 `SaveSessionToken`，分别测试无存档对象、`Shutdown` 后调用与 F9 重读按钮无有效令牌拒绝。R4 同步 §0、§2.4/§2.8/§2.9/§2.10、§3.3/§3.7、§4、§5.1（S-70–S-89、S-100–S-105）、§5.3（T-C-23～T-C-28 等）、§6.2、风险与文档状态。
+10. **测试安全方法**：存档目录为 `C://Users//garsbary//AppData//LocalLow//Questing Goose Studio\Probably Stolen`。沿用 M0 的“完整备份 → 只用新建测试存档槽 → 退出后 `robocopy /MIR` 还原 → 逐文件 SHA256 一致”流程；不加载、不改写正式存档槽；测试期间关闭游戏进程后才做备份/还原；需处理 Steam 云与游戏自带自动保存的干扰（见 §6.3 决定项）。
+11. **建议分批**：M1-C-1 代码（F9 + `TryForceReset` + 重新读取确认 + `RawTextPresence` + 离线测试，不部署、不订阅夜切钩子、不自动保存）→ M1-C-2 部署 + 实机核心验证 + `mod-scan` + 还原校验 → M1-C-3 夜切钩子**只读探查**（设计已纳入本方案，执行须另行批准；无自动保存）→ M1-C-4 文档收尾与 M1 整体验收申请（含探查报告；若创作者决定实施自动保存，另立批次并另行审查批准）。每批提交后停止，等待审查/验收后再进入下一批。
+12. **其余待创作者决定事项仍列于 §6.3**（D-C-3～D-C-8：确认窗口时长与交互统一、测试期间自动保存/Steam 云处置、实机操作授权、自检口径、坏档测试载荷、版本号）；本方案不替创作者决定，也不把 ChatGPT/小D 建议写成创作者决定。
 11. **其余待创作者决定事项仍列于 §6.3**（D-C-3～D-C-8：确认窗口时长与交互统一、测试期间自动保存/Steam 云处置、实机操作授权、自检口径、坏档测试载荷、版本号）；本方案不替创作者决定，也不把 ChatGPT/小D 建议写成创作者决定。
 
 ---
@@ -35,7 +40,7 @@
 | 项 | 核对结果 | 依据 / 备注 |
 |---|---|---|
 | 分支 / 代码基线 | `main` @ `fe04d4fc2d88f1966a800daee67aedbab427b8f7`（M1-B-3 三次审查修订，2026-12-26 通过审查并验收） | `git log`；`docs/PROJECT-HANDOFF.md` §5.1 |
-| 最新文档基线 | `5b719c128a3df9af24cfc81abafb585c06a5f176`（M1-C 实施前技术调查与方案初版；本次 rev2 修订提交见 Git 历史） | `git log` |
+| 最新文档基线 | `eac55d3`（`eac55d3d5795bf54ee0b0ca641b5f116e9ce59d2`，M1-C 方案 rev2）；本次 rev3 修订提交见 Git 历史 | `git log` |
 | 工作区 | 仅 3 份未跟踪中文工作副本（按约定不入库），无未提交的已跟踪改动 | `git status --short` |
 | 已部署模组 | `E:\SteamLibrary\steamapps\common\Probably Stolen\Mods\PlotExpansion\`：M0 版 DLL 7,680 字节，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`；`manifest.xml` 版本 0.1.0 | 只读哈希；与 `tests/test-log.md` M0-08 一致 |
 | 工程配置 | MOD：`netstandard2.1`；测试：`net10.0`，链接 `Core/*.cs` 与 `LunStateService.cs`；`local.props` 不入库；SDK 10.0.405 | 未改动 |
@@ -60,6 +65,7 @@
 3. `Main.cs` 未把服务/后端提供给 F9；`DebugPanel` 构造时服务尚未创建（当前顺序：先建面板并注册 → `EnsureStateService()`）。
 4. 没有 `OnHandlingNightlyServicesLate` 订阅与自动保存（M1-B 有意不做；按 D-C-1=B，M1-C-1/M1-C-2 仍不做，只读探查单列）。
 5. 所有真实生命周期、ES3 恢复、落盘、换档、停用行为均未实机验证；F9“从当前存档对象重新读取”与强制重置在真实游戏中的交互也尚未验证。
+6. `RawText == null` 存在歧义（`Has/Get` 抛出异常未能读取 / 状态键不存在 / 成功读到 `null` 三种含义）；M1-C 需新增只读读取结果标记（小D建议 `RawTextPresence`）以支撑 R1 的强制重置前置判断，不能仅靠 `RawText == null`。
 
 ---
 
@@ -106,12 +112,13 @@
 |---|---|---|---|
 | 打印模组信息 | 有，但文案停留在 M0 | 更新为 M1-C 面板文案（不宣称 M1 完成或实机通过） | `ModManifest`、`ModHelper.GetGameVersion` |
 | 打印当前日期 | 有 | 保留 | `StoreStation.GetDayCounter()` |
-| 打印完整状态 + 派生值 + 会话/坏档/脏标记 | **缺** | 新增“打印服务状态与完整状态” | `IsActive/Status/IsDirty/LoadError/RawText/CurrentToken` + `TryCopyState`；派生 `LunRules.GetAddictionTier/GetDailyExposureRate/ExpectedExposure/CalculateRank` |
+| 打印完整状态 + 派生值 + 会话/坏档/脏标记 | **缺** | 新增“打印服务状态与完整状态” | `IsActive/Status/IsDirty/LoadError/RawText/RawTextPresence/CurrentToken` + `TryCopyState`；派生 `LunRules.GetAddictionTier/GetDailyExposureRate/ExpectedExposure/CalculateRank` |
 | 好感 ±10、成瘾 ±1、越界 +0.5/−1、白/灰切换、推进一个晋升机会 | **全缺** | 新增 7 个修改按钮（仅内存、标脏、不写存储） | `TryMutate`（纯函数夹取用 `LunRules.ApplyFavorDelta/AddExposure/CompleteOpportunity` 等） |
 | 保存状态 | **缺** | 新增；日志严格区分内存写入与落盘 | `TrySave` |
-| 从当前存档对象重新读取 | **缺** | 新增“从当前存档对象内存重新读取（不重读磁盘）”：**`Dirty=false` 直接读取；`Dirty=true` 第一次点击仅进入限时确认状态并明确记录将放弃未保存修改，限时内再次点击同一按钮才执行**（按创作者决定修订） | `OnGameLoadedNormal()`（签发新令牌、旧令牌失效；未保存到 `modData` 的修改会被丢弃）+ 面板确认状态机 |
-| 打印存储原文/长度 | **缺** | 新增 | `RawText`（坏档时为保留的原文） |
-| 强制重置（连续点击两次确认 + 记录重置前原文） | **缺；服务也没有入口** | 服务新增受控 `TryForceReset`（**`Loaded` 与 `BadLocked` 均允许**；重置目标默认状态 JSON；重置前强制记录快照与日志；成功后签发新令牌）+ F9 两击确认按钮 | `TryForceReset`（新增）+ 快照键 + `RawText` 日志 |
+| 从当前存档对象重新读取 | “从当前存档对象内存 modData 重新读取（不读取磁盘 .es3）；旧令牌失效、新令牌已签发；未写入存储” | “从磁盘重新加载”“重新读取磁盘存档”“重载存档文件” |
+| 读取原文/长度打印 | 按 `RawTextPresence` 分述：“尚未成功读取（原始内容未知）”“已确认状态键不存在”“键存在且成功读取为 null”“具体字符串：长度 N，全文 …（空串标长度 0）” | 仅凭 `RawText==null` 写“(null：无原文)”或把未知写成不存在/读到 null |
+| 打印存储原文/长度 | **缺** | 新增；同时打印 `RawTextPresence` 以区分“尚未成功读取 Unknown / 键不存在 KeyAbsent / 成功读到 null ValueNull / 具体字符串 ValueString”，坏档时保留原文 | `RawText`、`RawTextPresence`（小D建议） |
+| 强制重置（连续点击两次确认 + 记录重置前原文） | **缺；服务也没有入口** | 服务新增受控 `TryForceReset`（**`Loaded` 与 `BadLocked` 均允许**；重置目标默认状态 JSON；重置前先确认原始存储三态（`Unknown` 须重试读取，失败拒绝）；强制记录双段快照（存储原文段 + `Loaded` 内存状态段，分段标记；内存序列化失败拒绝；R2 小D建议）与日志；快照写入+读回校验；成功后签发新令牌）+ F9 两击确认按钮 | `TryForceReset`（新增）+ 快照键 + `RawText`/`RawTextPresence` 日志 |
 | 写测试日志 | 有 | 保留 | `ModLog` |
 | 运行规则自检（纯函数，不改状态） | **缺** | 新增；只验证现有已验收规则（旧 +3 口径，注明不含 D-61/真实 ID 修订） | `LunRules` 纯函数 + 临时 `LunState` 实例（不接触服务状态与存储） |
 | 旧会话令牌写入测试（预期被拒绝） | **缺** | 新增；要求当前 `!IsDirty`（否则拒绝并提示先保存或重新读取；不得强制丢弃未保存修改），旧令牌的 `TryMutate`/`TrySave` 均拒绝且状态/存储不变 | `CurrentToken` + `OnGameLoadedNormal()` + `TryMutate`/`TrySave`（旧令牌） |
@@ -135,7 +142,7 @@
 
 **静态事实：**
 
-- `ModHelper.ModDataKey(modId, key) = modId + ":" + key`；实际状态键为 `plot_expansion_lun:lun_state_v1`；本方案另提议重置前快照键 `plot_expansion_lun:lun_state_v1_pre_reset_snapshot`（仅作为恢复依据/证据，状态读取逻辑只读取 `lun_state_v1`，不解析快照键；属小D技术建议，见 §3.3）。
+- `ModHelper.ModDataKey(modId, key) = modId + ":" + key`；实际状态键为 `plot_expansion_lun:lun_state_v1`；本方案另提议重置前快照键 `plot_expansion_lun:lun_state_v1_pre_reset_snapshot`（仅作为恢复依据/证据，状态读取逻辑只读取 `lun_state_v1`，不解析快照键；属小D技术建议，见 §3.3）。rev3 起快照 payload 采用固定前缀信封并分两段（存储原文段：三态 `absent`/`value_null`/`value_string` + UTF-8 Base64 原文；内存状态段：`present`/`not_applicable` + 序列化 JSON 的 Base64；附 UTC 时间/状态/`Dirty`/存档身份），避免 `null`/空串/分隔符歧义。
 - `ModHelper.ModDataStore(warn)` 内部是 `PlayerStore.Instance?.ModData()`。**注意：`PlayerStore.Instance` 在无实例时会懒创建一个新 `PlayerStore`**（日志 “A new PlayerStore has been created”）。因此任何后端读写都必须先确认当前会话/存档对象存在；`LunStateService` 已用 `getStoreOrNull()`（`HasInstance`）门控，F9 的测试写入也必须同样门控，绝不能在主菜单调用后端。
 - `SetModData` 返回 `void`：把 `value ?? ""` 写入当前 `PlayerStore.modData` 字典；不检查调用者身份、不返回失败；`GetModData(modId, key, fallback)` / `HasModData` 读同一字典。
 - `PlayerStore.modData` 是 public 字段（`Dictionary<string,string>`），由 ES3 随 `"playerStore"` 一起保存/恢复（`WriteSlotFile`：`ES3Writer.Write<PlayerStore>("playerStore", this)` + `Write<StoreStation>("storeStation", StoreStation.Instance)`）。
@@ -145,10 +152,10 @@
   - 游戏自带自动保存：`AutosaveHelper.Tick()`（按游戏选项间隔、静置 5 秒等条件）→ `BeginSave()` → 同上 `SaveGame()`；受模组 `ModHelper.BlockAutosave` 影响，但本项目不使用其阻断。
   - 日切保存：`OnEndDayButtonClick` 黑屏回调末尾调用 `SaveGame()`（game over 分支除外，见 §2.6）。
 - **F9 `TrySave` 的语义**：只调用 `backend.Set` → 只改内存 `modData`；`Dirty=false`、`RawText=JSON` 只表示“已写入当前存档对象”。游戏未执行 `SaveGame()` 前，磁盘上的 `save_<slot>.es3` **不变**；此点可用文件 SHA256 在实机验证。
-- **`TryForceReset` 的语义（拟新增）**：快照键与状态键都只写入当前 `PlayerStore.modData` 内存对象；同样不代表落盘；磁盘持久化依赖游戏 `SaveGame()` + 重载验证。
+- **`TryForceReset` 的语义（拟新增，rev3 修订）**：快照键与状态键都只写入当前 `PlayerStore.modData` 内存对象；同样不代表落盘；磁盘持久化依赖游戏 `SaveGame()` + 重载验证。重置前必须先确认原始存储三态（`RawTextPresence` 为 `Unknown` 时重试读取，失败拒绝、不改字段/不写状态键），并写入双段快照且读回校验（快照失败拒绝）；`Set` 保持无返回值的“未抛异常即视为内存写入”语义，快照另行读回校验。注意 `ModHelper.SetModData` 内部把 `value ?? ""` 写入（`null` 会变成空串），因此快照三态以信封 presence 标记区分、绝不写 `null`/空串到状态键。
 - `OnDisable` / 返回主菜单（`PlayerStore.ResetData()` 把静态实例置空）都不由本模组写存储；退出时未保存的状态自然丢失。
 
-**待实机确认（不得当成已知）**：ES3 是否确实恢复 `modData`/`runID`/`saveSlotId`（在 `OnGameLoadedNormal` 时点）；`SetModData` 写入后经 `SaveGame()` 是否确实落盘；写入快照键后经 `SaveGame()` 的行为（应随 `playerStore` 落盘；不保证外部可读格式）；手动保存/自动保存/日切保存的真实日志与文件变化；退出游戏时游戏自身是否会自动保存。
+**待实机确认（不得当成已知）**：ES3 是否确实恢复 `modData`/`runID`/`saveSlotId`（在 `OnGameLoadedNormal` 时点）；`SetModData` 写入后经 `SaveGame()` 是否确实落盘；写入快照键后经 `SaveGame()` 的行为（应随 `playerStore` 落盘；不保证外部可读格式；快照键不参与状态读取）；手动保存/自动保存/日切保存的真实日志与文件变化；退出游戏时游戏自身是否会自动保存。`Has/Get` 抛异常或成功读到 `null` 的 `BadLocked` 在正常实机流程中无法安全构造（不改游戏文件/不改存档底层结构），其原文可用性重试分支由离线 S-86/S-87/S-88 覆盖，实机只验证可构造的 `value_string`/`absent` 等原文状态。
 
 ### 2.5 生命周期顺序（静态反编译结论 + 待实机点）
 
@@ -239,6 +246,9 @@ Get-ChildItem -LiteralPath $save -Recurse -Force -File | ForEach-Object {
 11. 当前部署 DLL 为 M0 版（哈希见 §1.1）；M1-B 离线测试 920 PASS / 0 FAIL。
 12. `LunStateService` 当前无强制重置 API、无日切钩子、无自动保存；`OnDisable` 只 `Shutdown`/退订/卸载面板，不写存储；`TryPrepareWriteAccess` 在空 `runID` 已生成时会先重签令牌，导致传入的旧空 `runID` 令牌失效（测试 S-22 已覆盖），`TryForceReset` 须沿用同一语义。
 13. 现有 `LunStateService.TrySave` 成功仅表示 `backend.Set` 未抛异常、JSON 已写入当前存档对象内存 `modData`，不读回校验、不代表磁盘落盘。
+14. `OnGameLoadedNormal()` 现有 `BadLocked` 来源与 `RawText`（静态核对 `fe04d4f`）：①`backend.Has` 抛异常 → `LockWithError(..., null)`，`RawText=null`，键存在性与值均未知；②`backend.Get` 抛异常 → `RawText=null`，键存在但值未知；③`Get` 成功返回 `null` 后解析/校验失败 → `BadLocked`，`RawText=null` 但这是“已确认成功读取为 null”；④`Get` 成功返回非法字符串（含空串 `""`）→ `BadLocked`，`RawText` 为该字符串；⑤外层 catch / `OnNewGameStarted` 异常 → `BadLocked`、`RawText=null`、未完成读取。故 `RawText == null` 不能区分②③⑤等，需 `RawTextPresence` 四态标记（`Unknown`/`KeyAbsent`/`ValueNull`/`ValueString`，小D建议）。
+15. `OnGameLoadedNormal()` 签名为无参 `void OnGameLoadedNormal()`，**不接收 `SaveSessionToken`**；`Has=false` 时为 `Loaded` 默认状态（`RawText=null`）；`Get` 成功读到 `null` 与 `Has/Get` 抛异常分别进入上述③/①②；`TrySave` 成功写入 JSON，`OnNewGameStarted` 正常时内存默认状态但未确认状态键是否存在（保守记 `RawTextPresence=Unknown`，由后续强制重置重试读取确认）。
+16. `OnGameLoadedNormal()` 在 `active==false`（`Shutdown` 后）或无存档对象（`getStoreOrNull` 返回 null）时只记 warning 并提前返回：不调用 `guard.BeginSession`、不读写后端、不建新会话；`active==false` 时 `CurrentToken=null`，无 store 时即使 guard 残留旧令牌其 `IsTokenCurrent` 也为 false。
 
 ### 2.9 尚待实机验证清单（M1-C 必须逐项记录，不得先写成通过）
 
@@ -251,12 +261,13 @@ Get-ChildItem -LiteralPath $save -Recurse -Force -File | ForEach-Object {
 | V-05 | 未落盘的内存修改（F9 只保存但未触发游戏保存，随后强退）不持久化 | T-C-10 |
 | V-06 | 两测试档切换、新游戏后旧状态不串档；旧令牌被真实服务拒绝；确认态不跨档生效 | T-C-16、T-C-17、T-C-29、T-C-30 |
 | V-07 | 坏档锁定在真实游戏中的表现：原文保留、所有修改/保存/副本被拒、重载仍锁定 | T-C-20、T-C-21、T-C-22 |
-| V-08 | 强制重置：`Loaded` 与 `BadLocked` 均可执行；两击确认、重置前原文/快照日志、重置后默认状态可用；成功换发新令牌、旧令牌失效；只写内存不落盘 | T-C-23、T-C-24、T-C-25、T-C-26、T-C-27、T-C-28 |
+| V-08 | 强制重置：`Loaded` 与 `BadLocked` 均可执行；两击确认；重置前确认原始存储三态（`Unknown` 重试读取，失败拒绝）；快照双段内容（`Loaded`：存储原文段 + 内存状态序列化段，分段标记；`BadLocked`：存储段 + 内存段 `not_applicable`）写入并读回校验；重置后默认状态可用；成功换发新令牌、旧令牌失效；只写内存不落盘 | T-C-23、T-C-24、T-C-25、T-C-26、T-C-27、T-C-28 |
 | V-09 | `OnDisable` 不写存储、日志顺序、旧令牌失效；退出后重新进入正常；确认态不残留 | T-C-18、T-C-31 |
 | V-10 | 从当前存档对象内存重新读取：`Dirty=false` 直接成功；`Dirty=true` 首次仅确认、限时内二次确认成功、超时/其他按钮/换档/新游戏/退出均不执行；只读内存不读磁盘；旧令牌失效、新令牌有效 | T-C-11、T-C-12、T-C-13、T-C-14、T-C-15、T-C-16、T-C-17、T-C-18 |
 | V-11 | 部署 M1-C 后 `mod-scan plot_expansion` 通过、manifest 覆盖检测项；F9 面板与全部按钮在真实游戏可点击 | T-C-01、T-C-02 |
 | V-12 | 多 MOD 实机隔离（D-04，若存在第二测试模组；否则保持未验证风险记录） | T-C-34（可选） |
 | V-13 | `OnHandlingNightlyServicesLate` 只读探查（仅 M1-C-3 另行批准后）：触发次数、日期、服务状态、Dirty、生命周期信息、与 `SaveGame` 关系、正常结束一天与 Game Over 分支差异；探查不调用 `TrySave`、不写 `modData`、不启用自动保存 | T-C-32、T-C-33 |
+| V-14 | 原始 JSON 可用性三态与读取异常：`ValueString`/`KeyAbsent` 可在实机测试槽构造验证（T-C-23 含无键新档、T-C-24 坏 JSON 原文）；`Has/Get` 抛异常（`Unknown` 重试）与成功读到 `null`（`ValueNull`，`SetModData` 会把 null 归一为空串，实机通常不出现）无法安全构造，仅离线 S-86/S-87/S-88 覆盖；内存状态序列化失败分支仅离线 S-89 模拟覆盖。报告如实标注“读取异常/实机读到 null 未验证”，不得写成实机通过 | 离线 S-81、S-86～S-89；实机 T-C-23、T-C-24 |
 
 ### 2.10 风险清单与缓解（M1-C 相关）
 
@@ -277,13 +288,17 @@ Get-ChildItem -LiteralPath $save -Recurse -Force -File | ForEach-Object {
 | R-13 | 面板按钮回调抛异常虽被官方兜底，但会造成“点了没反应” | 难以排查 | DebugPanel 每个按钮回调内部 try/catch + `Log.Error` 明确原因；日志包含按钮名；确认状态机异常时保守取消武装 |
 | R-14 | F9 无滚动/列宽问题导致按钮看不全 | 实机操作遗漏 | 4 分类 × 190px + 间距 ≈ 788px 宽、588px 高、每列可滚动；如实际分辨率不便，保留搜索框过滤（官方机制）；实机首场景确认可见可点 |
 | R-15 | 规则自检按钮显示的是旧 `+3`/`item_*` 口径，与 D-61/真实 ID 修订混淆 | 误以为 D-61 已实现 | 自检只覆盖当前已验收的稳定纯函数，并在日志第一行注明“M1-A rev2 验收口径，不含 D-61/真实 ID 修订”（见决定项 D-C-6） |
-| R-16 | 强制重置 `Loaded` 正常/好数据时覆盖现有状态，若快照未成功则缺少恢复依据 | 好档被默认状态覆盖后无法追溯原值 | 重置前强制写快照键并 `Get` 读回逐字符校验；快照写入异常/读回不一致/读回异常 → 拒绝重置、不写状态键、原状态/原文/`Dirty`/令牌全部保持（见 §3.3） |
-| R-17 | 快照键使用同一 `modData` 却位于状态键之外，状态读取或隔离逻辑误读/误删 | 坏档或污染 | 快照键与状态键同命名空间、不同 key；`OnGameLoadedNormal`/`TryCopyState`/`TryMutate` 只读 `StateKey`，不解析快照键；`TryForceReset` 不删除任何键、不写 null/空串；快照 payload 使用固定前缀信封，避免 `null` 与空串歧义；离线测试验证其他键不受影响 |
+| R-16 | 强制重置 `Loaded` 正常/坏数据时覆盖现有状态，若快照未成功或原始内容未确认则可能无恢复依据/覆盖未知原文 | 好档被默认状态覆盖后无法追溯原值；未知原文被误当 null 覆盖 | 重置前强制确认存储三态（`Unknown` 必须重试读取，失败拒绝并保持锁定/原文信息/`LoadError`/`Dirty`/令牌）；快照写入 + `Get` 读回逐字符校验，并含存储段+内存状态段（R2）；任一失败拒绝重置、不写状态键、全部字段/令牌保持（见 §3.3） |
+| R-17 | 快照键使用同一 `modData` 却位于状态键之外，状态读取/隔离逻辑误读/误删；`null`/空串/分隔符导致三态或双段内容歧义 | 坏档或证据混淆 | 快照键与状态键同命名空间不同 key；`OnGameLoadedNormal`/`TryCopyState`/`TryMutate` 只读 `StateKey`，不解析快照键；`TryForceReset` 不删键、不写 null/空串；payload 固定前缀信封 + 明确分段标签（`storagePresence` 三态 / `memoryStatePresence` 两态）+ Base64，避免 `null`/空串/分隔符歧义；离线 S-85、S-88 验证 |
 | R-18 | 状态键写入沿用 `Set` 无返回值语义，极端情况下后端静默未写入而服务报告成功 | 报告“已写入内存”但实际无变化 | 与既有 `TrySave` 语义一致并明确“`Set` 未抛异常即视为内存写入”；快照步骤额外读回校验；实机用 T-C-23/T-C-24/T-C-27 与日志证据复核，不宣称落盘 |
 | R-19 | Dirty 确认状态在超时/会话变化后仍可执行，或把 `Dirty=false` 误走确认 | 丢弃未保存修改或体验异常 | 确认态绑定令牌/存档对象/runID/动作/时间；每次点击先复核；超时/会话变化自动取消；`Dirty=false` 不进入确认直接读取；`Dirty=true` 首次点击只提示不执行 |
-| R-20 | 强制重置 `Loaded` 且 `Dirty=true` 时先丢弃未保存修改再重置 | 未保存的手动修改丢失 | 面板两击确认 + 警告文案明确“将放弃未保存修改并重置为默认状态”；`Dirty=false` 的提交语义在报告写明；离线 S-72/T-C-26 覆盖 |
+| R-20 | 强制重置 `Loaded` 且 `Dirty=true` 时丢弃未保存修改且无内存状态证据 | 未保存的手动修改丢失、无法追溯 | 面板两击确认 + 警告文案明确“将放弃未保存修改并重置为默认状态”；按 R2 快照明确分段记录存储原原文与当前内存状态序列化 JSON（内存序列化失败拒绝重置）；`Dirty=false` 的提交语义在报告写明；离线 S-72、S-84、S-89 / 实机 T-C-26、T-C-28 覆盖 |
 | R-21 | 强制重置成功后签发新令牌，旧按钮/旧捕获令牌仍被代码误用 | 后续操作被拒、测试误判 | 成功日志打印新令牌；所有面板按钮每次点击重新读取 `CurrentToken`；离线 S-83/T-C-23 验证旧令牌全拒、新令牌可用 |
 | R-22 | 只读探查被误当成自动保存，或实现时夹带 `TrySave`/写 `modData` | 越过创作者决定、自动写档风险 | 探查设计明确禁止 `TrySave`/`backend.Set`/状态与令牌变更；独立报告标注“未实现自动保存”；M1-C-3 执行前另行获批；代码审查核对处理器只有日志 |
+| R-23 | 仅凭 `RawText == null` 判定“原文为 null/不存在”，把 `Has/Get` 抛异常导致原文未知的 `BadLocked` 当作已确认 null 并覆盖 | 未知原始数据被默认 JSON 覆盖且快照标记错误 | `RawTextPresence` 四态（`Unknown/KeyAbsent/ValueNull/ValueString`）；`Unknown` 时先重试 `Has/Get`，确认键不存在或成功取得原值（含 null）才继续；重试失败拒绝且不改字段/令牌、不写状态键；快照三态标记；S-86–S-88、T-C-23/24 覆盖可构造部分 |
+| R-24 | 重试读取成功但后续失败时提前改写 `RawText/RawTextPresence/LoadError`，或部分写入导致原锁定状态丢失 | 失败不变量被破坏、坏档信息被改 | 重试结果仅作本次局部证据，不提交到正式字段；只有整个 `TryForceReset` 成功才统一更新为 `Loaded/defaultJson/ValueString/Dirty=false`；任何失败保持调用前 `state/status/rawText/RawTextPresence/loadError/dirty` 与令牌；S-78–S-80、S-87 断言 |
+| R-25 | `Loaded + Dirty=true` 重置丢弃内存脏状态却只留存储原文，或内存状态序列化失败仍继续重置 | 缺少未保存修改证据、无法追溯 | R2 双段快照（存储原文段 + 内存状态段明确分段标记、不混淆）；步骤中先尝试 `LunStateCodec.TrySerialize(state,...)`，失败即拒绝（不写快照/状态键、不改状态/令牌）；S-72、S-84、S-89、T-C-26、T-C-28 覆盖；属小D建议待审查确认 |
+| R-26 | 把无参 `OnGameLoadedNormal()` 描述为可接受令牌参数，制造无效测试或用例；面板无令牌时未拒绝 | 测试虚假通过、无会话调用服务 | 文档/测试明确 `OnGameLoadedNormal()` 无参；分别测试无 store 调用、`Shutdown` 后调用、F9 重读入口无有效令牌拒绝（纯入口令牌解析 helper）及 null 令牌服务方法拒绝；S-105、T-C-02、T-C-21、T-C-25 覆盖 |
 
 ---
 
@@ -291,7 +306,7 @@ Get-ChildItem -LiteralPath $save -Recurse -Force -File | ForEach-Object {
 
 ### 3.1 范围与不做
 
-**做**：F9 面板 M1 化（4 分类、状态/修改/存档/测试按钮）、受控强制重置 `TryForceReset`（`Loaded`/`BadLocked`、默认 JSON、重置前强制快照与日志、成功后新令牌）、`Dirty=true` 重新读取的限时两次点击确认（`Dirty=false` 直接读取）、必要的 `Main.cs`/`DebugPanel.cs`/`LunStateService.cs` 改动、离线测试扩展（保留原 920 条）、部署、`mod-scan`、独立测试存档实机验证、`tests/test-log.md` 与报告更新、M1 整体验收申请申请前准备。
+**做**：F9 面板 M1 化（4 分类、状态/修改/存档/测试按钮）、受控强制重置 `TryForceReset`（`Loaded`/`BadLocked`、默认 JSON；重置前确认原始存储三态，`Unknown` 须重试读取且失败拒绝；重置前强制双段快照（存储原文段 + `Loaded` 内存状态段，分段标记；内存序列化失败拒绝；R2 小D建议）与日志；快照写入+读回校验；成功后新令牌）；`LunStateService` 仅新增只读 `RawTextPresence` 标记（小D建议）与受控 `TryForceReset`，既有 `TryCopyState/TryMutate/TrySave/Shutdown` 语义不变、`Dirty=true` 重新读取的限时两次点击确认（`Dirty=false` 直接读取）、必要的 `Main.cs`/`DebugPanel.cs`/`LunStateService.cs` 改动（含只读读取结果标记、快照与重试读取）、离线测试扩展（保留原 920 条）、部署、`mod-scan`、独立测试存档实机验证、`tests/test-log.md` 与报告更新、M1 整体验收申请申请前准备。
 **按决定单列（不在 M1-C-1/2 实施）**：`OnHandlingNightlyServicesLate` 只读探查（M1-C-3，仅设计获准，执行须另行批准）；自动保存未获批准，不实现、不预留定时器。
 
 **明确不做**：M2 顾客/对话/日程/剧情；不改 `LunRules.cs` 规则与 D-61、不改真实物品 ID；不修改 `LunState.cs`/`LunStateCodec.cs`/`SaveSessionGuard.cs` 的既定语义；不改游戏保存流程或游戏文件；不新增绕过 `LunStateService` 的“方便接口”；不改 `manifest.xml` 版本（待 D-C-8）；不在 M1-C-1/2 订阅夜切钩子、不启用自动保存；不把 M1 标为完成直到 M1-C 验收通过。
@@ -303,15 +318,15 @@ Get-ChildItem -LiteralPath $save -Recurse -Force -File | ForEach-Object {
 - `Register()`：先 `ModHelper.AddDebugPanel(modId, "m1", "Plot Expansion · M1", categories)`；**仅当返回 `true`** 时再逐个 `ModHelper.AddDebugFunction(modId, category, name, callback, tall)`；返回 `false` 时记 warning 并跳过按钮注册（避免回退污染 Special）。按钮注册后写启动日志 “F9 调试面板已注册（Special → Plot Expansion · M1）”。
 - `Unregister()`：`ModHelper.RemoveDebugFunctions(modId)`（移除按钮与该模组面板；记移除按钮数）。不调用 `RemoveDebugPanel` 也可，`Remove` 已清理面板；实现时以 `RemoveDebugFunctions` 单入口为准。
 - 每个按钮回调统一包一层私有 `Invoke(string name, Func<bool> isConfirmingClick, Action action)` 思路：每个按钮内部先处理自身确认逻辑；任何**其他**按钮（非当前武装动作的第二次点击）点击时先解除全部武装；异常统一 `log.Error("F9 按钮「" + name + "」异常（已捕获）：" + ex.Message)`；异常时保守解除武装。
-- 所有按钮先检查 `service == null || !service.IsActive` 或 `token == null` → 统一记 “请先进入存档（当前无活动会话令牌）”，不调用后端、不武装。**所有按钮每次点击都重新读取 `service.CurrentToken`，不复用上一次点击保存的令牌**（强制重置成功会换发新令牌，旧令牌立即失效）。
-- **确认状态机**：建议抽出无游戏依赖的纯 C# 类 `Core/PanelActionConfirm.cs`（如 `F9ConfirmAction` 枚举：`None / ForceReset / InjectBad / ReRead`，`F9ConfirmState`：绑定动作、`SaveSessionToken`、令牌内的 `Store` 引用/`RunId`/`SlotId`/`Generation`、`ArmedAtUtc`；`TryArm(action, token, nowUtc, out error)`、`TryConfirm(action, nowUtc, Func<SaveSessionToken,bool> isTokenStillCurrent, out SaveSessionToken token, out reason)`、`Cancel()`；超时/失败一律 `Cancel()`）。纯类便于离线测试；`DebugPanel` 仅负责调用、读取/输出日志、执行服务操作。若审查不同意新增文件，可退回将纯状态机作为 `LunStateService.cs` 同文件独立类（测试工程已链接该源文件），但**不得因此把确认逻辑直接耦合进服务绕过令牌校验**。
+- 所有按钮先检查 `service == null || !service.IsActive` 或 `token == null` → 统一记 “请先进入存档（当前无活动会话令牌）”，不调用后端、不武装。**所有按钮每次点击都重新读取 `service.CurrentToken`，不复用上一次点击保存的令牌**（强制重置成功会换发新令牌，旧令牌立即失效）。建议由纯入口令牌解析 helper（见下）统一判断，禁止在无有效令牌时调用任何服务读写方法。
+- **确认状态机**：建议抽出无游戏依赖的纯 C# 类 `Core/PanelActionConfirm.cs`（如 `F9ConfirmAction` 枚举：`None / ForceReset / InjectBad / ReRead`，`F9ConfirmState`：绑定动作、`SaveSessionToken`、令牌内的 `Store` 引用/`RunId`/`SlotId`/`Generation`、`ArmedAtUtc`；`TryArm(action, token, nowUtc, out error)`、`TryConfirm(action, nowUtc, Func<SaveSessionToken,bool> isTokenStillCurrent, out SaveSessionToken token, out reason)`、`Cancel()`；超时/失败一律 `Cancel()`）。纯类便于离线测试；`DebugPanel` 仅负责调用、读取/输出日志、执行服务操作。另建议在纯类中提供与游戏无关的入口令牌解析 helper（如 `TryResolveEntryToken(bool isActive, SaveSessionToken currentToken, out SaveSessionToken token, out string error)`）：`isActive==false` 或 `currentToken==null` 时返回 `false`、不输出令牌、错误原因明确；所有按钮（含重读/强制重置/注入坏档/修改/保存）调用服务前先经它校验，失败只记“请先进入存档（当前无活动会话令牌）”、不改状态/`Dirty`/存储、不武装。该 helper 用于离线覆盖 R3“F9 重读按钮无有效令牌拒绝”，真实面板入口另由实机 T-C-02/T-C-21/T-C-25 验证。若审查不同意新增文件，可退回将纯状态机作为 `LunStateService.cs` 同文件独立类（测试工程已链接该源文件），但**不得因此把确认逻辑直接耦合进服务绕过令牌校验**。
   - 建议窗口上限 **15 秒**（Dirty 重新读取、强制重置、注入坏档共用同一机制但各自独立武装；具体秒数与是否统一由 D-C-3 待创作者确认；确认过期后本次点击按“取消旧确认并作为新第一次点击重新武装”处理，不执行）。
   - 绑定校验：第二次点击时必须 `service.IsActive`、`service.CurrentToken != null`、`armedToken` 仍通过服务 `IsTokenCurrent`（同时覆盖代次、令牌 store 引用、当前会话 store 引用、当前 store 引用、令牌 runID、当前 runID，均严格相等/同一引用）、当前令牌代次/runID/slot/store 与武装记录一致，且动作匹配；任一失败：取消并记日志，**不执行、不改状态/Dirty/存储**。
   - 主动取消：超时、点击其他按钮、`OnDisable`/面板重建；令牌失效、存档切换、新游戏、重新加载、Shutdown 由下一次点击的绑定校验识别为失效并取消（不依赖事件订阅；单线程 UI 下下一点击前校验即可保证不执行）。
   - 第一次点击只记录武装并写 warning 级日志，**不执行任何写操作、不改状态/Dirty、不写存储**。
 - **第二次点击前的状态前置复核（各动作特有）**：
-  - `ReRead`：要求 `service.IsDirty == true` 且 `service.Status == Loaded`；若 `Dirty` 已变 `false` 或状态不再是 `Loaded`（如已坏档/未加载），取消确认并记原因，本次不执行读取；若 `Dirty=false`，提示“当前已无未保存修改，无需确认，请重新点击以直接读取”，由下一次点击按新规则直接读取（不在同一次点击内静默改走直接读取，避免同一次点击语义混杂）。
-  - `ForceReset`：要求 `service.Status` 为 `Loaded` 或 `BadLocked`（其他状态不武装/取消）。
+  - `ReRead`：要求 `service.IsDirty == true` 且 `service.Status == Loaded`；若 `Dirty` 已变 `false` 或状态不再是 `Loaded`（如已坏档/未加载），取消确认并记原因，本次不执行读取；若 `Dirty=false`，提示“当前已无未保存修改，无需确认，请重新点击以直接读取”，由下一次点击按新规则直接读取（不在同一次点击内静默改走直接读取，避免同一次点击语义混杂）。**注意（R3）：`OnGameLoadedNormal()` 是无参方法，不接收 `SaveSessionToken`；按钮入口与确认校验只使用 `CurrentToken`/`IsTokenCurrent`，不得写成“向 `OnGameLoadedNormal()` 传 null 令牌”或据此设计测试。**
+  - `ForceReset`：要求 `service.Status` 为 `Loaded` 或 `BadLocked` 且活动、`CurrentToken` 有效（其他状态/无会话不武装/取消）；第二次点击执行时由服务先确认原始存储三态（`RawTextPresence=Unknown` 则先重试读取，失败拒绝并保持原锁定与原文信息），再写双段快照；面板不自行读取/修改存储。
   - `InjectBad`：要求 `service.Status == Loaded`（坏档/未加载拒绝，不武装）。
 - **按钮清单（按钮文案与行为，按决定修订）：**
 
@@ -319,16 +334,16 @@ Get-ChildItem -LiteralPath $save -Recurse -Force -File | ForEach-Object {
 |---|---|---|---|---|
 | 状态 | 打印模组信息（tall） | 打印 ID/名称/版本/游戏版本/当前面板阶段“M1-C 调试面板（M1-B 状态服务已接入；M1-C 尚未验收）” | `Main.Instance.Manifest`、`ModHelper.GetGameVersion()` | 异常捕获记日志 |
 | 状态 | 打印当前日期 | 打印 `StoreStation.GetDayCounter()` | 游戏只读接口 | `<=0` 提示“当前没有进行中的存档天数” |
-| 状态 | 打印服务状态与完整状态（tall） | 先打印 `IsActive`、`Status`、`IsDirty`、`LoadError`、`RawText` 是否为空与长度、当前 `CurrentToken`、`HasModData` 不由此按钮直接查询（避免面板直连后端；是否有原文由服务 `RawText` 反映）；若 `TryCopyState` 成功，打印全部 §5.1 字段（含嵌套/集合）与派生值：`addictionTier`、`dailyExposureRate`、`E`（`ExpectedExposure`）、`rank`（`CalculateRank`）及是否触发清查阈值；失败（如 BadLocked/NotLoaded）打印拒绝原因与“坏档锁定/状态尚未加载”醒目提示 | 服务属性 + `TryCopyState` + `LunRules` 纯函数 | `TryCopyState` 失败不抛异常，按坏档/未加载显示；原文只打长度不在此按钮展开 |
+| 状态 | 打印服务状态与完整状态（tall） | 先打印 `IsActive`、`Status`、`IsDirty`、`LoadError`、`RawText` 是否为空与长度、`RawTextPresence`（`Unknown`/`KeyAbsent`/`ValueNull`/`ValueString`）、当前 `CurrentToken`、`HasModData` 不由此按钮直接查询（避免面板直连后端；是否有原文由服务 `RawText` 反映）；若 `TryCopyState` 成功，打印全部 §5.1 字段（含嵌套/集合）与派生值：`addictionTier`、`dailyExposureRate`、`E`（`ExpectedExposure`）、`rank`（`CalculateRank`）及是否触发清查阈值；失败（如 BadLocked/NotLoaded）打印拒绝原因与“坏档锁定/状态尚未加载”醒目提示 | 服务属性 + `TryCopyState` + `LunRules` 纯函数 | `TryCopyState` 失败不抛异常，按坏档/未加载显示；原文只打长度不在此按钮展开 |
 | 修改 | 好感 +10 / 好感 −10 | `TryMutate` 内 `state.Favor = LunRules.ApplyFavorDelta(state.Favor, ±10)`；日志 旧值→新值 | `TryMutate` | 坏档/未加载/令牌无效时服务拒绝，记录原因；值未变也记录（未变化） |
 | 修改 | 成瘾 +1 / 成瘾 −1 | `TryMutate` 内夹取到 0–12（`LunRules.AddictionMin/Max`）并写入 | 同上 | 同上 |
 | 修改 | 越界 +0.5 / 越界 −1 | `TryMutate` 内 `state.Exposure = LunRules.AddExposure(state.Exposure, ±…)`（保持 0–30、0.5 步长） | 同上 | 同上 |
 | 修改 | 切换白线 / 灰线 | `TryMutate` 内：`Line == white → grey`，否则（含未定线）`→ white`；日志旧线→新线 | 同上 | 同上；不修改成瘾值 |
 | 修改 | 推进一个晋升机会 | 先用 `TryCopyState` 只读判断是否存在未 `done` 的机会（1..6 顺序）；无则记“没有可推进的机会”，不调用 `TryMutate`。有则 `TryMutate` 内：若该机会 `locked` → 置 `open`；若 `open` → 调 `LunRules.CompleteOpportunity(state, oppId, day)`（`day = StoreStation.GetDayCounter()`，log 好感 +20 与重算后的 rank）；日志机会编号、旧状态→新状态、`opp.Day`、好感/警衔变化 | `TryCopyState`、`TryMutate`、`LunRules.CompleteOpportunity` | 坏档/未加载拒绝；若 `CompleteOpportunity` 返回 false 记失败（正常不应发生） |
 | 存档 | 保存状态（写入当前存档对象内存） | `token = CurrentToken`；`TrySave(token, out err)`；成功日志固定口径：“已写入当前存档对象（内存 modData），待游戏保存流程落盘；未验证磁盘持久化。若要让改动写入磁盘，请在游戏内执行保存（ESC 菜单保存/保存热键）或结束一天。” | `TrySave` | 失败（令牌/坏档/未加载/写异常）记原因；不得写成“已保存到磁盘/落盘成功/已持久化” |
-| 存档 | 从当前存档对象内存重新读取（不重读磁盘） | **`Dirty=false`**：单击即执行，调 `service.OnGameLoadedNormal()`；随后打印结果状态/新令牌/是否坏档。**`Dirty=true`**：第一次点击仅武装 `ReRead` 并 warning 记录“当前有未保存修改；限时（建议 15 秒，待 D-C-3）内再次点击同一按钮将放弃这些未保存修改，并从当前存档对象内存 modData 重新读取（不读取磁盘）；点击其他按钮/超时/会话变化将取消”；限时内第二次点击同一按钮且绑定校验 + `IsDirty==true && Status==Loaded` 通过才执行 `OnGameLoadedNormal()`。执行成功：旧令牌失效、新令牌签发、`Dirty=false`、状态为当前内存 `modData` 中最近写入/已加载内容；日志明确“仅从当前存档对象内存 modData 重新读取（不读取磁盘 .es3）；旧令牌已失效，新令牌已签发；未写入存储” | `OnGameLoadedNormal()`、面板确认状态 | 确认校验失败/超时/换档/新游戏/重新加载/Shutdown/其他按钮 → 取消且不改状态/Dirty/存储；`OnGameLoadedNormal` 内部异常自行锁定并按既有读档语义处理，不写存储；日志禁止“从磁盘重新加载”措辞 |
-| 存档 | 打印存储原文与长度 | 打印 `service.RawText`：null 写 “(null：当前无已加载/已写入原文)”，否则写长度与全文；坏档时注明“以下为坏档锁定保留的原始存储文本” | `RawText` | 不直接调用后端；不修改状态或存储 |
-| 存档 | 强制重置本模组数据（连续点击两次确认）（tall） | 第一次点击：若 `Status` 为 `Loaded` 或 `BadLocked` 且活动/令牌有效 → 武装 `ForceReset`，warning 记录“将放弃当前状态/未保存修改并重置为默认状态；仅测试存档使用；限时（建议 15 秒，待 D-C-3）内再次点击同一按钮确认”；不执行；否则拒绝不武装。第二次点击（限时内）：绑定/前置复核通过 → 用 `CurrentToken` 调 `TryForceReset(token, out replacedRaw, out err)`；成功日志含重置前原文、存档身份、时间、快照结果、默认状态已写入内存及“待游戏保存流程落盘（未验证磁盘持久化）”，并打印新令牌（旧令牌已失效）；失败记原因且不假装成功；结束后解除武装 | `TryForceReset`（新增）、`CurrentToken`、`RawText` | 第一次只武装不执行；超时/其他按钮/会话变化解除；`NotLoaded`/未活动/`Shutdown`/无效令牌不武装；失败时原状态/原文保持；不得绕过服务写存储 |
+| 存档 | 从当前存档对象内存重新读取（不重读磁盘） | **`Dirty=false`**：单击即执行，调 `service.OnGameLoadedNormal()`（无参；按钮先经入口令牌解析，无有效令牌时拒绝且不调用服务，R3）；随后打印结果状态/新令牌/是否坏档及 `RawTextPresence`（服务按既有读档路径维护）。**`Dirty=true`**：第一次点击仅武装 `ReRead` 并 warning 记录“当前有未保存修改；限时（建议 15 秒，待 D-C-3）内再次点击同一按钮将放弃这些未保存修改，并从当前存档对象内存 modData 重新读取（不读取磁盘）；点击其他按钮/超时/会话变化将取消”；限时内第二次点击同一按钮且绑定校验 + `IsDirty==true && Status==Loaded` 通过才执行 `OnGameLoadedNormal()`。执行成功：旧令牌失效、新令牌签发、`Dirty=false`、状态为当前内存 `modData` 中最近写入/已加载内容；日志明确“仅从当前存档对象内存 modData 重新读取（不读取磁盘 .es3）；旧令牌已失效，新令牌已签发；未写入存储” | `OnGameLoadedNormal()`、面板确认状态 | 确认校验失败/超时/换档/新游戏/重新加载/Shutdown/其他按钮 → 取消且不改状态/Dirty/存储；`OnGameLoadedNormal` 内部异常自行锁定并按既有读档语义处理，不写存储；日志禁止“从磁盘重新加载”措辞 |
+| 存档 | 打印存储原文与长度 | 先打印 `service.RawTextPresence`：`Unknown` 写“尚未成功读取：原始内容未知（如读档读取异常/未完成读取）”；`KeyAbsent` 写“已确认状态键不存在”；`ValueNull` 写“键存在且成功读取为 null”；`ValueString` 则打印 `RawText` 长度与全文（空串 `""` 明确标出长度 0，不等同于 null/不存在）。坏档时注明“以下为坏档锁定保留的原始存储文本（或尚未确认原因）”；不得仅因 `RawText==null` 写成“(null)” | `RawText`、`RawTextPresence`（小D建议） | 不直接调用后端、不重试修改；不修改状态或存储；未知不伪装成 null/不存在 |
+| 存档 | 强制重置本模组数据（连续点击两次确认）（tall） | 第一次点击：若 `Status` 为 `Loaded` 或 `BadLocked` 且活动/令牌有效 → 武装 `ForceReset`，warning 记录“将放弃当前状态/未保存修改并重置为默认状态；仅测试存档使用；限时（建议 15 秒，待 D-C-3）内再次点击同一按钮确认”；不执行；否则拒绝不武装。第二次点击（限时内）：绑定/前置复核通过 → 用 `CurrentToken` 调 `TryForceReset(token, out replacedRaw, out err)`；服务先确认原始存储三态（`Unknown` 重试读取，失败拒绝）、准备内存状态段（`Loaded` 序列化失败拒绝）、写双段快照并读回校验（失败拒绝），成功才写默认 JSON；成功日志含原始存储三态与原文/长度、内存状态段内容（`present` 全文或 `not_applicable`）、原状态/`Dirty`、存档身份、UTC 时间、快照结果、默认状态已写入内存及“待游戏保存流程落盘（未验证磁盘持久化）”，并打印新令牌（旧令牌已失效）；失败记原因且不假装成功、不改状态/`Dirty`/存储/令牌；结束后解除武装 | `TryForceReset`（新增）、`CurrentToken`、`RawText` | 第一次只武装不执行；超时/其他按钮/会话变化解除；`NotLoaded`/未活动/`Shutdown`/无效令牌不武装；失败时原状态/原文保持；不得绕过服务写存储 |
 | 测试 | 写一条测试日志 | 保留 M0 行为，输出时间戳 | `ModLog` | — |
 | 测试 | 运行规则自检（纯函数，不改状态/不写存储） | 在临时 `new LunState()` 副本上跑少量固定断言（成瘾档边界 0/1/4/5/8/9/12、每日增量 0/1/1.5/2、E 公式与 ≥30 判定、越界 0.5 步长夹取、每日 tick 同日去重/水位推进、好感 0–100 夹取、`CompleteOpportunity` 先置 open 后 +20 与 rank 重算、服务价格与越权表若干），逐条或汇总写 PASS/FAIL 日志；**首行注明“当前规则层为 M1-A rev2 验收口径（旧 +3 / 旧 ID），不含 D-61 与 2026-12-25 购买/检测修订”**；绝不读写服务状态与 `ModHelper` | `LunRules` 纯函数 | 任一条失败只记日志，不改变游戏/模组状态；自检异常捕获 |
 | 测试 | 旧会话令牌写入测试（预期被拒绝） | 要求 `!service.IsDirty`（否则拒绝并提示先保存或使用已带确认的“重新读取”，不得悄悄丢弃修改）；记录旧令牌 `tokenA = CurrentToken`；调用 `service.OnGameLoadedNormal()`（当前内存 modData 重新读，签发 `tokenB`，`tokenA` 失效）；分别用 `tokenA` 调 `TryMutate`（设置临时改动）与 `TrySave`，期望均返回 `false` 且错误含“会话令牌无效”；用 `TryCopyState(tokenB)` 确认状态未变、`Set` 未发生（原文长度/内容不变）；日志 PASS/FAIL、旧令牌/新令牌、拒绝原因 | `CurrentToken`、`OnGameLoadedNormal`、`TryMutate`、`TrySave`、`TryCopyState` | 若旧令牌被接受 → 记 `【FAIL】` 醒目日志（但仍不绕过服务）；若 `Dirty==true` 拒绝执行并说明原因；`OnGameLoadedNormal` 失败时记录并停止 |
@@ -342,56 +357,94 @@ Get-ChildItem -LiteralPath $save -Recurse -Force -File | ForEach-Object {
 - 任何其他 F9 按钮点击 → 先解除所有武装；`OnDisable`/面板重建 → 新建面板实例天然清空；超时后再次点击同一按钮 → 视为取消旧确认并重新武装（不执行）。
 - 执行前/后都写 `Log` 级操作日志（含 UTC 时间、slot、runID、令牌代次、动作、结果），确保日志可追溯；不记录敏感信息之外的内容，仅用于本地测试。
 
-### 3.3 服务扩展：受控强制重置 `TryForceReset`（按 D-C-2=B 修订，唯一建议新增的服务公开方法）
+### 3.3 服务扩展：受控强制重置 `TryForceReset`（按 D-C-2=B 与审查修订 R1/R2 修订，唯一建议新增的服务公开方法）
 
-> 目标：按创作者决定 D-C-2=B，`Loaded` 与 `BadLocked` 均允许强制重置，重置目标为符合当前 `LunStateCodec` 规范的默认状态 JSON；同时满足“重置前记录原文/快照、二次确认、不绕过服务不变量、失败不假装成功、不暴露可修改的正式状态”的要求；**不提供任何绕过令牌/状态检查的“测试后用”入口**。
+> 目标：按创作者决定 D-C-2=B，`Loaded` 与 `BadLocked` 均允许强制重置，重置目标为符合当前 `LunStateCodec` 规范的默认状态 JSON；同时满足“重置前记录原文/快照、二次确认、不绕过服务不变量、失败不假装成功、不暴露可修改的正式状态”的要求；**不提供任何绕过令牌/状态检查的“测试后用”入口**。R1/R3 为本轮审查已明确要求，R2 为同时采纳的小D技术建议（见 §6.2），均不改变三项创作者决定。
 
 **建议签名与常量（新增，待审查）：**
 
 ```csharp
 public const string PreResetSnapshotKey = "lun_state_v1_pre_reset_snapshot";
 
+/// <summary>原始状态键内容确认状态（M1-C 新增只读标记；小D建议，用于 R1）。</summary>
+public enum LunRawTextPresence
+{
+    Unknown = 0,     // 尚未成功读取（Has/Get 抛异常、未执行读取、读档异常等）
+    KeyAbsent = 1,   // 已确认状态键不存在（Has=false）
+    ValueNull = 2,   // 已确认状态键存在且成功读取为 null
+    ValueString = 3  // 已确认状态键存在且成功读取为具体字符串（含空串 ""）
+}
+
 public bool TryForceReset(SaveSessionToken token, out string replacedRawText, out string error)
 ```
+
+> `RawTextPresence` 为建议新增只读属性（返回 `LunRawTextPresence`），与 `RawText` 同步在构造、`OnGameLoadedNormal`、`OnNewGameStarted`、`TrySave`、`TryForceReset`、`Shutdown` 全部路径维护；不改变既有 `RawText`/状态语义，只消除 `RawText == null` 的三义歧义（**禁止仅凭 `RawText == null` 判断原文可用性**）。若审查要求，亦可把确认结果作为 `TryForceReset` 的 `out LunRawTextPresence replacedPresence` 参数或调整命名（可与属性并存；实现细节待审查确认）。
+
+**`RawTextPresence` 维护表（严格对应 `fe04d4f` 现有读档路径，实现时逐条复核）：**
+
+| 路径 | `RawText` | `RawTextPresence` | 备注 |
+|---|---|---|---|
+| 构造后 / `OnGameLoadedNormal` 重置 / `Shutdown` | null | Unknown | 尚未确认 |
+| `OnGameLoadedNormal`：`Has` 抛异常 → `BadLocked` | null | Unknown | 键存在性未知；`TryForceReset` 必须重试读取（R1） |
+| `OnGameLoadedNormal`：`Has=false` → `Loaded` 默认 | null | KeyAbsent | 已确认键不存在 |
+| `OnGameLoadedNormal`：`Get` 抛异常 → `BadLocked` | null | Unknown | 键存在已知、值未知；`TryForceReset` 必须重试读取（R1） |
+| `OnGameLoadedNormal`：`Get` 成功返回 null → 解析失败 `BadLocked` | null | ValueNull | 已确认键存在、成功读取为 null（非读取失败） |
+| `OnGameLoadedNormal`：`Get` 返回非法字符串（含空串 `""`）→ `BadLocked` | 该字符串（空串为 `""`，非 null） | ValueString | 已确认原文可用（空串亦为具体字符串） |
+| `OnGameLoadedNormal`：`Get` 返回合法 JSON → `Loaded` | 该 JSON | ValueString | 已确认原文可用 |
+| `OnGameLoadedNormal` 外层 catch → `BadLocked` | 保守置 null | Unknown | fail-closed；须重试读取确认后才可快照/重置 |
+| `OnNewGameStarted` 正常 → `Loaded` 默认 | null | Unknown | 新游戏不读取旧存档数据；键是否存在由后续 `TryForceReset` 重试确认 |
+| `OnNewGameStarted` 异常 → `BadLocked` | null | Unknown | 未完成读取；`TryForceReset` 必须重试确认 |
+| `TrySave` 成功 | 写入的 JSON | ValueString | 已写入当前存档对象内存 |
+| `TryForceReset` 成功 | “强制重置完成（调试/测试用途）；原始存储段与内存状态段已分别记录（快照键+日志，读回校验一致）；已写入当前存档对象内存 modData，待游戏保存流程落盘（未验证磁盘持久化）；旧令牌已失效并签发新令牌” | “已落盘修复”“已重置磁盘存档” |
+
+> 不变量：`ValueString` ⇔ `RawText != null`（空串是有效字符串）；`KeyAbsent`/`ValueNull` ⇔ `RawText == null`；`Unknown` 时 `RawText` 必为 null 且不得被解释为“不存在”或“读到 null”。所有读取异常/外层 catch 一律保守落到 `Unknown`，宁重试不误判。
 
 **契约（实现时必须逐条满足，并补离线测试）：**
 
 | 阶段 | 规则 |
 |---|---|
-| 入口前置 | 调与 `TrySave` 相同的 `TryPrepareWriteAccess(token, out store, out error)`：`active` 为真 → 取 store（null 拒绝）→ 空 `runID` 过渡刷新（若因此重签，传入的旧空 `runID` 令牌失效并被拒绝，调用方需重取 `CurrentToken` 重试，与 `TrySave` 的既有 S-22 语义完全一致）→ `guard.TryValidate`。任一失败返回 `false`，不触碰状态、不写快照键/状态键、不换令牌 |
-| 状态要求 | 仅允许 `Status == Loaded` 或 `Status == BadLocked`；`NotLoaded` 返回 `false`（“状态尚未加载，无法重置”）；服务未活动/`Shutdown` 后由入口前置拒绝。**`BadLocked` 不再永久拒绝：这是唯一被授权覆盖坏档的路径；`Loaded` 也允许（按 D-C-2=B），但会覆盖当前有效状态，须由面板两击确认与快照保障** |
-| 捕获开始信息 | 进入时记录：`statusBefore`、`rawTextBefore`（可能为 null）、`dirtyBefore`、`loadErrorBefore`、`runIdAtStart`、`slotIdAtStart`、令牌代次（`token.Generation`）、`nowUtc`；用于日志/快照元数据与失败不变量 |
-| 生成默认状态 | 用 `LunStateCodec.TrySerialize(new LunState(), out defaultJson, out err)` 得到默认状态 JSON；再用 `LunStateCodec.TryDeserialize(defaultJson, out commit, out err)` 生成**独立提交对象**（`commit != null`，不暴露给外部）；任一步失败返回 `false`，原状态/原文/锁定/Dirty/令牌保持 |
-| 重置前快照（**强制前置；失败即拒绝**） | 按本次修订要求采纳“快照记录失败则拒绝重置”。实现（小D建议，待审查确认）：<br>1. 快照 payload = 固定前缀信封 + 原 `rawTextBefore` 原文（正文字符串；`rawTextBefore == null` 用明确标记记录 `(null)`，避免后端把 null 写成空串导致无法区分）；快照键 `PreResetSnapshotKey`，位于 `ModDataNamespace` 下，**不影响 `StateKey` 读取**。<br>2. 先 `backend.Set(ModDataNamespace, PreResetSnapshotKey, snapshotPayload)`；再 `backend.Get(ModDataNamespace, PreResetSnapshotKey)` 读回并逐字符比对等于 `snapshotPayload`。Set 抛异常、Get 抛异常、读回 null/不一致 → 视为**快照记录失败**：返回 `false`，不写状态键、不改内部 `state/status/rawText/dirty/loadError`、不换令牌，记 Error 并返回明确原因“重置前快照记录失败，已拒绝重置：…”，日志记录操作结果（失败）。<br>3. 说明：`ModLog` 回调异常会被 `SafeLog` 吞掉、无法作为失败判据，因此“快照记录失败”以快照键写入 + 读回校验为准；日志仍完整记录快照内容摘要/原文与结果作为证据。<br>4. 快照成功后才允许进入状态写入；若后续失败，快照键保留（无害证据），原状态键不覆盖 |
-| 记录原文（日志） | 无论成功或失败，日志记录：UTC 时间、`slotId`、`runID`、令牌代次、原 `Status`、原 `Dirty`、`LoadError`、原 `rawTextBefore` 的完整原文与长度（null 时注明 `(null)`）、快照键写入/读回结果、操作结果。成功时同时记录“重置前存储原文（长度=N）：<全文>”与“重置后默认状态 JSON（长度=M）”；确保不依赖单一调用方。 |
-| 写前再校验 | 与 `TrySave` 相同：写入状态键前再次读取 `NormalizeRunId(getRunId(store))` 并 `guard.TryValidate(token, store, runIdNow, out why)`；失败返回 `false`，不写状态键、不改状态/Dirty/原文/令牌；快照若已写则保留（证据）；记录失败结果 |
-| 写入状态键 | `backend.Set(ModDataNamespace, StateKey, defaultJson)`；若抛异常：返回 `false`，**内部 `state`、`status`（含 `BadLocked`）、`rawText`、`loadError`、`dirty` 全部不变**，原坏档仍锁定、原文仍保留；记 Error 并记录失败结果；绝不假装成功。语义沿用 `TrySave`：`Set` 未抛异常即视为已写入当前游戏存档对象内存 `modData`（void 无回执；不读回状态键、不代表落盘；快照步骤已做读回校验） |
-| 成功后状态 | `replacedRawText = rawTextBefore`（可能为 null）；`state = commit`（独立默认对象）；`status = Loaded`；`rawText = defaultJson`；`dirty = false`；`loadError = null`；**调用 `guard.BeginSession(store, runIdAfter, slotIdAfter)` 签发新的有效会话令牌**（旧令牌立即失效；日志打印新令牌），`error = null`；日志 Info：“强制重置完成（调试/测试用途）：重置前原文已记录（快照键+日志）；已把默认状态 JSON 写入当前存档对象内存 modData（字符数=N），待游戏保存流程落盘（未验证磁盘持久化）；旧令牌已失效，已签发新令牌”。`Dirty=false` 的明确语义：默认 JSON 已写入当前存档对象内存 `modData`，内存状态与写入内容一致；**不代表磁盘已写入** |
-| 失败不变量 | 任一失败/异常：内部状态对象、`Status`（坏档锁定保持）、`RawText`（原文保留）、`LoadError`、`Dirty`、当前会话令牌均保持不变；不写状态键（除非状态键 Set 抛异常前已被底层部分写入，此时按“未确认写入”处理并如实报告）；不写 null/空串；不删除任何键；不向外抛异常；错误原因明确，日志记录失败结果 |
-| 边界 | `Loaded` 且 `Dirty=true` 调 `TryForceReset`：允许，按两击确认警告“放弃未保存修改”后丢弃并写默认 JSON，`Dirty=false`；`Loaded` 且 `rawText=null`（无键/新游戏未写）：快照记录 `(null)`，写默认 JSON 到状态键，成功后 `rawText=defaultJson`；不删除 `StateKey`、不写 `null`/空串（否则 `TryDeserialize` 会判坏档）；不影响其他 `modData` 键（包括其他模组键与 `SnapshotKey` 自身的预期写入）；不改 `schema`（默认 `1`）；不碰 `LunRules`、不调用游戏 `SaveGame`、不自动保存 |
+| 入口前置 | 与 `TrySave` 相同：`TryPrepareWriteAccess(token, out store, out error)`（`active` → store 非 null → 空 `runID` 过渡刷新 → `guard.TryValidate`）。任一失败返回 `false`，不触碰状态、不写快照键/状态键、不重试读取、不换令牌（空 `runID` 过渡导致旧空令牌失效的语义同 S-22/S-76） |
+| 状态要求 | 仅允许 `Status == Loaded` 或 `Status == BadLocked`；`NotLoaded` 返回 `false`（“状态尚未加载，无法重置”）；服务未活动/`Shutdown` 后由入口前置拒绝。**`BadLocked` 允许重置，但必须先按“原始存储内容确认（R1）”成功确认三态后才能继续**；`Loaded` 同样允许（覆盖当前有效状态，须两击确认 + 快照保障） |
+| 捕获开始信息 | 进入时记录：`statusBefore`、`rawTextBefore`、`rawPresenceBefore`、`dirtyBefore`、`loadErrorBefore`、`runIdAtStart`、`slotIdAtStart`、令牌代次（`token.Generation`）、`nowUtc`；用于日志/快照元数据与失败不变量。记录后到成功提交前不得改写这些服务字段 |
+| 生成默认状态 | 用 `LunStateCodec.TrySerialize(new LunState(), out defaultJson, out err)` 得默认 JSON；再 `LunStateCodec.TryDeserialize(defaultJson, out commit, out err)` 生成**独立提交对象**（不暴露外部）。任一步失败返回 `false`，原状态/原文/锁定/`Dirty`/令牌保持 |
+| **内存状态快照准备（R2，小D建议）** | `statusBefore == Loaded`：要求 `state != null`；调 `LunStateCodec.TrySerialize(state, out memoryStateJson, out memErr)` 校验并序列化当前内存状态（含未保存修改）；失败 → **立即拒绝重置**（error 含“当前内存状态序列化失败，无法记录重置前内存状态，已拒绝重置：…”），不写快照键/状态键、不改任何字段/`Dirty`/令牌；成功则 `memoryStatePresence=present`，待写入快照内存段。`statusBefore == BadLocked`：按既有不变量 `state == null`，记 `memoryStatePresence=not_applicable`（不调用序列化）；若发现 `state != null`（不变量异常）则 fail-closed 拒绝，不写任何存储 |
+| **原始存储内容确认（R1）** | 目标：得到可写入快照的已确认三态 `absent` / `value_null` / `value_string`（`value_string` 对应原文 `storageRaw`）。<br>1. 若 `rawPresenceBefore` 为 `KeyAbsent`/`ValueNull`/`ValueString` 且与 `rawTextBefore` 一致（`ValueString` 要求非 null；`KeyAbsent`/`ValueNull` 要求 null；不一致视为不变量异常，fail-closed 拒绝）→ 直接映射：`KeyAbsent→absent`、`ValueNull→value_null`、`ValueString→value_string`（`storageRaw=rawTextBefore`）。<br>2. 若 `rawPresenceBefore == Unknown`（`Has` 抛异常、`Get` 抛异常导致的 `BadLocked`，以及 `OnNewGameStarted` 后未读取、外层 catch 等）→ **必须先重新尝试读取当前状态键（只读）**：调用 `backend.Has(ModDataNamespace, StateKey)`（try/catch；抛异常 → 拒绝，error 含“原始存档内容未能确认（读取状态键存在性异常），已拒绝重置”）；`Has=false` → 确认 `absent`；`Has=true` → 调用 `backend.Get(ModDataNamespace, StateKey)`（try/catch；抛异常 → 拒绝，error 含“原始存档内容未能确认（读取状态键值异常），已拒绝重置”）；返回 null → 确认 `value_null`；返回字符串（含空串 `""`）→ 确认 `value_string` 且 `storageRaw=该字符串`。<br>3. **重试读取只作为本次重置的局部证据**：不提前写入 `rawText`/`rawTextPresence`/`loadError`/`status`/`state`；重试失败或后续任一步失败时这些字段与 `Dirty`/令牌全部保持调用前值；只有整个 `TryForceReset` 成功才统一更新为 `Loaded/defaultJson/ValueString/Dirty=false`。<br>4. **`rawTextBefore == null` 绝不能直接当作 `value_null` 或 `absent`**；必须依靠 `rawPresenceBefore` 或成功重试确认。`Unknown` 未确认前禁止进入快照/写入步骤。<br>5. 重试成功但快照/写状态键/写前令牌校验失败时，已重试读到的内容仅出现在日志/失败说明中，不写回服务字段 |
+| **重置前快照（强制前置；失败即拒绝；R1+R2）** | 快照键 `PreResetSnapshotKey`（同 `ModDataNamespace`，不影响 `StateKey` 读取）。payload 为固定前缀纯文本信封 `M1C_PRE_RESET_SNAPSHOT_V1`，字段采用固定标签 + 换行分隔，原文与内存 JSON 使用 UTF-8 Base64（避免换行/分隔符/空串歧义）；元数据含 `capturedUtc=<ISO-8601 UTC>`、`statusBefore=Loaded 或 BadLocked`、`dirtyBefore=true 或 false`、`slotId=<int>`、`runId=<string>`、`tokenGeneration=<int>`。明确两个独立段：<br>• **存储原文段**：`storagePresence=absent 或 value_null 或 value_string`；`storageRawLength=<N>`；`storageRawBase64=<...>`。三态严格互斥：`absent` 与 `value_null` 的 Base64 均为空、长度 0，仅由 `storagePresence` 区分；`value_string` 即使原文为空串 `""` 也记 `value_string`（长度 0、Base64 为空）；非空串按 UTF-8 Base64 可精确还原。<br>• **内存状态段（R2，小D建议）**：`memoryStatePresence=present 或 not_applicable`；`memoryStateLength=<M>`；`memoryStateBase64=<...>`。`present` 来自“内存状态快照准备”的 `memoryStateJson`（与存储段严格分开、独立标签）；`not_applicable`（`BadLocked`、`state==null`）时长度 0、Base64 为空。<br>写入与校验：先 `backend.Set(ModDataNamespace, PreResetSnapshotKey, snapshotPayload)`，再 `backend.Get(ModDataNamespace, PreResetSnapshotKey)` 读回并**逐字符比对等于 `snapshotPayload`**。Set 抛异常、Get 抛异常、读回 null/不一致 → **快照记录失败**：返回 `false`，不写状态键、不改 `state/status/rawText/rawTextPresence/dirty/loadError`、不换令牌，记 Error“重置前快照记录失败，已拒绝重置：…”并记录失败结果。快照键不删除、不写 null/空串；快照仅写内存 modData，不代表落盘 |
+| 记录原文/日志 | 无论成功或失败（含重试失败），日志记录：UTC 时间、`slotId`、`runID`、令牌代次、原 `Status`、原 `Dirty`、`LoadError`、原始存储确认结果与 `RawTextPresence`：`absent` 写“已确认状态键不存在”；`value_null` 写“键存在且成功读取为 null（非读取失败）”；`value_string` 输出完整原文与长度（空串明确标记长度 0）；`Unknown` 且重试失败写“原始内容未知（未确认），未执行快照/重置”。`Loaded` 时输出 `[存储原文段]` 与 `[内存状态段]` 两个带标签区段（内存段输出 `memoryStateJson` 全文与长度；`BadLocked` 明记 `memoryStatePresence=not_applicable`），不得混写；同时记录快照写入/读回结果与操作结果。成功时另记“重置后默认状态 JSON（长度=M）”全文。成功口径必须注明“已写入当前存档对象内存 modData，待游戏保存流程落盘（未验证磁盘持久化）” |
+| 写前再校验 | 与 `TrySave` 相同：写状态键前重新读取 `NormalizeRunId(getRunId(store))` 并 `guard.TryValidate(token, store, runIdNow, out why)`；失败返回 `false`，不写状态键、不改字段/令牌；快照若已写保留作证据；记录失败结果 |
+| 写入状态键 | `backend.Set(ModDataNamespace, StateKey, defaultJson)`；若抛异常：返回 `false`，**内部 `state`、`status`（含 `BadLocked`）、`rawText`、`rawTextPresence`、`loadError`、`dirty`、令牌全部不变**；原坏档仍锁定、原文信息保留；记 Error 并记录失败结果，绝不假装成功。语义沿用 `TrySave`：`Set` 未抛异常即视为写入当前存档对象内存 `modData`（void 无回执，不读回状态键、不代表落盘；快照另做读回校验） |
+| 成功后状态 | `replacedRawText`：`value_string` 时为确认到的原存储字符串；`absent`/`value_null` 时为 null（区分见快照 `storagePresence` 与日志；如需调用方直接区分可加 `out LunRawTextPresence`，待审查）。随后 `state = commit`（独立默认对象）；`status = Loaded`；`rawText = defaultJson`；`rawTextPresence = ValueString`；`dirty = false`；`loadError = null`；**调用 `guard.BeginSession(store, runIdAfter, slotIdAfter)` 签发新的有效会话令牌**（旧令牌立即失效；日志打印新令牌），`error = null`；Info 日志：“强制重置完成（调试/测试用途）：重置前存储/内存证据已记录（双段快照键写入+读回校验一致；日志附原文与长度）；已把默认状态 JSON 写入当前存档对象内存 modData（字符数=N），待游戏保存流程落盘（未验证磁盘持久化）；旧令牌已失效，已签发新令牌”。`Dirty=false` 语义：默认 JSON 已写入当前存档对象内存 `modData`，不代表磁盘已写入 |
+| 失败不变量 | 任一失败/异常（含默认生成失败、内存序列化失败、读取重试失败、快照写入/读回失败、写前令牌复核失败、状态键写入异常）：内部 `state`、`Status`（坏档锁定保持）、`RawText`、`RawTextPresence`（`Unknown` 失败仍为 `Unknown`）、`LoadError`、`Dirty`、当前会话令牌均保持调用前值；不写快照（若在快照前失败）或快照保留（若快照已成功写入，作为证据）；不写状态键（除非状态键 `Set` 抛异常前底层可能部分写入，此时按“未确认写入”如实报告）；不写 null/空串、不删除任何键；不向外抛异常；错误原因明确并记录失败结果 |
+| 边界 | `Loaded` 且 `Dirty=true`：允许；双段快照同时记录存储原文段与当前内存状态段（`memoryStateJson` 含未保存修改，两段明确区分）；重置丢弃未保存修改，`Dirty=false`。`Loaded` 且 `RawTextPresence=KeyAbsent`（无键读档）：快照 `storagePresence=absent`、内存段 `present`（默认状态 JSON），成功后 `RawText=defaultJson`、`RawTextPresence=ValueString`。`Loaded` 且 `RawTextPresence=ValueString`（含空串 `""`）：快照保留原文/空串标记。`Loaded` 且 `RawTextPresence=Unknown`（如新游戏后未读取）：先重试读取确认 absent/value_null/value_string 后才继续；重试失败拒绝。`BadLocked` 且 `ValueString`（非法 JSON 原文）/`ValueNull`（成功读到 null）：可直接双段快照（内存段 `not_applicable`）后重置；`BadLocked` 且 `Unknown`（`Has/Get` 异常或读取未完成）：必须先重试读取成功确认三态，失败则拒绝并保持 `BadLocked`。不删除 `StateKey`、不写 null/空串（否则 `TryDeserialize` 会判坏档）；不影响其他 `modData` 键（其他模组键、快照键自身）；不改 `schema`（默认 `1`）；不碰 `LunRules`、不调用游戏 `SaveGame`、不自动保存 |
 
-**离线测试（建议第 23 组，编号 S-70 起，具体数量以实现报告为准；原 920 条全部保留）：**
+**关于“正常 `Loaded` 状态强制重置是否需要快照”的分析结论**：需要。`Loaded` 时覆盖的是当前有效状态（可能含已保存但尚未落盘、或含 `Dirty` 未保存修改），若不留重置前存储原文与当前内存状态，事后无恢复依据；`BadLocked` 同样需要保留坏原文证据。按审查要求采用“**快照记录失败即拒绝重置**”，并将“快照记录”落实为可判定成败的“快照键写入 + 读回逐字符校验”（日志回调异常被 `SafeLog` 吞掉、不能作为拒绝依据）；日志同时记录完整元数据、存储原文与内存状态。快照键采用固定前缀信封，明确区分存储三态与内存段两态，避免 `null`/空串/分隔符造成证据歧义。`BadLocked` 由读取异常产生时原始内容尚未确认，必须先重试读取（R1），不能把 `RawText=null` 当作“无原文/原文为 null”直接覆盖。双段内存快照为本次采纳的小D技术建议（R2），需 ChatGPT 审查确认；若不接受新增快照键，则“快照失败拒绝重置”无法可靠实现，需重新讨论替代方案，不得静默降级为仅日志打印。
 
-| 编号（建议） | 操作 | 预期结果 | 失败判据 |
+**离线测试（第 23 组，编号 S-70–S-89，共 20 项；具体断言数量以实现报告为准；原 920 条全部保留）：**
+
+| 编号 | 操作 | 预期结果 | 失败判据 |
 |---|---|---|---|
-| S-70 | `Loaded`（有原文 JSON、`Dirty=false`）调用 `TryForceReset` 成功 | 返回 `true`；`Set` 顺序：快照键（payload 含原原文）→ 读回校验 → 状态键默认 JSON；`replacedRawText` 等于原 `RawText`；`TryCopyState` 得默认值；`Status=Loaded`；`Dirty=false`；`RawText=defaultJson`；`LoadError=null`；旧令牌 `IsTokenCurrent=false`；新 `CurrentToken` 有效且代次更高；日志含 UTC/slot/runID/原状态/原原文全文与长度/快照结果/结果/新令牌及“内存 modData/未验证磁盘持久化”口径 | 未按顺序写快照或未读回；快照缺原文；状态/默认值不符；旧令牌仍有效；未换新令牌；日志声称落盘；`Dirty` 非 false |
-| S-71 | `BadLocked`（原文为非法 JSON）调用 `TryForceReset` 成功 | 返回 `true`；快照键 payload 含完整坏原文且读回一致；`replacedRawText` 逐字符等于坏原文；`Status` 从 `BadLocked → Loaded`；`LoadError=null`；状态为默认；`RawText=defaultJson`；`Dirty=false`；新令牌有效；随后用新令牌 `TryCopyState/TryMutate/TrySave` 均正常；日志含重置前坏原文与失败/成功结果口径 | 坏原文未进快照/丢失；仍 `BadLocked` 或 `LoadError` 残留；无新令牌/旧令牌仍有效；修改保存仍被拒；日志缺原文 |
-| S-72 | `Loaded` 且 `Dirty=true`（已有未保存修改与已存原文）调用 `TryForceReset` | 返回 `true`；快照记录的是重置前 `rawText`（内存 modData 原值），而非未保存修改；未保存修改丢弃；状态为默认；`Dirty=false`；`RawText=defaultJson`；新令牌有效；`Set` 快照+状态键各 1 次；日志/警告口径含“放弃未保存修改”说明（或明确记录该语义） | 未允许重置；快照值错误；仍保留旧脏值；`Dirty=true`；未换令牌 |
-| S-73 | `NotLoaded`（服务构造后未读档/新会话未建立）调用 `TryForceReset` | 返回 `false`；`Set=0`、无快照/状态键写入、无令牌变化；状态保持 `NotLoaded`；错误原因明确“状态尚未加载”；日志记录失败结果 | 返回 true；发生任何写入；状态/令牌被改 |
-| S-74 | `Shutdown()` 后（或服务未活动）调用 `TryForceReset` | 返回 `false`；无 `Set`、无快照、无状态写入；`Status=NotLoaded`、`state=null`、`CurrentToken=null`；无异常外抛；日志/错误表明服务已停用；之后重复调用仍拒绝 | 返回 true；任何写入；令牌/状态复活；外抛异常 |
-| S-75 | 过期令牌/跨会话旧令牌/旧存档引用/旧 runID 调用 `TryForceReset` | 全部返回 `false`；`Set=0`、无快照；现状状态/原文/锁定的会话不受影响；错误原因含“会话令牌无效”及 guard 原因；失败不换令牌 | 任一旧令牌被接受；发生写入；当前会话状态/令牌被改 |
-| S-76 | 空 `runID` 过渡（新游戏 `InitialSave` 前；以及 `runID` 生成后）调用 `TryForceReset` | `runID` 仍为空：当前令牌可执行成功（快照+状态键写入、换新令牌）；`runID` 已生成但传旧空 `runID` 令牌：按 `TryPrepareWriteAccess` 既有语义刷新后旧令牌被拒（`false`、`Set=0`，与 S-22 一致）；改用刷新后的 `CurrentToken` 重试成功 | 与 `TrySave` 语义不一致；旧空令牌被接受；未刷新/未换令牌；写入异常 |
-| S-77 | 快照成功后才允许状态写入（顺序与读回校验） | Fake 后端记录调用序列：`Set(snapshot)` → `Get(snapshot)` 读回一致 → `Set(state, defaultJson)`；若读回值/顺序不符则测试失败；`replacedRawText`、状态、结果均正确 | 未快照先写状态键；未做读回校验；顺序不符 |
-| S-78 | 快照写入失败：让 Fake 在写 `PreResetSnapshotKey` 时抛异常（`Loaded` 与 `BadLocked` 各测一次） | 返回 `false`；错误含“快照记录失败”；**状态键未写入**（`Set` 中仅失败的那次快照尝试）；内部 `state/status/rawText/loadError/dirty` 与失败前完全一致（`BadLocked` 仍锁定、原文保留、`Loaded` 原值保留）；当前令牌仍有效；日志记录失败结果；无外抛 | 返回 true；状态键被覆盖；状态/原文/Dirty 改变；令牌被换；无失败日志 |
-| S-79 | 快照读回失败：快照 `Set` 成功但 `Get(snapshot)` 抛异常或返回值不一致（两种子情形） | 均返回 `false`；错误含“快照记录失败/读回校验失败”；状态键未写入；状态/原文/Dirty/令牌不变；日志记录失败结果；无外抛 | 返回 true；继续写状态键；状态/原文/Dirty 改变 |
-| S-80 | 快照成功后状态键写入失败：Fake 在写 `StateKey` 时抛异常（`Loaded` 与 `BadLocked` 各测） | 返回 `false`；错误含写入异常/未确认写入；内部状态、`Status`、`RawText`、`LoadError`、`Dirty`、令牌全部保持；`BadLocked` 仍锁定；不假装成功；快照键保留（证据）；日志含失败结果；无外抛 | 返回 true；状态/锁定/原文被清；令牌被换；上报成功 |
-| S-81 | `Loaded` 且 `rawText == null`（无键/新游戏未写）调用 `TryForceReset` | 返回 `true`；快照 payload 明确记录 `(null)` 并读回一致（快照仍写 1 次）；写状态键默认 JSON 1 次；`replacedRawText==null`；`State=Loaded` 默认、`RawText=defaultJson`、`Dirty=false`；新令牌有效；日志记录 `(null)` | 未写快照或无 null 标记；`replacedRawText` 非 null；未写默认；状态/令牌不符 |
-| S-82 | 默认目标符合 `LunStateCodec` 规范且为独立提交对象 | `defaultJson` 可经 `LunStateCodec.TryDeserialize` 成功且字段等于 `new LunState()`（`Schema=1`/各默认值/集合空、`LowPotencyFeedbackPending=false`）；重置后的正式状态与临时副本互不影响（改 `TryCopyState` 副本不改变正式状态）；`RawText` 等于 `defaultJson` | 默认 JSON 无法反序列化/字段不符；暴露正式状态引用；副本可改正式状态 |
-| S-83 | 成功后的令牌语义 | 成功前捕获的 `token` 在成功后 `IsTokenCurrent(token)==false`；用旧令牌调 `TryCopyState/TryMutate/TrySave` 全拒且 `Set=0`；`CurrentToken` 非空、`Generation` 大于旧令牌、`IsTokenCurrent(新令牌)==true`，新令牌可正常 `TryCopyState/TryMutate/TrySave`；失败路径（S-73/S-75/S-78/S-80）不换令牌 | 旧令牌仍有效/仍可读写；未签发新令牌；失败路径错误换令牌 |
-| S-84 | 成功后 `Dirty` 提交语义与再次重置 | 成功后 `Dirty=false`；用新令牌 `TrySave` 成功且 `Set` +1、`RawText` 不变；再次 `TryForceReset` 成功：`replacedRawText` 等于上一次默认 JSON、快照键更新为该内容、状态键再写默认 JSON、`Set` 再 +2、新令牌再次更新；`Dirty=false` | `Dirty` 语义不符（仍 true 或改错值）；再次重置无快照/未换令牌；状态/原文错误 |
-| S-85 | 命名空间/其他键隔离与不删键 | 快照键位于 `plot_expansion_lun` 且 key 为 `lun_state_v1_pre_reset_snapshot`；另一键/其他模组同名键内容不变；重置只写快照键+状态键，不删除任何键、不写 null/空串；`OnGameLoadedNormal` 只读 `StateKey`，不因快照键存在而判坏档 | 其他键被改/被删；写 null/空串；状态读取误读快照键；快照键命名/命名空间不符 |
+| S-70 | `Loaded`（`RawTextPresence=ValueString`，有原文 JSON、`Dirty=false`）调用 `TryForceReset` | 返回 `true`；快照 payload 明确含 `storagePresence=value_string` 且存储段解码等于原 `RawText`，以及独立的 `memoryStatePresence=present` 且内存段解码等于当前状态经 `LunStateCodec.TrySerialize` 的 JSON（分段标签不混）；元数据含 UTC/slot/runID/令牌代次/`statusBefore=Loaded`/`dirtyBefore=false`；`Set` 顺序：快照键 → 读回校验 → 状态键默认 JSON；`replacedRawText` 等于原 `RawText`；`Status=Loaded`、`RawText=defaultJson`、`RawTextPresence=ValueString`、`Dirty=false`、`LoadError=null`；旧令牌 `IsTokenCurrent=false`、新 `CurrentToken` 有效且代次更高；日志含两段标签、原原文全文与长度、快照结果及“内存 modData/未验证磁盘持久化”口径 | 未按顺序写快照或未读回；快照缺任一段/分段混淆；存储或内存段内容不符；状态/默认值/`RawTextPresence` 不符；旧令牌仍有效；未换新令牌；日志声称落盘；`Dirty` 非 false |
+| S-71 | `BadLocked`（原文为非法 JSON、`RawTextPresence=ValueString`）调用 `TryForceReset` | 返回 `true`；快照 `storagePresence=value_string` 且完整坏原文可还原，`memoryStatePresence=not_applicable`（长度 0、Base64 空）；`replacedRawText` 逐字符等于坏原文；`Status` 从 `BadLocked → Loaded`；`LoadError=null`；状态默认；`RawText=defaultJson`；`RawTextPresence=ValueString`；`Dirty=false`；新令牌有效；随后新令牌 `TryCopyState/TryMutate/TrySave` 正常；日志含坏原文、`memoryStatePresence=not_applicable` 与成功口径 | 坏原文未进快照/丢失；内存段非 `not_applicable` 或内容缺失；仍 `BadLocked` 或 `LoadError` 残留；旧令牌仍有效；修改保存仍被拒；日志缺原文 |
+| S-72 | `Loaded` 且 `Dirty=true` 调用 `TryForceReset` | 返回 `true`；快照两段内容明确不同且标记分明：存储段=`storagePresence=value_string` 且为重置前 `rawText`（上次写入/加载的存储 JSON，不含未保存修改），内存段=`present` 且为当前内存状态序列化 JSON（含未保存修改）；元数据 `statusBefore=Loaded`/`dirtyBefore=true`；未保存修改丢弃；状态为默认；`Dirty=false`；`RawText=defaultJson`；`RawTextPresence=ValueString`；新令牌有效；`Set` 快照+状态键各 1 次；日志/警告口径含“放弃未保存修改”并分别标出两段 | 两段内容混淆或内存段取成存储原文；快照值错误；仍保留旧脏值；`Dirty=true`；未换令牌；未提示放弃修改 |
+| S-73 | `NotLoaded`（服务构造后未读档/未建立新会话）调用 `TryForceReset` | 返回 `false`；`Set=0`、无快照/状态键写入、无重试读取；无令牌变化；状态保持 `NotLoaded`；错误原因明确“状态尚未加载”；日志记录失败结果 | 返回 true；发生任何写入/读取或重试；状态/令牌被改 |
+| S-74 | `Shutdown()` 后（或服务未活动）调用 `TryForceReset` | 返回 `false`；无 `Set`、无重试读取、无快照/状态写入；`Status=NotLoaded`、`state=null`、`CurrentToken=null`；无异常外抛；日志/错误表明服务已停用；重复调用仍拒绝 | 返回 true；任何写入/读取；令牌/状态复活；外抛异常 |
+| S-75 | 过期令牌/跨会话旧令牌/旧存档引用/旧 runID 调用 `TryForceReset` | 全部返回 `false`；`Set=0`、无重试读取、无快照；当前会话状态/原文/锁定不受影响；错误原因含“会话令牌无效”及 guard 原因；失败不换令牌 | 任一旧令牌被接受；发生写入/读取；当前状态/令牌被改 |
+| S-76 | 空 `runID` 过渡（新游戏 `InitialSave` 前；以及 `runID` 生成后）调用 `TryForceReset` | `runID` 仍为空：当前令牌可执行成功（快照+状态键写入、换新令牌）；`runID` 已生成但传旧空 `runID` 令牌：入口前置刷新后旧令牌被拒（`false`、`Set=0`、无重试读取），改用刷新后的 `CurrentToken` 重试成功 | 与 `TrySave` 语义不一致；旧空令牌被接受；未刷新/未换令牌；入口失败却发生读取/写入 |
+| S-77 | 快照成功后才允许状态键写入（顺序与读回校验） | Fake 后端记录调用序列：`Set(snapshot)` → `Get(snapshot)` 读回逐字符等于 payload → `Set(state, defaultJson)`；读回值/顺序不符即测试失败；`replacedRawText`、状态、结果均正确 | 未快照先写状态键；未做读回比对；顺序不符 |
+| S-78 | 快照写入失败：Fake 在写 `PreResetSnapshotKey` 时抛异常（`Loaded` 与 `BadLocked` 各测；含 `BadLocked Unknown` 与 `BadLocked ValueString`） | 返回 `false`；错误含“快照记录失败”；不写状态键（`Set` 仅失败的快照尝试）；内部 `state/status/rawText/rawTextPresence/loadError/dirty` 与失败前完全一致（`BadLocked Unknown` 仍 `Unknown` 且原文 null，`BadLocked ValueString` 仍保留原文，`Loaded` 原值保留）；当前令牌仍有效；日志记录失败结果；无外抛 | 返回 true；状态键被覆盖；状态/原文信息/`RawTextPresence`/`Dirty` 改变；令牌被换；无失败日志 |
+| S-79 | 快照读回失败：快照 `Set` 成功但 `Get(snapshot)` 抛异常或返回值不一致（两子情形；含 payload 被篡改） | 均返回 `false`；错误含“快照记录失败/读回校验失败”；状态键未写入；状态/原文信息/`RawTextPresence`/`Dirty`/令牌不变；日志记录失败结果；无外抛 | 返回 true；继续写状态键；状态/原文信息/`Dirty` 改变 |
+| S-80 | 快照成功后状态键写入失败：Fake 在写 `StateKey` 时抛异常（`Loaded` 与 `BadLocked` 各测） | 返回 `false`；错误含写入异常/未确认写入；内部状态/`Status`/`RawText`/`RawTextPresence`/`LoadError`/`Dirty`/令牌全部保持；`BadLocked` 仍锁定；不假装成功；快照键保留（证据）；日志含失败结果；无外抛 | 返回 true；状态/锁定/原文信息被清；令牌被换；上报成功 |
+| S-81 | `Loaded` 且 `RawTextPresence=KeyAbsent`（无键读档后）调用 `TryForceReset` | 返回 `true`；快照 `storagePresence=absent`、长度 0、Base64 空（不是 `value_null`、不写“(null)”）；内存段 `present` 且解码等于默认状态 JSON；写状态键默认 JSON 1 次；`replacedRawText==null`；`State=Loaded` 默认、`RawText=defaultJson`、`RawTextPresence=ValueString`、`Dirty=false`；新令牌有效；日志明确“已确认状态键不存在” | 未写快照或标成 value_null/(null)；`replacedRawText` 非 null；未写默认；状态/令牌不符；`RawTextPresence` 错误 |
+| S-82 | 默认目标符合 `LunStateCodec` 规范且为独立提交对象 | `defaultJson` 可经 `LunStateCodec.TryDeserialize` 成功且字段等于 `new LunState()`（`Schema=1`/各默认值/集合空/`LowPotencyFeedbackPending=false`）；快照内存段在 `Loaded` 时等于该状态序列化；重置后的正式状态与临时副本互不影响（改 `TryCopyState` 副本不改变正式状态）；`RawText` 等于 `defaultJson` | 默认 JSON 无法反序列化/字段不符；暴露正式状态引用；副本可改正式状态；内存段缺失 |
+| S-83 | 成功后的令牌语义 | 成功前捕获的 `token` 在成功后 `IsTokenCurrent(token)==false`；用旧令牌调 `TryCopyState/TryMutate/TrySave` 全拒且 `Set=0`；`CurrentToken` 非空、`Generation` 大于旧令牌、`IsTokenCurrent(新令牌)==true`，新令牌可正常 `TryCopyState/TryMutate/TrySave`；失败路径（S-73/S-75/S-78/S-80/S-87/S-89）不换令牌 | 旧令牌仍有效/仍可读写；未签发新令牌；失败路径错误换令牌 |
+| S-84 | 成功后 `Dirty` 提交语义、保存与再次重置（双段快照） | 成功后 `Dirty=false`、`RawTextPresence=ValueString`；新令牌 `TrySave` 成功且 `Set` +1、`RawText` 不变；随后 `TryMutate` 修改使 `Dirty=true`，再次 `TryForceReset`：快照存储段=上一次默认 JSON（`value_string`）、内存段=`present` 且为含新修改的当前状态 JSON（两段内容不同且标签分明），重置成功；`Set` 再 +2；再次换发新令牌（前次令牌依次失效）；`Dirty=false` | `Dirty` 语义不符；再次重置快照两段混淆/未更新；状态/原文错误；未换令牌 |
+| S-85 | 命名空间/其他键隔离与不删键 | 快照键位于 `plot_expansion_lun` 且 key 为 `lun_state_v1_pre_reset_snapshot`；其他键/其他模组同名键内容不变；重置只写快照键+状态键，不删除任何键、不写 null/空串；`OnGameLoadedNormal` 只读 `StateKey`，不因快照键存在而判坏档、不改变 `RawTextPresence` | 其他键被改/被删；写 null/空串；状态读取误读快照键；快照键命名/命名空间不符 |
+| S-86 | （R1）`BadLocked` 由 `Has` 抛异常或 `Get` 抛异常导致（`RawText=null`、`RawTextPresence=Unknown`），随后后端恢复并调用 `TryForceReset`：a 重试 `Has=true` + `Get` 返回非法字符串；b 重试 `Has=false`；c `Has=true` + `Get` 返回 null；d `Has=true` + `Get` 返回空串 `""` | 调用前服务仍为 `BadLocked`/`RawText=null`/`RawTextPresence=Unknown`/原 `LoadError`（未提前提交字段）；重试只读成功确认三态后：a 快照 `value_string` 且还原等于该非法串；b `absent`（长度 0/Base64 空）；c `value_null`（长度 0/Base64 空，区别于 absent）；d `value_string`（长度 0/Base64 空，区别于 null/absent）；四种均重置成功：`Status=Loaded`、`RawText=defaultJson`、`RawTextPresence=ValueString`、`Dirty=false`、`LoadError=null`、新令牌有效、旧令牌失效；`Set` 仅快照+状态键各 1 次；日志记录重试确认结果 | 未重试即按 null/absent 处理；presence 或还原内容不符；重试成功却改写字段后失败未恢复；空串与 null/absent 混淆；缺快照/读回；状态/令牌不符；发生额外 `Set` |
+| S-87 | （R1）`BadLocked Unknown` 重试仍失败：A `Has` 抛异常后重试 `Has` 仍抛异常；B `Get` 抛异常后重试 `Has=true` 但 `Get` 仍抛异常；C `Has` 抛异常后重试 `Has=true`、`Get` 抛异常；各调用 `TryForceReset` | 全部返回 `false`；错误含“原始存档内容未能确认”；`Set=0`（无快照、无状态键写入）；`Status` 仍 `BadLocked`、`RawText=null`、`RawTextPresence=Unknown`、`LoadError`/`Dirty`/令牌保持调用前值；日志记录重试失败与拒绝结果；无异常外抛 | 返回 true；任一 `Set`；状态/锁定/原文信息/`LoadError`/`Dirty`/令牌改变；`RawTextPresence` 错置为 KeyAbsent/ValueNull；无原因/日志；抛异常 |
+| S-88 | （R1/R2）快照 payload 三态与双段结构：覆盖 `absent`（无键 Loaded）、`value_null`（Get 返回 null 的 BadLocked）、`value_string` 非空原文（Loaded/非法 JSON BadLocked）、`value_string` 空串 `""`（BadLocked）；以及内存段 `present`（Loaded 默认/脏状态）与 `not_applicable`（BadLocked） | 固定前缀 `M1C_PRE_RESET_SNAPSHOT_V1`；`storagePresence` 精确取 `absent`/`value_null`/`value_string` 且互斥；`storageRawBase64` 解码（value_string）逐字符等于确认原文（空串解码为空且长度 0 仍标记 `value_string`），`absent`/`value_null` 长度 0/Base64 空但 presence 不同；`memoryStatePresence` 精确取 `present`/`not_applicable`，`present` 解码等于 `LunStateCodec.TrySerialize(state)`，`not_applicable` 长度 0/Base64 空；含 `capturedUtc`/`statusBefore`/`dirtyBefore`/`slotId`/`runId`/`tokenGeneration`；两段标签分明不交叉；读回不一致按 S-79 拒绝 | 三态无法区分（尤其 absent/value_null/空串）；两段混写或标签缺失；元数据缺失/错误；解码内容不符；读回校验缺字段 |
+| S-89 | （R2）`Loaded` 且 `Dirty=true` 时当前内存状态序列化失败：测试程序仅通过反射把服务私有 `state` 替换为经 `LunStateCodec.TrySerialize` 必失败的对象（模拟内部不变量被破坏；不在生产代码暴露任何接口/字段），调用 `TryForceReset` | 返回 `false`；错误含“当前内存状态序列化失败”；在任何存储写入前拒绝：`Set=0`（无快照键、无状态键）；内部 `state`/`Status`/`RawText`/`RawTextPresence`/`LoadError`/`Dirty`/令牌均保持调用前值；日志记录失败结果；无异常外抛 | 返回 true；写快照或状态键；字段/`Dirty`/令牌改变；继续重置丢弃无法记录的状态；抛异常 |
 
-**关于“正常 `Loaded` 状态强制重置是否需要快照”的分析结论**：需要。`Loaded` 时覆盖的是当前有效状态（可能含已保存但尚未落盘、或含 `Dirty` 未保存修改），若不留重置前原文，事后无恢复依据；`BadLocked` 同样需要保留坏原文证据。按本次修订建议采用“**快照记录失败即拒绝重置**”，且将“快照记录”落实为可判定成败的“快照键写入 + 读回逐字符校验”（因为日志回调异常被 `SafeLog` 吞掉、不能作为拒绝依据）；日志同时记录完整元数据与原原文。快照键采用固定前缀信封，避免 `null`/空串被后端归一化造成证据歧义。该机制属小D技术建议，需 ChatGPT 审查确认；若不接受新增快照键，则“快照失败可拒绝执行”无法可靠实现，需重新讨论替代方案，不得静默降级为“仅在日志里打印”。
+> S-89 的反射注入仅用于离线模拟不变量破坏，属测试实现手段（小D建议，待审查确认）；若审查不接受反射测试，需提供不暴露生产接口的等价测试接缝，或如实记录该防御分支的覆盖缺口（**不得删除该前置检查**）。
 
 ### 3.4 `Dirty` 状态下重新读取（按创作者决定修订）
 
@@ -399,14 +452,14 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 
 **行为规则：**
 
-1. **入口检查**：`service == null || !service.IsActive` 或 `CurrentToken == null` → 只记日志，不调用服务、不武装、不写存储。
-2. **`Dirty=false`**：允许直接读取。单击按钮即调 `service.OnGameLoadedNormal()`；服务重新从当前内存 `modData` 读取（同 M1-B 读档语义）：签发新令牌（旧令牌立即失效）、状态按 `modData` 内容恢复（合法→`Loaded`；无键→默认状态、`RawText=null`；非法→`BadLocked` 保留原文），不写存储（`Set=0`）、不改磁盘文件。日志记录结果状态、旧令牌失效与新令牌；不得声称从磁盘读取。
+1. **入口检查**：`service == null || !service.IsActive` 或 `service.CurrentToken == null`（建议经纯入口令牌解析 helper，见 §3.2/§6.2）→ 只记日志“请先进入存档（当前无活动会话令牌）”，不调用服务、不武装、不写存储。**注意（R3）：`OnGameLoadedNormal()` 是无参方法，不接收 `SaveSessionToken`；入口检查在面板侧用 `CurrentToken` 完成，失败时根本不调用 `OnGameLoadedNormal()`，不存在“向其传 null 令牌”的调用形式。**
+2. **`Dirty=false`**：允许直接读取。入口检查通过后单击按钮即调 `service.OnGameLoadedNormal()`（无参）；服务重新从当前内存 `modData` 读取（同 M1-B 读档语义）：签发新令牌（旧令牌立即失效）、状态按 `modData` 内容恢复（合法→`Loaded`、`RawTextPresence=ValueString`；无键→默认状态、`RawText=null`、`RawTextPresence=KeyAbsent`；非法字符串→`BadLocked` 保留原文、`RawTextPresence=ValueString`；读取异常→`BadLocked`、`RawTextPresence=Unknown`），不写存储（`Set=0`）、不改磁盘文件。日志记录结果状态、`RawTextPresence`、旧令牌失效与新令牌；不得声称从磁盘读取。
 3. **`Dirty=true`**：
    - **第一次点击**：不执行读取、不调用 `OnGameLoadedNormal`、不改正式状态/`Dirty`/存储/令牌；只武装 `ReRead` 确认态（绑定当前 `SaveSessionToken`、存档对象引用、runID、slot、代次、动作、时间），并明确 warning 记录：“当前有未保存修改；限时（建议 15 秒，待 D-C-3 确认）内再次点击同一按钮，将**放弃这些未保存修改**，并从当前存档对象内存 modData 重新读取（不读取磁盘）。点击其他按钮、超时、令牌失效、切换存档、新游戏、重新加载或停用都会取消确认。”
-   - **限时内第二次点击同一按钮**：重新验证全部会话条件（活动、令牌仍为当前且 `IsTokenCurrent`、当前令牌代次/runID/slot/存档对象引用与武装记录一致）及动作前置（仍 `Dirty==true` 且 `Status==Loaded`）。全部通过 → 执行 `service.OnGameLoadedNormal()`（旧令牌失效、新令牌签发），状态恢复到当前内存 `modData` 中最近一次已写入/已加载的内容（未保存修改被丢弃），`Dirty` 按读档结果置 `false`（坏档则 `BadLocked`、原文保留），`Set=0`，不写磁盘。任一校验失败 → 取消确认并记原因，**不执行、不清除原状态或 `Dirty`、不写存储**。
+   - **限时内第二次点击同一按钮**：重新验证全部会话条件（活动、令牌仍为当前且 `IsTokenCurrent`、当前令牌代次/runID/slot/存档对象引用与武装记录一致）及动作前置（仍 `Dirty==true` 且 `Status==Loaded`）。全部通过 → 执行 `service.OnGameLoadedNormal()`（无参；旧令牌失效、新令牌签发），状态恢复到当前内存 `modData` 中最近一次已写入/已加载的内容（未保存修改被丢弃），`Dirty` 按读档结果置 `false`（坏档则 `BadLocked`、原文按读取结果保留、`RawTextPresence` 随之更新），`Set=0`，不写磁盘。任一校验失败 → 取消确认并记原因，**不执行、不清除原状态或 `Dirty`、不写存储**。
    - **取消条件**（满足任一即不得执行，且不改状态/`Dirty`/存储）：超时；点击其他 F9 按钮；令牌失效；切换存档（store 引用/runID/代次变化）；新游戏开始；重新加载（`OnGameLoadedNormal` 由生命周期触发后令牌换代）；`Shutdown`/停用；面板卸载重建。取消在下一次交互校验时生效（纯 UI 同步，无需事件订阅）；`OnDisable` 后旧面板实例销毁，武装态不复存在。
    - **若 `Dirty` 在确认期间变为 `false`**（例如被其他操作已保存）：第二次点击校验发现前提不再成立 → 取消确认，不执行本次读取，记日志提示当前已无未保存修改、请重新点击以直接读取（不静默执行，也不误丢数据）。
-   - **读取到非法内存 JSON**：确认通过后实际执行属于正常读档路径；若内存 `modData` 中的状态 JSON 非法，按 M1-B `OnGameLoadedNormal()` 既有语义进入 `BadLocked`、保留原文、状态不可读、`Dirty=false`、`Set=0`、新令牌签发；这是读取结果而非确认失败，**不绕过编解码校验、不写回**。（若审查要求“读取到坏数据时保留旧内存状态/Dirty”，需另行设计独立方法并明确与坏档锁定的关系；小D建议沿用既有 `OnGameLoadedNormal` 语义，不新增旁路。）
+   - **读取到非法内存 JSON**：确认通过后实际执行属于正常读档路径；若内存 `modData` 中的状态 JSON 非法（成功读取到具体字符串），按 M1-B `OnGameLoadedNormal()` 既有语义进入 `BadLocked`、保留原文、`RawTextPresence=ValueString`、状态不可读、`Dirty=false`、`Set=0`、新令牌签发；这是读取结果而非确认失败，**不绕过编解码校验、不写回**。（若审查要求“读取到坏数据时保留旧内存状态/Dirty”，需另行设计独立方法并明确与坏档锁定的关系；小D建议沿用既有 `OnGameLoadedNormal` 语义，不新增旁路。）
 4. **日志口径**：成功执行后日志明确“仅从当前存档对象内存 modData 重新读取（不读取磁盘 .es3）；旧令牌已失效，新令牌已签发；未写入存储”；**禁止**“从磁盘重新加载”“重新读取磁盘存档”“已重载存档文件”等误导措辞。首次确认提示必须写明“放弃未保存修改”。
 
 **离线与实机覆盖**：服务级内存重读语义见 §5.1 第 25 组；确认状态机见 §5.1 第 24 组；面板真实交互与跨生命周期取消见 §5.3 T-C-11～T-C-18。
@@ -424,9 +477,9 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 | 场景 | 允许的表述 | 禁止的表述 |
 |---|---|---|
 | `TrySave` 成功 | “已写入当前存档对象（内存 modData），待游戏保存流程落盘；未验证磁盘持久化” | “已保存到磁盘”“落盘成功”“持久化已验证”“已持久化” |
-| `TryForceReset` 快照成功/失败 | 成功：“重置前原文已记录（快照键写入并读回校验一致；日志附原文与长度）”；失败：“重置前快照记录失败，已拒绝重置（原状态/原文/存储未变）” | “已备份到磁盘”“已修复磁盘坏档”“覆盖磁盘存档成功” |
+| `TryForceReset` 原始内容确认/快照成功/失败 | 成功：“原始存储已确认（absent/value_null/value_string 及对应原文或明确说明）；重置前取证已记录：[存储原文段] … [内存状态段] …（双段快照键写入并读回校验一致；日志附原文/内存状态 JSON 与长度）”；`Unknown` 读取异常重试失败：“原始内容未能确认（读取状态键异常），已拒绝重置；原状态/原文信息/存储/令牌未变”；快照失败：“重置前快照记录失败，已拒绝重置（原状态/原文信息/存储未变）” | “已备份到磁盘”“已修复磁盘坏档”“覆盖磁盘存档成功”；把 `Unknown/absent/成功读到 null/具体字符串` 混写为 `(null)` 或“无原文” |
 | `TryForceReset` 成功 | “强制重置完成（调试/测试用途）；已写入当前存档对象内存 modData，待游戏保存流程落盘（未验证磁盘持久化）；旧令牌已失效并签发新令牌” | “已落盘修复”“已重置磁盘存档” |
-| `TryForceReset` 失败 | “重置失败：<原因>；原状态/原文/存储未变（未换令牌/未假装成功）” | “已重置但部分失败”“已自动修复” |
+| `TryForceReset` 失败 | “重置失败：<原因>；原状态/原文信息（含 `RawTextPresence`）/存储/令牌未变（未换令牌/未假装成功）” | “已重置但部分失败”“已自动修复”；把 `Unknown` 重试失败写成“快照成功” |
 | 从当前存档对象重新读取 | “从当前存档对象内存 modData 重新读取（不读取磁盘 .es3）；旧令牌失效、新令牌已签发；未写入存储” | “从磁盘重新加载”“重新读取磁盘存档”“重载存档文件” |
 | Dirty 首次确认提示 | “当前有未保存修改；限时内再次点击同一按钮将放弃这些未保存修改并从当前存档对象内存 modData 重新读取（不读磁盘）” | “再次点击即从磁盘重新读取”“保存后读取” |
 | `OnDisable` | “已停用/已退订/未写入存档（OnDisable 不自动保存）” | “已自动保存退出” |
@@ -437,15 +490,15 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 
 ### 3.7 安全不变量（“不得绕过 `LunStateService`”的落实）
 
-1. F9 的“修改”“保存”“强制重置”“从当前存档对象重新读取”“读取副本”一律经 `LunStateService` 的公开方法，且每次点击重新获取当次 `CurrentToken`；**不直接读写 `PlayerStore.modData`、不自行新建 `PlayerStore`、不直接调用 `ModHelper.SetModData` 做状态写入**。
+1. F9 的“修改”“保存”“强制重置”“从当前存档对象重新读取”“读取副本”一律经 `LunStateService` 的公开方法，且每次点击重新获取当次 `CurrentToken`（无有效令牌时由面板入口拒绝、不调用服务）；**不直接读写 `PlayerStore.modData`、不自行新建 `PlayerStore`、不直接调用 `ModHelper.SetModData` 做状态写入**。
 2. 唯一直接触碰存储的两处测试/受控入口：
-   - “打印存储原文”只读 `service.RawText`（不碰后端）；
+   - “打印存储原文”只读 `service.RawText` 与 `service.RawTextPresence`（不碰后端、不重试读取）；
    - “注入坏档”只写固定非法测试载荷，经 Main 的私有测试委托 + 同一 `ModHelperSaveBackend`，要求活动会话 + `Status==Loaded` + 两击确认；写后立刻走正式 `OnGameLoadedNormal()` 只读路径进入坏档锁定，**不提供任何“注入成功后跳过校验”的入口**。
-   - `TryForceReset` 的快照键写入/读回校验在服务内部完成，经同一 `ISaveBackend`/`ModHelperSaveBackend`，不向面板暴露后端。
-3. 测试专用能力（注入坏档、两击重置）不改变服务公开契约；不新增会放宽 `TryCopyState/TryMutate/TrySave` 条件的分支；`TryForceReset` 是唯一新增公开方法且带严格前置/快照/失败不变量；不暴露可修改的正式状态（默认目标也是经反序列化的独立提交对象）。
-4. 任何按钮在无会话/未加载/坏档时只记日志（坏档允许强制重置武装，但仍需二次确认与快照成功）、不抛异常、不写存储；服务所有拒绝原因透传到日志。
+   - `TryForceReset` 的原始内容确认（`Unknown` 时经同一 `ISaveBackend` 重试 `Has/Get`，只读）、快照键写入/读回校验、状态键写入均在服务内部完成，经同一 `ISaveBackend`/`ModHelperSaveBackend`，不向面板暴露后端。
+3. 测试专用能力（注入坏档、两击重置）不改变服务公开契约；不新增会放宽 `TryCopyState/TryMutate/TrySave` 条件的分支；服务仅新增只读 `RawTextPresence`（小D建议）与受控 `TryForceReset`；`TryForceReset` 带严格前置/原始内容确认（R1）/双段快照与读回校验（R2）/失败不变量；不暴露可修改的正式状态（默认目标也是经反序列化的独立提交对象）。
+4. 任何按钮在无会话/未加载时只记日志、不调用服务、不抛异常、不写存储；坏档（`BadLocked`）仅允许“强制重置”按两击确认武装，实际执行仍须服务确认原始存储三态（`Unknown` 重试读取成功才继续）与双段快照成功；服务所有拒绝原因透传到日志。
 5. 面板注册失败时不注册按钮；`OnDisable` 不写存储；日志口径按 §3.6；`Dirty=true` 重新读取不得静默丢弃修改，必须经过限时两次点击确认并明确提示。
-6. 自动保存未实现：M1-C-1/M1-C-2 不得订阅 `OnHandlingNightlyServicesLate`、不得遗留定时器或调用 `TrySave` 的隐藏路径；M1-C-3 只读探查另须批准且不得调用 `TrySave`/写 `modData`。
+6. 自动保存未实现：M1-C-1/M1-C-2 不得订阅 `OnHandlingNightlyServicesLate`、不得遗留定时器或调用 `TrySave` 的隐藏路径；M1-C-3 只读探查另须批准且不得调用 `TrySave`/写 `modData`。`RawTextPresence` 仅由服务读取路径维护，面板/测试不得直接写后端的 `Has/Get` 伪造状态（离线 Fake 除外）。
 
 ### 3.8 M1-C-3 `OnHandlingNightlyServicesLate` 只读日志探查设计（仅设计获准，未获准订阅/编码/实机）
 
@@ -478,11 +531,11 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 
 | 文件 | 预计改动 |
 |---|---|
-| `src/PlotExpansion/LunStateService.cs` | 新增 `PreResetSnapshotKey` 常量与受控 `TryForceReset`（`Loaded`/`BadLocked` 允许、强制快照+读回校验、默认 JSON 经 codec 生成独立提交对象、成功换新令牌、失败不变量、日志口径） |
-| `src/PlotExpansion/Core/PanelActionConfirm.cs`（新，纯 C#，无游戏依赖；小D建议） | 限时两击确认状态机：绑定动作/令牌/存档对象引用/runID/slot/代次/时间；`TryArm/TryConfirm/Cancel`；超时/失效解除；不触碰服务或存储。若审查不同意新文件，可改为 `LunStateService.cs` 内独立纯类 |
+| `src/PlotExpansion/LunStateService.cs` | 新增 `PreResetSnapshotKey` 常量、只读 `RawTextPresence`/`LunRawTextPresence`（小D建议，全路径维护）与受控 `TryForceReset`：`Loaded`/`BadLocked` 允许；`Unknown` 原始内容重试读取（失败拒绝并保持锁定/原文信息/`LoadError`/`Dirty`/令牌）；`Loaded` 内存状态序列化失败拒绝（R2）；双段快照（存储三态段 + 内存状态段）+ 读回逐字符校验，失败拒绝；默认 JSON 经 codec 生成独立提交对象；成功换新令牌、`Dirty=false`、`RawTextPresence=ValueString`；失败不变量与日志口径 |
+| `src/PlotExpansion/Core/PanelActionConfirm.cs`（新，纯 C#，无游戏依赖；小D建议） | 限时两击确认状态机：绑定动作/令牌/存档对象引用/runID/slot/代次/时间；`TryArm/TryConfirm/Cancel`；超时/失效解除；不触碰服务或存储。另建议提供纯入口令牌解析 helper（`TryResolveEntryToken`，无活动或 `CurrentToken==null` 拒绝）供面板统一调用并离线测试（R3）。若审查不同意新文件，可改为 `LunStateService.cs` 内独立纯类 |
 | `src/PlotExpansion/DebugPanel.cs` | 重写为 M1 面板（新面板 id/title/4 分类/按钮/确认武装/两份危险动作/`Dirty` 重新读取确认/日志/异常捕获）；每次点击重取 `CurrentToken`；依赖服务与测试写入委托 |
 | `src/PlotExpansion/Main.cs` | 调整创建顺序与接线（先服务后面板）；新增测试写入委托；更新日志文案（不订阅夜切钩子、不自动保存）；`OnDisable` 保持安全顺序；**M1-C-1 不增加夜切钩子**（M1-C-3 若获批另行在该批改动） |
-| `tests/PlotExpansion.Tests/Program.cs` | 保留 920 条；新增第 23 组 `TryForceReset`（S-70 起）、第 24 组 `PanelActionConfirmState`（S-90 起）、第 25 组 `Dirty` 重读内存语义（S-100 起）；扩展 `FakeSaveBackend` 支持按 key 注入快照写入/读回失败与调用顺序记录 |
+| `tests/PlotExpansion.Tests/Program.cs` | 保留 920 条；新增第 23 组 `TryForceReset`（S-70–S-89，含 R1 三态重试 S-86～S-88、R2 双段/序列化失败 S-88～S-89）、第 24 组 `PanelActionConfirmState`（S-90–S-97，含入口令牌解析）、第 25 组 `Dirty` 重读内存语义（S-100–S-105，修正 S-105 无参/无 store/`Shutdown`/无有效令牌入口）；扩展 `FakeSaveBackend` 支持按 key 注入 `Has/Get/Set` 失败/返回值（`null`/空串/非法串）与调用顺序记录；S-89 用测试程序专用反射构造失败内存状态（不暴露生产接口） |
 | `tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj` | 若新增 `Core/PanelActionConfirm.cs`，仅追加一条 `<Compile Include>` 链接（无新依赖、不改引用）；若审查选择同文件纯类则不改 |
 | `tests/reports/m1-c/`（新） | `report.md`、构建输出、完整测试输出；实机阶段新增日志摘录/截图索引；M1-C-3 探查报告单独存放（获批后） |
 | `tests/test-log.md`、`tests/screenshots/` | 实机验收后记录 M1-C 场景与截图 |
@@ -499,22 +552,22 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 
 | 批次 | 内容 | 是否部署/启动游戏 | 前置批准 |
 |---|---|---|---|
-| **M1-C-1** | 代码：F9 M1 面板 + 受控 `TryForceReset`（含快照）+ `Dirty` 重新读取确认 + 纯确认状态机 + 离线测试 + 构建/测试报告 | 否 | 本方案（rev2）通过审查 + 创作者批准 + 相关待定项裁定 |
+| **M1-C-1** | 代码：F9 M1 面板 + 受控 `TryForceReset`（原始内容三态确认/`Unknown` 重试读取 + 双段快照 + 读回校验）+ 只读 `RawTextPresence` + `Dirty` 重新读取确认 + 纯确认/入口令牌解析 + 离线测试 + 构建/测试报告 | 否 | 本方案（rev3）通过审查 + 创作者批准 + 相关待定项裁定（含 R2 小D建议是否接受） |
 | **M1-C-2** | 部署到 `Mods\PlotExpansion`、`mod-scan`、独立测试存档实机验证（T-C-01～T-C-31，可选 T-C-34）、还原与哈希校验、更新 `test-log.md` | 是（仅测试存档） | M1-C-1 通过审查/验收 + 明确授权实机（D-C-4/D-C-5） |
 | **M1-C-3** | `OnHandlingNightlyServicesLate` **只读日志探查**（仅记录；不 `TrySave`、不写 `modData`、不自动保存）；产出独立报告，供创作者决定是否另立批次实现自动保存 | 是（仅测试存档；需另行批准） | M1-C-2 通过验收 + 创作者另行明确批准探查执行与实机授权 |
 | **M1-C-4** | 收尾：文档同步、探查结果归档、M1 整体验收申请（仅当已通过项齐全且探查结果已提交；若创作者决定实施自动保存则另立批次并先行审查） | 否（如需最终复核另计） | M1-C-2（及获批的 M1-C-3）完成 + 创作者决定 |
 
 ### M1-C-1：F9 面板、受控强制重置与 Dirty 重新读取确认（仅代码 + 离线）
 
-**工作内容**：修改 `LunStateService.cs`（`PreResetSnapshotKey` + `TryForceReset` 及注释）、`DebugPanel.cs`（M1 面板全部按钮、确认武装、Dirty 重读确认、日志、异常捕获）、`Main.cs`（创建顺序/测试写入委托/日志/OnDisable 顺序）；新增纯确认状态机 `Core/PanelActionConfirm.cs`（及测试工程对应 `<Compile Include>`，若采用该方案）；保留 `manifest.xml` 与其余工程配置；更新/新增离线测试；生成 `tests/reports/m1-c/` 的 report、build-mod、build-tests、test-output。
+**工作内容**：修改 `LunStateService.cs`（`PreResetSnapshotKey` + `LunRawTextPresence`/`RawTextPresence` 全路径维护 + `TryForceReset`（原始存储三态确认与 `Unknown` 重试读取、R2 双段内存状态快照与序列化失败拒绝、读回校验、默认 JSON 独立提交对象、成功换新令牌）及注释）、`DebugPanel.cs`（M1 面板全部按钮、确认武装、Dirty 重读确认、日志、异常捕获）、`Main.cs`（创建顺序/测试写入委托/日志/OnDisable 顺序）；新增纯确认状态机与入口令牌解析 helper `Core/PanelActionConfirm.cs`（及测试工程对应 `<Compile Include>`，若采用该方案）；保留 `manifest.xml` 与其余工程配置；更新/新增离线测试；生成 `tests/reports/m1-c/` 的 report、build-mod、build-tests、test-output。
 **明确不做**：不订阅日切钩子、不启用自动保存、不实现只读探查的钩子订阅；不部署到游戏；不启动游戏；不改规则层/编解码/守卫语义；不改 `manifest.xml` 版本。
 **验收标准（全部满足才通过）**：
 1. `dotnet build -c Release -p:SkipModInstall=true -v:m src/PlotExpansion/PlotExpansion.csproj`：**0 警告 0 错误**；测试工程 `dotnet build -c Release -v:m tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`：**0 警告 0 错误**。
-2. 离线测试：**原 920 条全部保留并 PASS**；新增第 23 组 `TryForceReset`（覆盖 §5.1 S-70–S-85）、第 24 组 `PanelActionConfirmState`（S-90–S-97）、第 25 组 `Dirty` 重读内存语义（S-100–S-105）全部 PASS；**FAIL 0**；退出码 0。
+2. 离线测试：**原 920 条全部保留并 PASS**；新增第 23 组 `TryForceReset`（覆盖 §5.1 S-70–S-89，含 R1 读取异常重试/三态快照 S-86–S-88、R2 双段与序列化失败 S-88–S-89）、第 24 组 `PanelActionConfirmState`（S-90–S-97，含入口令牌解析 helper）、第 25 组 `Dirty` 重读内存语义（S-100–S-105，S-105 按 R3 修正为无 store/`Shutdown` 后/无有效令牌入口）全部 PASS；**FAIL 0**；退出码 0；报告记录各新增项实际断言条数。
 3. `LunRules.cs`、`LunState.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`manifest.xml` 未被修改；业务规则与 D-61/真实 ID 未变；工程配置除测试工程可能新增的纯类 `<Compile Include>` 外无变化。
-4. 服务仍无公开 `State` 属性/字段/方法暴露正式状态；`TryForceReset` 满足 §3.3 全部契约：`Loaded`/`BadLocked` 允许、`NotLoaded`/未活动/`Shutdown`/过期令牌/旧 store/旧 runID 拒绝、快照写入+读回校验失败即拒绝且原状态不变、默认 JSON 经 `LunStateCodec` 生成独立提交对象、成功后签发新令牌（旧令牌失效）、`Dirty=false` 提交语义与失败不变量均有离线测试与报告说明；`Shutdown`/事务语义不变。
-5. F9 面板注册失败不注册按钮；所有按钮回调 try/catch 且每次点击重取 `CurrentToken`；日志与 §3.6 口径一致（尤其重新读取不得写成磁盘读取、强制重置不得宣称落盘）；`Dirty=false` 重新读取直接成功、`Dirty=true` 第一次仅武装/提示且不改状态/Dirty/存储、第二次限时内校验通过才执行、超时/其他按钮/令牌失效/换档/新游戏/Shutdown 不执行（纯状态机有离线测试）；所有状态写入经服务（无直写 `PlayerStore.modData` 的状态路径）；`Main` 仍只订阅两钩子，无夜切钩子/自动保存。
-6. 报告列出修改的 `.cs`、编译输出、测试输入/实际输出、未验证项（明确“未部署、未实机、未接触存档、未验证夜间钩子”）。
+4. 服务仍无公开 `State` 属性/字段/方法暴露正式状态；`TryForceReset` 满足 §3.3 全部契约：`Loaded`/`BadLocked` 允许、`NotLoaded`/未活动/`Shutdown`/过期令牌/旧 store/旧 runID 拒绝；**原始存储内容确认（R1）**：`RawTextPresence` 全路径维护、`Unknown` 时先只读重试 `Has/Get`，重试失败拒绝并保持 `BadLocked`/`RawText`/`RawTextPresence=Unknown`/`LoadError`/`Dirty`/令牌不变且不写状态键，重试成功三态（键不存在/成功读到 null/具体字符串）正确映射；**重置前双段快照（R2 小D建议）**：存储原文段三态与 `Loaded` 内存状态段（`BadLocked` 为 `not_applicable`）分段标记不混淆，内存状态序列化失败拒绝重置，快照写入+读回校验失败即拒绝且原字段/令牌不变；默认 JSON 经 `LunStateCodec` 生成独立提交对象、成功后签发新令牌（旧令牌失效）、`Dirty=false` 提交语义与失败不变量均有离线测试与报告说明；`Shutdown`/事务语义不变。
+5. F9 面板注册失败不注册按钮；所有按钮回调 try/catch 且每次点击重取 `CurrentToken`，入口统一经无活动/无令牌拒绝（纯入口令牌解析 helper 有离线测试；`OnGameLoadedNormal()` 按无参调用，R3）；日志与 §3.6 口径一致（尤其重新读取不得写成磁盘读取、强制重置不得宣称落盘）；`Dirty=false` 重新读取直接成功、`Dirty=true` 第一次仅武装/提示且不改状态/Dirty/存储、第二次限时内校验通过才执行、超时/其他按钮/令牌失效/换档/新游戏/Shutdown 不执行（纯状态机有离线测试）；所有状态写入经服务（无直写 `PlayerStore.modData` 的状态路径）；重读/强制重置/打印原文区分 `RawTextPresence` 三态不得误写；`Main` 仍只订阅两钩子，无夜切钩子/自动保存。
+6. 报告列出修改的 `.cs`、编译输出、测试输入/实际输出、未验证项（明确“未部署、未实机、未接触存档、未验证夜间钩子”；`Has/Get` 读取异常与成功读到 `null` 的 `BadLocked` 仅由离线 Fake 后端覆盖，实机未验证；S-89 反射测试手段及 R2 小D建议状态如实标注）。
 7. 提交并推送 GitHub，提供 commit、文件清单、编译与完整测试输出；**停止等待 ChatGPT 审查与创作者验收**。
 
 ### M1-C-2：部署、`mod-scan` 与实机核心验收（独立测试存档）
@@ -525,10 +578,10 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 1. 部署成功：`Mods\PlotExpansion\PlotExpansion.dll` = 本次构建产物（SHA256 一致）；`manifest.xml` 仍为 0.1.0 且未改（若 D-C-8 另有决定按决定执行）；`dev.txt` 仅本机测试标记，不随发。
 2. 装载日志：`Init`、`OnEnable：加载成功，游戏版本=…`、F9 注册 “Plot Expansion · M1”、钩子订阅仅两钩子（不订阅夜切钩子、不启用自动保存）；F8 / `Player.log` 无 `[Plot Expansion]` Error / 异常；`mod-scan plot_expansion` 通过、manifest 覆盖检测项。
 3. T-C-01～T-C-31 全部达到“预期结果”，且无触发任何“失败判据”（其中如因游戏内流程限制不适用，需记录原因并由审查确认，不得直接写通过）。
-4. 关键实机结论至少覆盖：`OnGameLoadedNormal` 恢复数据、`OnNewGameStarted` 顺序与空 `runID`、F9 保存只写内存（存档文件哈希不变）、经游戏保存后落盘且退出→重启→重载一致、未落盘不持久、两测试档不串档、新游戏不带旧状态、旧令牌拒绝、坏档锁定与所有拒绝路径、`Loaded` 与 `BadLocked` 强制重置两次点击确认与原文/快照记录、重置后恢复与令牌换发、`Dirty=false` 重新读取直接成功、`Dirty=true` 首次确认/限时二次成功/超时不执行/换档/新游戏/停止不执行、重新读取仅读内存不读磁盘、`OnDisable` 不写存储、未订阅夜切钩子且无自动保存。
+4. 关键实机结论至少覆盖：`OnGameLoadedNormal` 恢复数据、`OnNewGameStarted` 顺序与空 `runID`、F9 保存只写内存（存档文件哈希不变）、经游戏保存后落盘且退出→重启→重载一致、未落盘不持久、两测试档不串档、新游戏不带旧状态、旧令牌拒绝、坏档锁定与所有拒绝路径、`Loaded` 与 `BadLocked` 强制重置两次点击确认与原始存储三态/双段快照（存储原文段 + `Loaded` 内存状态段分开记录；`BadLocked` 内存段 `not_applicable`；`Loaded Dirty=true` 两段内容区分）及日志、重置后恢复与令牌换发、`Dirty=false` 重新读取直接成功、`Dirty=true` 首次确认/限时二次成功/超时不执行/换档/新游戏/停止不执行、重新读取仅读内存不读磁盘、`OnDisable` 不写存储、未订阅夜切钩子且无自动保存。
 5. 正式存档未被改动：整目录还原后文件集合/字节数/SHA256 与测试前清单完全一致（`RESTORE_VERIFIED_IDENTICAL`）；测试槽不残留。
 6. 每条实机场景在 `test-log.md` 写明环境（游戏版本/日期/是否新档/保存-读档复测）、结果四态之一、证据（截图/日志行）；未通过项如实标“失败”并另开待修，不得写“通过”。
-7. 报告提供：改动文件、commit、编译输出、离线测试输出（回归 920+新增）、游戏运行日志摘录、场景结果表、还原校验结果、尚未验证项（如 D-04 多 MOD、夜间探查等）。
+7. 报告提供：改动文件、commit、编译输出、离线测试输出（回归 920+新增）、游戏运行日志摘录、场景结果表、还原校验结果、尚未验证项（如 D-04 多 MOD、夜间探查、`Has/Get` 读取异常/实机读到 null 的 `BadLocked` 未能安全构造等）。
 8. 提交并推送，**停止等待审查/验收**。
 
 ### M1-C-3：`OnHandlingNightlyServicesLate` 只读日志探查（仅设计在本方案获批；执行须另行批准）
@@ -561,36 +614,40 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 ### 5.1 离线测试（M1-C-1）
 
 - **回归**：保留原 920 条（原 401 + A 286 + G 102 + S 131）全部 PASS。
-- **新增**：第 23 组 `TestServiceForceReset`（S-70–S-85，覆盖 §3.3）、第 24 组 `TestPanelActionConfirmState`（S-90–S-97，覆盖 §3.2 确认状态机）、第 25 组 `TestDirtyRereadMemorySemantics`（S-100–S-105，覆盖 §3.4 内存重读语义）；Fake 后端/服务测试上下文沿用现有 `FakeSaveBackend`/`ServiceContext` 模式，不引入游戏程序集；为测试快照失败/顺序，扩展 `FakeSaveBackend` 增加按 key 注入 `Set`/`Get` 异常或返回值偏移、记录 key 调用序列的测试用字段（仅测试代码变化）。
+- **新增**：第 23 组 `TestServiceForceReset`（S-70–S-89，覆盖 §3.3：R1 三态与 `Unknown` 重试、R2 双段快照与内存序列化失败）、第 24 组 `TestPanelActionConfirmState`（S-90–S-97，覆盖 §3.2 确认状态机与入口令牌解析 helper）、第 25 组 `TestDirtyRereadMemorySemantics`（S-100–S-105，覆盖 §3.4 内存重读语义；S-105 按 R3 修正）；Fake 后端/服务测试上下文沿用现有 `FakeSaveBackend`/`ServiceContext` 模式，不引入游戏程序集；为测试读取异常/三态/快照失败/顺序，扩展 `FakeSaveBackend` 增加按 key 注入 `Has/Get/Set` 异常与返回值（`null`、空串 `""`、非法字符串）、记录调用序列（含 `Has/Get/Set` 的 key）的测试用字段；S-89 用测试程序专用反射替换私有 `state`（仅测试代码，不暴露生产接口）。
 - 通过标准：编译 0 警告 0 错误；全部 PASS、FAIL 0；输出逐条 `[PASS]/[FAIL]` 与总计，退出码 0。
 - 说明：`DebugPanel` 依赖游戏 `ModHelper`，无法离线实例化；确认状态机抽为纯类后可离线测试，面板与真实生命周期的整合由编译 + 实机 T-C 场景覆盖，报告如实说明。
 
-**第 23 组 `TryForceReset`（S-70–S-85，操作/预期/失败判据见 §3.3 表；以下为覆盖映射）**
+**第 23 组 `TryForceReset`（S-70–S-89，共 20 项；操作/预期/失败判据见 §3.3 表；以下为覆盖映射）**
 
 | 编号 | 场景（操作概要） | 预期要点（失败判据见 §3.3 表） |
 |---|---|---|
-| S-70 | `Loaded`（有原文、`Dirty=false`）强制重置 | 成功；快照含原原文并读回一致；默认 JSON 写入状态键；`Dirty=false`；新令牌有效、旧令牌失效 |
-| S-71 | `BadLocked` 强制重置 | 成功；快照保留坏原文；`BadLocked→Loaded`；`LoadError=null`；新令牌后修改/保存恢复正常 |
-| S-72 | `Loaded` 且 `Dirty=true` 强制重置 | 允许；快照为已有 `rawText`；未保存修改丢弃；`Dirty=false`；默认状态；新令牌 |
-| S-73 | `NotLoaded` 强制重置拒绝 | `false`；`Set=0`；无快照/状态写入；状态/令牌不变；原因明确 |
-| S-74 | `Shutdown` 后（或未活动）强制重置拒绝 | `false`；`Set=0`；无写入；状态保持停用；无异常 |
-| S-75 | 过期令牌 / 跨会话旧令牌 / 旧存档引用 / 旧 runID 强制重置拒绝 | 全部 `false`；`Set=0`；当前会话未受影响；原因含令牌无效 |
+| S-70 | `Loaded`（`ValueString`、`Dirty=false`）强制重置 | 成功；快照存储段 `value_string` 含原原文、内存段 `present` 含当前状态 JSON，两段分段标记；读回一致；默认 JSON 写入状态键；`RawTextPresence=ValueString`；`Dirty=false`；新令牌有效、旧令牌失效 |
+| S-71 | `BadLocked`（非法 JSON、`ValueString`）强制重置 | 成功；快照存储段保留坏原文、内存段 `not_applicable`；`BadLocked→Loaded`；`LoadError=null`；`RawTextPresence=ValueString`；新令牌后修改/保存恢复正常 |
+| S-72 | `Loaded` 且 `Dirty=true` 强制重置 | 允许；快照存储段=已有 `rawText`（不含脏修改），内存段=dirty 内存状态 JSON（含脏修改），两段不同且标记分明；未保存修改丢弃；`Dirty=false`；默认状态；新令牌 |
+| S-73 | `NotLoaded` 强制重置拒绝 | `false`；`Set=0`、无重试读取/快照/状态写入；状态/令牌不变；原因明确 |
+| S-74 | `Shutdown` 后（或未活动）强制重置拒绝 | `false`；`Set=0`、无重试读取/写入；状态保持停用；无异常 |
+| S-75 | 过期令牌 / 跨会话旧令牌 / 旧存档引用 / 旧 runID 强制重置拒绝 | 全部 `false`；`Set=0`、无重试读取/快照；当前会话未受影响；原因含令牌无效 |
 | S-76 | 空 `runID` 过渡强制重置 | `runID` 仍空时当前令牌可成功；`runID` 生成后旧空令牌刷新后失效拒绝（与 S-22 一致）；刷新后新令牌成功 |
-| S-77 | 快照成功后才允许状态键写入 | 调用顺序 `Set(snapshot) → Get(snapshot) 一致 → Set(state)`；顺序/读回不符即失败 |
-| S-78 | 快照写入抛异常 → 重置拒绝 | `false`；状态键未写；原状态/原文/锁定/`Dirty`/令牌不变；失败日志 |
-| S-79 | 快照读回异常/不一致 → 重置拒绝 | `false`；状态键未写；原状态/原文/`Dirty`/令牌不变；失败日志 |
-| S-80 | 快照成功后状态键写入抛异常 | `false`；原状态/原文/锁定/`Dirty`/令牌不变；不假装成功；快照保留；失败日志 |
-| S-81 | `Loaded` 且 `rawText=null` 强制重置 | 成功；快照记录 `(null)` 并读回；默认 JSON 写入；`RawText=defaultJson`；`Dirty=false`；新令牌 |
-| S-82 | 默认目标符合 `LunStateCodec` 且独立提交对象 | 默认 JSON 可反序列化且等于 `new LunState()`；副本修改不影响正式状态；无正式状态引用暴露 |
-| S-83 | 成功后令牌语义、失败不换令牌 | 旧令牌全拒（副本/修改/保存）；新令牌有效可读写；失败路径令牌保持 |
-| S-84 | 成功后 `Dirty` 提交语义与再次重置 | `Dirty=false`；新令牌 `TrySave` 成功；再次重置更新快照并再换令牌 |
-| S-85 | 命名空间/其他键隔离、不删键不写 null/空 | 其他键/其他模组键不变；仅快照键+状态键写入；不改其他数据；`OnGameLoadedNormal` 不误读快照键 |
+| S-77 | 快照成功后才允许状态键写入 | 调用顺序 `Set(snapshot) → Get(snapshot) 逐字符一致 → Set(state)`；顺序/读回不符即失败 |
+| S-78 | 快照写入抛异常 → 重置拒绝 | `false`；状态键未写；原状态/原文信息（含 `RawTextPresence`）/锁定/`Dirty`/令牌不变；失败日志 |
+| S-79 | 快照读回异常/不一致 → 重置拒绝 | `false`；状态键未写；原状态/原文信息/`RawTextPresence`/`Dirty`/令牌不变；失败日志 |
+| S-80 | 快照成功后状态键写入抛异常 | `false`；原状态/原文信息/锁定/`Dirty`/令牌不变；不假装成功；快照保留；失败日志 |
+| S-81 | `Loaded` 且 `RawTextPresence=KeyAbsent` 强制重置 | 成功；快照存储段 `storagePresence=absent`（长度0/Base64空，不为 `value_null`/不写“(null)”）；内存段 `present`（默认状态 JSON）；默认 JSON 写入；`RawText=defaultJson`、`RawTextPresence=ValueString`；`Dirty=false`；新令牌 |
+| S-82 | 默认目标符合 `LunStateCodec` 且独立提交对象 | 默认 JSON 可反序列化且等于 `new LunState()`；内存段为同状态序列化；副本修改不影响正式状态；无正式状态引用暴露 |
+| S-83 | 成功后令牌语义、失败不换令牌 | 旧令牌全拒（副本/修改/保存）；新令牌有效可读写；失败路径（含读取重试失败/序列化失败）令牌保持 |
+| S-84 | 成功后 `Dirty` 提交语义、保存与再次重置 | `Dirty=false`、`RawTextPresence=ValueString`；新令牌 `TrySave` 成功；`TryMutate` 变脏后再次重置：快照存储段=上次默认 JSON、内存段=含新修改 JSON（分段不混），再次换令牌、`Set` 再 +2 |
+| S-85 | 命名空间/其他键隔离、不删键不写 null/空 | 其他键/其他模组键不变；仅快照键+状态键写入；不改其他数据；`OnGameLoadedNormal` 不误读快照键、不影响 `RawTextPresence` |
+| S-86 | （R1）`BadLocked Unknown`（`Has` 或 `Get` 抛异常）重试读取成功三态 | 重试前字段保持 `BadLocked/Unknown/null/原 LoadError`；a 读到非法串→快照 `value_string`；b `Has=false`→`absent`；c `Get` 返回 null→`value_null`；d `Get` 返回空串 `""`→`value_string`（长度0/Base64空，区别于 null/absent）；四种均重置成功、新令牌；仅快照+状态键各写 1 次 |
+| S-87 | （R1）`BadLocked Unknown` 重试仍失败拒绝 | `Has` 重试抛异常或 `Has=true` 后 `Get` 重试抛异常均 `false`、错误含“原始存档内容未能确认”；`Set=0`；状态仍 `BadLocked`、`RawText=null`、`RawTextPresence=Unknown`、`LoadError`/`Dirty`/令牌不变；无外抛 |
+| S-88 | （R1/R2）快照 payload 三态与双段结构 | `storagePresence` 精确区分 `absent`/`value_null`/`value_string`（含空串）；`memoryStatePresence` 区分 `present`/`not_applicable`；两段标签分明、Base64 解码与原文/内存 JSON 逐字符一致；含 UTC/状态/`Dirty`/slot/runID/代次；读回校验完整 |
+| S-89 | （R2）`Loaded Dirty=true` 内存状态序列化失败拒绝重置 | 返回 `false`、错误含“当前内存状态序列化失败”；`Set=0`（无快照/状态写入）；字段/`Dirty`/令牌不变；无外抛（测试程序反射注入失败状态，不暴露生产接口） |
 
 **第 24 组 `PanelActionConfirmState`（S-90–S-97）**
 
 | 编号 | 操作 | 预期结果 | 失败判据 |
 |---|---|---|---|
-| S-90 | 新建状态机（未武装）调用 `TryConfirm`；对 `None` 动作或 null 令牌调用 `TryArm` | 未武装时确认返回 `false` 且无令牌输出；非法武装返回 `false`、保持未武装；错误原因明确、无异常 | 未武装却确认成功；接受 null 令牌/`None`；抛异常 |
+| S-90 | 新建状态机（未武装）调用 `TryConfirm`；对 `None` 动作或 null 令牌调用 `TryArm`；另对入口令牌解析 helper 传 `isActive=false` 或 `currentToken=null`（R3；`TryResolveEntryToken`） | 未武装时确认返回 `false` 且无令牌输出；非法武装返回 `false`、保持未武装；入口解析返回 `false`、不输出令牌、原因明确；均无异常 | 未武装却确认成功；接受 null 令牌/`None`；入口解析接受停用/null 令牌或输出 token；抛异常 |
 | S-91 | 用有效令牌对 `ForceReset` 调用 `TryArm(action, token, t0)` | 返回 `true`；`IsArmed=true`；暴露/记录的 `ArmedAction=ForceReset`、`ArmedToken` 为同一引用、`ArmedRunId=token.RunId`、`ArmedSlotId=token.SlotId`、`ArmedGeneration=token.Generation`、`ArmedAtUtc=t0`；不改任何外部状态 | 绑定字段缺失/不符；武装时产生副作用 |
 | S-92 | 武装后 `TryArm` 再次调用（已武装）；随后在 `t0+10s`（窗口内）对同动作调用 `TryConfirm`（令牌校验通过） | 已武装时再次 `TryArm` 返回 `false`/需先 `Cancel`（不静默覆盖）；`TryConfirm` 在窗口内成功，输出确认令牌，返回后 `IsArmed=false`；再次确认返回 `false`（一次性消费） | 允许未取消即重复武装覆盖；窗口内确认失败；成功后仍可重复确认 |
 | S-93 | 武装 `ReRead` 后在 `t0+超过窗口`（如 16s，按时长建议 15s 配置）调用 `TryConfirm`；另测恰好边界 | 超时返回 `false`，原因含超时/失效；`IsArmed=false`（已解除）；边界按 `<=` 视为有效（以最终确认时长实现为准并记录）；无副作用 | 超时仍成功；未解除武装；边界行为与实现说明不符 |
@@ -606,9 +663,9 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 | S-100 | 种子合法 JSON 于内存 `modData` 状态键；读档后修改使 `Dirty=true`；记录旧令牌；在确认通过后调用 `service.OnGameLoadedNormal()`（模拟面板执行的重新读取） | 状态恢复为已写入内存 `modData` 的 JSON 值（未保存修改丢弃）；`Dirty=false`；`RawText` 为该 JSON；`Status=Loaded`；`Backend.Set=0`；旧令牌 `IsTokenCurrent=false`、新 `CurrentToken` 有效且代次更高；磁盘快照（`DiskGet`）不变 | 状态未恢复/仍保留脏修改；`Dirty=true`；发生 `Set` 写存储；旧令牌仍有效；磁盘被改 |
 | S-101 | `Dirty=false`（刚读档或刚 `TrySave`）直接调用 `OnGameLoadedNormal()` | 状态/`RawText` 与内存 `modData` 一致；`Dirty=false`；`Set=0`；旧令牌失效、新令牌有效；无异常 | 直接调用失败；发生写入；令牌未轮换 |
 | S-102 | 内存 `modData` 无状态键（新游戏/无键读档后修改使 `Dirty=true`）重新读取 | 恢复默认状态；`Status=Loaded`；`RawText=null`；`Dirty=false`；`Set=0`；新令牌有效 | 读到旧数据/报坏档；发生 `Set`；`RawText` 非 null |
-| S-103 | 内存 `modData` 状态键为非法 JSON（模拟被外部写入坏数据）时重新读取 | 进入 `BadLocked`；`RawText` 逐字符保留该非法文本；`state` 不可读；`Dirty=false`；`Set=0`；旧令牌失效、新令牌已签发；`LoadError` 非空；无异常 | 仍 `Loaded` 或吞掉错误；`RawText` 丢失；写回修正；未换令牌 |
+| S-103 | 内存 `modData` 状态键为非法 JSON（模拟被外部写入坏数据）时重新读取 | 进入 `BadLocked`；`RawText` 逐字符保留该非法文本；`RawTextPresence=ValueString`；`state` 不可读；`Dirty=false`；`Set=0`；旧令牌失效、新令牌已签发；`LoadError` 非空；无异常 | 仍 `Loaded` 或吞掉错误；`RawText` 丢失或 `RawTextPresence` 非 `ValueString`；写回修正；未换令牌 |
 | S-104 | 校验“只读当前内存 modData、不误称磁盘读取”的存储侧证据 | 重新读取全过程 `Backend.SetCalls=0`、磁盘快照 `DiskGet` 未变；日志不含“磁盘读取/从磁盘重新加载”等禁用措辞（服务日志检查；面板文案由审查/实机核对）；`OnGameLoadedNormal` 只调用 `Has/Get`（无状态键时 `Has=1, Get=0`） | 任何 `Set`/磁盘变化；服务日志出现误导性“磁盘读取”表述 |
-| S-105 | 前置失败：无令牌/null 令牌/`Shutdown` 后/无存档对象时调用 `OnGameLoadedNormal()`（重新读取入口的服务层拒绝） | 服务日志显示拒绝/忽略原因；不建会话或令牌失效；`Set=0`；原状态/`Dirty` 不被清除（停用前状态保持停用语义，未停用但无 store 时状态不变）；无异常 | 失败后状态/Dirty 被清或发生写入；抛异常 |
+| S-105 | 前置失败（按 R3 修正，`OnGameLoadedNormal()` 无令牌参数，不得写“传 null 令牌调用”）：分别测试 a) 无存档对象（`getStoreOrNull` 返回 null）时调用 `OnGameLoadedNormal()`；b) `Shutdown()` 后调用 `OnGameLoadedNormal()`；c) F9 重读入口在无有效会话令牌时拒绝（纯入口令牌解析 helper：`isActive=false` 或 `currentToken==null` 返回 false、不输出 token）及服务公开方法 `TryCopyState(null)`/`TryMutate(null)`/`TrySave(null)`/`TryForceReset(null)` 全拒 | a) 忽略并记 warning（当前没有存档对象），不调用 `Has/Get/Set`（`Set=0`）、不调用 `guard.BeginSession`（fresh service `CurrentToken=null`）、`Status=NotLoaded`、`state=null`、`RawText=null`、`RawTextPresence=Unknown`、`Dirty=false` 保持，无异常；b) 忽略并记“服务已停用”，`IsActive=false`、`CurrentToken=null`，不读写后端（`Set=0`）、不建新会话、状态保持 `NotLoaded`，无异常；c) 入口 helper 返回 false/原因明确/不输出 token，各 null 令牌服务调用返回 false、原因含令牌/参数无效，`Set=0`、不建会话、不改状态/`Dirty`/令牌，无异常；面板真实点击无会话拒绝由实机 T-C-02/T-C-21/T-C-25 验证 | a/b 发生读写或建立新会话/令牌；c 入口 helper 接受 null/停用；null 令牌调用被接受或写入；状态/`Dirty` 被清除；抛异常；文档/用例仍写“传 null 令牌调用 `OnGameLoadedNormal()`” |
 
 ### 5.2 实机前置检查与备份/还原步骤（每次实机会话必做）
 
@@ -627,6 +684,7 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 ### 5.3 实机场景清单（操作为主；不替代 §5.2 的备份/还原）
 
 > 失败判据列默认都包含：“出现 `[Plot Expansion]` 未捕获异常/Error”即失败；下表只列该场景特有的失败判据。所有场景仅在测试存档槽执行。M1-C-2 执行 T-C-01～T-C-31（可选 T-C-34）；T-C-32/T-C-33 仅在 M1-C-3 另行获批后执行。
+> **实机可构造性说明（rev3，R1/R2/R4）**：`ModHelper` 后端 `Has/Get` 抛异常或成功读取到 `null` 的 `BadLocked` 在不改游戏文件/不动底层存档结构的条件下无法在实机安全构造，其原始内容重试/三态/双段快照/内存序列化失败分支由离线 S-86–S-89 覆盖；实机 T-C-23～T-C-28 覆盖可构造的原文状态（`value_string` 合法/非法 JSON、无键 `absent`）与双段快照、日志口径、落盘边界和令牌换发，报告须区分“离线覆盖”与“实机通过”，不得把读取异常写成实机验证。
 
 | 编号 | 类别 | 操作 | 预期结果 | 失败判据 |
 |---|---|---|---|---|
@@ -634,7 +692,7 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 | T-C-02 | 无会话安全 | 在主菜单或未进档时（若 F9 可打开）点击面板全部按钮（含“强制重置”“注入坏档”“从当前存档对象内存重新读取”）；再进入测试档后重复点“打印服务状态与完整状态” | 无会话时各按钮只记“请先进入存档/当前无活动会话令牌”等提示，无异常、无存储写入、无新建 `PlayerStore` 日志、不武装确认；进档后正常打印 | 无会话点击抛异常、出现 “A new PlayerStore has been created”、误武装确认、或误打错误日志/写存储 |
 | T-C-03 | 新游戏生命周期 | 新建测试档进入游戏；立即按“打印服务状态与完整状态”“打印当前日期”；不保存；再点一次状态观察 | `OnNewGameStarted` 日志恰好 1 次且 `runID=<empty>`、slot 未分配；`InitialSave` 后首次 F9 调用日志出现“检测到 runID 已生成：已重签会话令牌”；状态=默认值、`Status=Loaded`、`Dirty=false`、`RawText=(null)`、模组状态键尚未写入；`dayCounter` 合理（如 D1） | `OnNewGameStarted` 未触发或重复多次；`runID` 非空时触发；首次操作无重签/报令牌无效；默认状态或 `RawText` 不符 |
 | T-C-04 | 读档（真实回合） | 完成 T-C-08/T-C-09 后退出重启，载入同一测试档；按“打印服务状态与完整状态” | `OnGameLoadedNormal` 日志：有当前 store、`runID` 非空、slot 与测试档一致；读回的状态/派生值与落盘前一致；`Status=Loaded`；`Dirty=false`；`RawText` 非空且为存储 JSON；无“没有存档对象”警告 | 触发时 store 为空/`runID` 为空；读回默认值或数值不符；进入 `BadLocked`；出现警告/错误 |
-| T-C-05 | 无模组键存档 | 进入一个从未保存过模组状态的测试档（新档或刚建未保存）；按“打印服务状态与完整状态”“打印存储原文与长度”；不点任何保存，直接退出并重新载入同一测试档，再打印一次 | 两次载入均为 `Status=Loaded`、默认状态、`Dirty=false`、`RawText=(null)`；无“已写入当前存档对象”日志；重载后仍 `RawText=(null)`（若曾自动写回默认 JSON，重载会读到非空原文）；无任何自动写回；快照键也不应出现（未执行重置） | 任一次载入出现非空 `RawText`（说明被写回）、非默认状态或 `BadLocked`；出现自动写入/保存日志；快照键被创建；状态不是默认值 |
+| T-C-05 | 无模组键存档 | 进入一个从未保存过模组状态的测试档（新档或刚建未保存）；按“打印服务状态与完整状态”“打印存储原文与长度”；不点任何保存，直接退出并重新载入同一测试档，再打印一次 | 两次载入均为 `Status=Loaded`、默认状态、`Dirty=false`、`RawText=(null)`、`RawTextPresence=KeyAbsent`（已确认状态键不存在）；无“已写入当前存档对象”日志；重载后仍 `RawText=(null)`/`KeyAbsent`（若曾自动写回默认 JSON，重载会读到非空原文）；无任何自动写回；快照键也不应出现（未执行重置） | 任一次载入出现非空 `RawText`（说明被写回）、`RawTextPresence` 非 `KeyAbsent`（如误写 `ValueNull`/`Unknown`）、非默认状态或 `BadLocked`；出现自动写入/保存日志；快照键被创建；状态不是默认值 |
 | T-C-06 | 完整状态/派生值打印 | 依次点修改按钮设：好感 +10、成瘾 +1、越界 +0.5、切换分线、推进机会两次；每次后按“打印服务状态与完整状态” | 日志完整列出 §5.1 字段与派生值：`addictionTier` 随分线/成瘾值正确（白线=0；灰线 1–4→1…）；`dailyExposureRate` 0/1/1.5/2；`E=V+5×rate` 正确；`rank` 随完成机会数变化；含会话代次/runID/slot、`Dirty`、`Status`、原文长度；字段无缺漏 | 缺字段/格式错误/派生值计算错误（含边界 30 判定）；`TryCopyState` 失败但状态应为 Loaded；日志无会话或坏档信息 |
 | T-C-07 | 修改按钮与夹取 | 对每个修改按钮在边界值处点击（好感 100 时 +10、成瘾 0 时 −1、越界 0 时 −1、30 时 +0.5、未定线切换、机会依次 locked→open→done）；观察日志与状态 | 修改仅影响内存并置 `Dirty=true`；`RawText` 与存储不因修改而变化；夹取到 0/100、0/12、0/30 且保持 0.5 步长；`locked→open→done` 时 `CompleteOpportunity` 使好感 +20（不受上限）并重算 `rank`、记录完成日；边界未变化时日志标“未变化”；全部机会 done 后按钮提示无可用机会且不把 `Dirty` 置脏 | 越界/非法值写入状态；修改直接写入存储或改动 `RawText`；完成机会未 +20/未重算 rank；坏档时修改被接受；无可用机会却把 `Dirty` 置 true |
 | T-C-08 | F9 保存只写内存 | 确保无游戏保存发生；记录 `save_<测试槽>.es3` SHA256；按“保存状态（写入当前存档对象内存）” | 日志含“已写入当前存档对象（内存 modData），待游戏保存流程落盘；未验证磁盘持久化”并提示需游戏内保存；`Dirty=false`；`RawText` 更新为新 JSON（长度/内容可读）；`save_<测试槽>.es3` 的 SHA256 **不变**；无 “Game Saved in Slot” 日志 | 日志声称已落盘/磁盘保存成功；存档文件哈希发生变化；`Dirty` 仍 true 或 `RawText` 未更新；保存失败无原因 |
@@ -652,12 +710,12 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 | T-C-20 | 注入坏档并重新读取 | 在测试档 `Status=Loaded` 时：连续点击两次“注入坏档并重新读取（仅测试副本）”；再按“打印服务状态与完整状态”“打印存储原文与长度” | 第一次点击只武装并 warning，无写入/无变化；限时内第二次执行：日志载荷 `{"schema":1,"favor":-1}`、重读后 `Status=BadLocked`、`LoadError` 说明坏档锁定原因、`RawText` 与载荷逐字符相等、`TryCopyState` 被拒并显示坏档锁定；日志 `【PASS】`；明文提示仅测试副本；成功后武装解除 | 第一次点击即执行；未进入 BadLocked；`RawText` 被改动/不是原载荷；`TryCopyState` 仍能读；无 PASS/FAIL 日志；未解除武装 |
 | T-C-21 | 坏档下拒绝修改/保存/读取 | 接 T-C-20（处于 BadLocked）：依次点击所有“修改”按钮、“保存状态”、“从当前存档对象内存重新读取”单击一次、“强制重置”单击一次、“注入坏档”单击一次 | 所有修改/保存均被拒并记录“坏档锁定：禁止修改/保存”；`RawText` 仍等于坏档载荷；无存储写入；状态保持 BadLocked；重新读取单击（`Dirty=false`）执行后仍 `BadLocked` 且原文不变（不写存储）；强制重置第一次点击只武装 warning（按 D-C-2 允许 `BadLocked` 武装）不执行、不改状态；注入坏档按钮在 BadLocked 下拒绝且不武装；`Dirty=false` | 任一修改或保存被接受/写入；`RawText` 被覆盖；坏档状态被意外清除；强制重置第一次点击就执行；注入坏档在坏档状态被接受 |
 | T-C-22 | 坏档落盘与跨重启 | 接 T-C-20：触发一次游戏保存（ESC 保存，观察 `Game Saved in Slot`）→ 退出重启载入同一测试槽；另做一次：注入坏档后不游戏保存→强杀→重启载入 | 第一种：重载后仍 `BadLocked`，`RawText` 仍为同一坏档载荷（原文保留）；第二种：重载为上一份合法磁盘状态（`Loaded`），不因内存注入而损坏磁盘；两种情况均无异常 | 落盘后坏档原串丢失/被自动补默认；未落盘情况磁盘被改坏；重载报异常/崩溃 |
-| T-C-23 | 强制重置（Loaded）两次确认与原文/快照记录 | 在 `Loaded` 测试槽（可先记录当前原文/状态/令牌）：单击“强制重置本模组数据（连续点击两次确认）”观察；限时内再单击同一按钮执行；随后打印状态/令牌；尝试用旧令牌（或通过日志令牌对比）验证失效 | 第一次：仅武装 + warning（将放弃当前状态/未保存修改并重置为默认、仅测试副本、限时、点击其他按钮/超时取消），状态/`Status`/`RawText`/`Dirty`/令牌不变；第二次（限时内）：执行 `TryForceReset`，日志含 UTC 时间、slot/runID/令牌代次、原 `Status=Loaded`/`Dirty`、原原文全文与长度、快照写入并读回一致、结果成功、新令牌及“已写入内存 modData，待游戏保存流程落盘（未验证磁盘持久化）”；状态为默认值、`Status=Loaded`、`Dirty=false`、`RawText=默认 JSON`；旧令牌失效、新令牌有效且可继续修改/保存；无落盘声明 | 第一次点击即执行；超时/点其他按钮后仍执行；日志缺原原文、快照结果、身份或时间；状态非默认/`Dirty` 非 false；旧令牌仍有效/未换新令牌；日志声称落盘 |
-| T-C-24 | 强制重置（BadLocked）成功 | 在 T-C-20 坏档锁定状态：单击一次“强制重置”观察；限时内再次单击执行；随后打印状态并尝试修改/保存 | 第一次仅武装（`BadLocked` 允许，按 D-C-2）不执行；第二次执行成功：日志含重置前坏原文全文与长度、快照结果、原 `Status=BadLocked`/`LoadError`、结果成功、新令牌；快照键应保存坏原文（由日志读回校验成功佐证）；`Status=BadLocked → Loaded`、`LoadError=null`、默认状态、`RawText=默认 JSON`、`Dirty=false`；新令牌可用，修改/保存恢复可用；无落盘声明 | 第一次点击即执行；`BadLocked` 被拒绝武装/执行；日志缺坏原文或快照结果；仍 `BadLocked`/`LoadError` 残留；旧令牌仍有效；修改保存仍被拒 |
-| T-C-25 | 强制重置拒绝路径（无会话/未加载/取消） | 主菜单/未进档（无活动会话）点击“强制重置”两次；在测试档武装后点击其他按钮再点击重置一次；武装后等待超时再点击一次；观察 | 无会话：直接拒绝并记“请先进入存档/当前无活动会话令牌”，不武装、无写入；点击其他按钮/超时：旧武装解除，后续单击只重新武装不执行；状态/原文/`Dirty`/令牌/存储不变；无异常 | 无会话时武装/执行；取消或超时失效后仍执行；状态或存储被改；无拒绝/取消日志 |
-| T-C-26 | 强制重置（Loaded 且 Dirty=true）明确放弃未保存修改 | 在 `Loaded` 测试槽修改数值使 `Dirty=true`（不保存）：单击重置一次观察；限时内第二次点击执行；打印状态 | 第一次 warning 明确“将放弃未保存修改并重置为默认”；第二次成功：快照记录的是当前已存 `RawText`（非未保存修改），未保存修改丢弃，状态为默认值、`Dirty=false`、`RawText=默认 JSON`、新令牌有效；无落盘声明 | 未警告放弃修改；重置后仍保留旧脏值或 `Dirty=true`；快照值错误；未换令牌 |
-| T-C-27 | 强制重置的落盘边界 | 段一：在坏档（或 Loaded）强制重置成功后（仅内存默认、未触发游戏保存），立刻强杀进程→重启载入同一测试槽，观察状态/是否仍需处理旧数据；段二：再执行一次重置成功后用 ESC 手动保存→等待 `Game Saved in Slot`→退出重启→重载 | 段一：重载为磁盘上重置前的旧状态（坏档则仍 `BadLocked`/旧原文；正常则旧值），证明重置只写内存未落盘；段二：游戏保存后重载为 `Status=Loaded`、默认状态/`Dirty=false`（不再坏档/旧值）；两段无异常；快照键若已随游戏保存写入磁盘，不影响状态读取（不误判坏档） | 第一段重置被持久化（说明未获准写盘）；第二段落盘后仍坏档/数值不是默认；重载异常；快照键导致误判 |
-| T-C-28 | 强制重置后继续操作与再次重置 | 接 T-C-23/24 成功后：用新令牌执行修改按钮 + 保存（内存）+ 打印状态；再次连续两次点击重置（限时内） | 修改/保存正常（保存只写内存口径）；再次重置成功：快照键更新为上次默认 JSON（日志显示重置前原文为默认 JSON）、状态键再写默认 JSON、再次签发新令牌（旧新令牌依次失效）；`Dirty=false`；无异常/落盘声明错误 | 重置后修改/保存被拒或报错；再次重置未更新快照/未换令牌；状态或原文错误 |
+| T-C-23 | 强制重置（Loaded）两次确认与双段快照记录 | 在 `Loaded` 测试槽（有已存原文，先记录当前原文/状态/令牌）：单击“强制重置本模组数据（连续点击两次确认）”观察；限时内再单击同一按钮执行；随后打印状态/令牌；尝试用旧令牌（或通过日志令牌对比）验证失效。另在无键新游戏测试槽（`RawText=null`、`RawTextPresence` 为 `KeyAbsent` 或经服务重试确认 `absent`）执行一次重置 | 第一次：仅武装 + warning（将放弃当前状态/未保存修改并重置为默认、仅测试副本、限时、点击其他按钮/超时取消），状态/`Status`/`RawText`/`RawTextPresence`/`Dirty`/令牌不变；第二次（限时内）：执行 `TryForceReset`，日志含 UTC 时间、slot/runID/令牌代次、原 `Status=Loaded`/`Dirty`、原始存储段 `storagePresence=value_string` 与原文全文/长度、内存状态段 `memoryStatePresence=present` 与内存 JSON（两段标签分明）、快照写入并读回一致、结果成功、新令牌及“已写入内存 modData，待游戏保存流程落盘（未验证磁盘持久化）”；状态为默认值、`Status=Loaded`、`Dirty=false`、`RawText=默认 JSON`、`RawTextPresence=ValueString`；旧令牌失效、新令牌有效且可继续修改/保存；无键槽：首次/第二次同样两击确认，快照存储段 `storagePresence=absent`（不写 `(null)`）、内存段 `present`（默认状态 JSON），重置成功、`RawText=默认 JSON`、`RawTextPresence=ValueString`；无落盘声明 | 第一次点击即执行；超时/点其他按钮后仍执行；日志缺原原文/内存状态段/三态标记/快照结果/身份/时间；两段内容混淆；`unknown` 被写成 `absent`/`value_null`；状态非默认/`Dirty` 非 false/`RawTextPresence` 非 `ValueString`；旧令牌仍有效/未换新令牌；日志声称落盘 |
+| T-C-24 | 强制重置（BadLocked）成功 | 在 T-C-20 坏档锁定状态（非法 JSON 已成功读取、`RawTextPresence=ValueString`）：单击一次“强制重置”观察；限时内再次单击执行；随后打印状态并尝试修改/保存 | 第一次仅武装（`BadLocked` 允许，按 D-C-2）不执行；第二次执行成功：日志含重置前坏原文全文与长度、存储段 `storagePresence=value_string`、内存段 `memoryStatePresence=not_applicable`（两段分明）、原 `Status=BadLocked`/`LoadError`、快照读回一致、结果成功、新令牌；`Status=BadLocked → Loaded`、`LoadError=null`、默认状态、`RawText=默认 JSON`、`RawTextPresence=ValueString`、`Dirty=false`；新令牌可用，修改/保存恢复可用；无落盘声明 | 第一次点击即执行；`BadLocked` 被拒绝武装/执行；日志缺坏原文/三态标记/内存段 `not_applicable`/快照结果；仍 `BadLocked`/`LoadError` 残留；`RawTextPresence` 不符；旧令牌仍有效；修改保存仍被拒 |
+| T-C-25 | 强制重置拒绝路径（无会话/取消/超时） | 主菜单/未进档（无活动会话）点击“强制重置”两次；在测试档武装后点击其他按钮再点击重置一次；武装后等待超时再点击一次；观察 | 无会话：直接拒绝并记“请先进入存档/当前无活动会话令牌”（面板入口检查，不调用服务、不重试读取、不写存储）、不武装；点击其他按钮/超时：旧武装解除，后续单击只重新武装不执行；状态/原文/`RawTextPresence`/`Dirty`/令牌/存储不变；无异常。**说明**：`NotLoaded` 与 `Unknown` 读取异常拒绝路径在实机正常流程不可安全构造（由离线 S-73/S-87 覆盖，报告如实标注，不得写实机通过） | 无会话时武装/执行；取消或超时失效后仍执行；状态/原文信息/存储被改；无拒绝/取消日志；把离线覆盖写成实机通过 |
+| T-C-26 | 强制重置（Loaded 且 Dirty=true）明确放弃未保存修改与双段快照 | 在 `Loaded` 测试槽修改数值使 `Dirty=true`（不保存）：单击重置一次观察；限时内第二次点击执行；打印状态；核对日志中两段内容 | 第一次 warning 明确“将放弃未保存修改并重置为默认”；第二次成功：快照存储段=`value_string` 且为当前已存 `RawText`（不含未保存修改），内存段=`present` 且为含未保存修改的当前状态序列化 JSON，两段内容不同且标签分明；元数据 `statusBefore=Loaded`/`dirtyBefore=true`；未保存修改丢弃，状态为默认值、`Dirty=false`、`RawText=默认 JSON`、`RawTextPresence=ValueString`、新令牌有效；无落盘声明 | 未警告放弃修改；两段内容混淆/内存段取成存储原文/缺内存段；重置后仍保留旧脏值或 `Dirty=true`；快照值错误；`RawTextPresence` 不符；未换令牌 |
+| T-C-27 | 强制重置的落盘边界 | 段一：在坏档（或 Loaded）强制重置成功后（仅内存默认、未触发游戏保存），立刻强杀进程→重启载入同一测试槽，观察状态/是否仍需处理旧数据；段二：再执行一次重置成功后用 ESC 手动保存→等待 `Game Saved in Slot`→退出重启→重载 | 段一：重载为磁盘上重置前的旧状态（坏档则仍 `BadLocked`/旧原文；正常则旧值），证明重置（含双段快照）只写内存未落盘；磁盘存档不应出现快照键；段二：游戏保存后重载为 `Status=Loaded`、默认状态/`Dirty=false`/`RawTextPresence=ValueString`（不再坏档/旧值）；快照键若已随游戏保存写入磁盘，不影响状态读取（不误判坏档、不改变 `RawTextPresence`）；两段无异常 | 第一段重置/快照被持久化（说明未获准写盘）；第二段落盘后仍坏档/数值不是默认；快照键导致误判坏档；重载异常 |
+| T-C-28 | 强制重置后继续操作、修改后再重置（双段快照） | 接 T-C-23/24 成功后：用新令牌执行修改按钮（使 `Dirty=true`）+ 打印状态；再次连续两次点击重置（限时内）；随后检查日志中两段快照 | 修改正常（`Dirty=true`、不写存储）；再次重置成功：快照存储段=`value_string` 且为上次默认 JSON（存储中上次写入内容），内存段=`present` 且为含本次未保存修改的当前状态 JSON（两段内容不同、标签分明）；快照键更新、状态键再写默认 JSON、再次签发新令牌（旧新令牌依次失效）；重置后 `Dirty=false`、`RawText=默认 JSON`、`RawTextPresence=ValueString`；`Set` 仅快照+状态键；无异常/落盘声明错误 | 重置后修改/保存被拒或报错；再次重置未更新快照/两段混淆/未换令牌；状态或原文信息错误；发生额外写入 |
 | T-C-29 | 无本模组自动保存（结束一天） | 在测试槽（有磁盘基线）修改数值使 `Dirty=true` 但**不点** F9 保存；结束一天（游戏内结束一天按钮）等待流程结束与新一天；不点保存；退出重启并重载同一测试槽；另一次：先 F9 保存再结束一天，重载 | 第一次：结束日过程中游戏自身 `Game Saved in Slot` 只保存内存 modData（不含未 F9 保存的脏修改）；重载后仍为旧保存值，证明本模组未自动保存；无本模组 `TrySave`/状态键写入日志；第二次：F9 保存后结束一天，游戏保存覆盖内存 modData，重载读到新值；整个流程无 `[Plot Expansion]` 写入/Error；日志有 `OnEndDayButtonClick` 与游戏保存日志时序 | 第一次重载后出现脏修改（说明本模组在暗中自动保存）；第二次重载丢失已 F9 保存的值；结束一天出现本模组 Error/异常/钩子副作用；出现自动保存/探查日志（未获批时） |
 | T-C-30 | 新游戏覆盖旧会话 | 从已有数值的测试槽 A 返回主菜单 → 新建游戏（测试槽 C）；观察日志并打印状态；不修改任何值；退出后重新载入 A | C：`OnNewGameStarted` 新会话、默认状态、`runID=<empty>`→`InitialSave` 后首次操作重签；不读取 A 的键/状态；不写 A；返回 A 后 A 数值仍在；旧 A 令牌对 C 无效；A 的旧确认态对 C 无效 | C 出现 A 的数值；C 保存时改动 A 文件；`OnNewGameStarted` 未触发/读旧档；A 旧令牌或旧确认可用于 C |
 | T-C-31 | 两测试档切换/防串档 | 建测试槽 A、B；A 写入并保存数值 A（经 F9 + 游戏保存），B 写入并保存不同数值 B；记录 A 的令牌信息；回主菜单读 B；再回主菜单读 A；“打印服务状态与完整状态” | A 显示 A 值、B 显示 B 值；各自 `OnGameLoadedNormal` 触发新会话；A 加载后当前令牌与 B 时不同（代次递增）；切换期间无旧值写入对方（B 不出现 A 值，A 仍为 A 值）；`RawText` 各自正确；B 的重新读取只读 B 的内存 modData | A/B 串值；任一档出现另一档数值；旧令牌仍被接受；写操作落到错误槽；切换时出现异常 |
@@ -671,7 +729,7 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 
 | 批次 | 覆盖场景 |
 |---|---|
-| M1-C-1 | 离线回归 920 + 新增第 23 组（S-70–S-85）、第 24 组（S-90–S-97）、第 25 组（S-100–S-105）+ 两工程编译 |
+| M1-C-1 | 离线回归 920 + 新增第 23 组（S-70–S-89）、第 24 组（S-90–S-97）、第 25 组（S-100–S-105）+ 两工程编译 |
 | M1-C-2 | T-C-01～T-C-31（+ 可选 T-C-34）+ P-01～P-09 |
 | M1-C-3 | T-C-32、T-C-33（仅另行获批后） |
 | M1-C-4 | 文档一致性、test-log、还原最终核对、探查报告归档、M1 整体验收申请 |
@@ -697,17 +755,24 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 - 强制重置前记录原始 JSON、原状态、存档身份、操作时间和操作结果；重置目标为符合 `LunStateCodec` 的默认状态 JSON；成功后建立新有效会话令牌并可继续操作；失败不得假装成功、不得清除原始坏档数据或覆盖失败前数据；不得绕过 `LunStateCodec` 校验、不得暴露可修改的正式状态。
 - 正常 `Loaded` 状态强制重置时需先记录原始 JSON 快照；本次修订要求中的建议为“快照记录失败就拒绝执行”（以免好数据无恢复依据被覆盖）；本方案已采纳，并细化为 §3.3 的快照键写入 + 读回逐字符校验机制（该实现机制为小D技术建议，需 ChatGPT 审查确认）。
 - Dirty 状态下重新读取：明确只从当前 `PlayerStore.modData` 内存对象读取，不是从磁盘重新读取；按钮提示与日志不得误导玩家。
+- **审查 R1（对 rev2，已明确要求，rev3 落实）**：`BadLocked` 状态下 `RawText` 未必是可用原始 JSON（`Has` 抛异常、`Get` 抛异常时 `RawText=null` 且原文未成功读取）；`Has/Get` 读取异常导致的 `BadLocked` 必须先重新尝试读取当前状态键，只有成功确认键是否存在并成功取得原值（含成功读到 `null`）才允许继续快照与重置；重试仍失败则拒绝重置，保持 `BadLocked`、`RawText`/`RawTextPresence`、`LoadError`、`Dirty`、当前令牌，不写状态键；成功读到 `null` 须明确为“已确认读到 null”而非读取失败；快照 payload 必须区分键不存在/键存在值为 null/键存在为具体字符串；快照写入+读回校验仍是强制前置。D-C-2=B 不变：`Loaded` 与 `BadLocked` 均允许强制重置，此处是防止未知原始数据被错误覆盖。
+- **审查 R2（小D技术建议，非创作者决定，待审查确认）**：`Loaded + Dirty=true` 强制重置前同时记录原始存储 JSON 与当前内存状态经 `LunStateCodec` 校验序列化的 JSON，两份内容在快照中明确分段标记不得混淆（另含原状态、`Dirty`、存档身份、操作时间）；当前内存状态序列化失败则拒绝重置，不得静默丢弃无法记录的状态。
+- **审查 R3（已明确要求，rev3 落实）**：`OnGameLoadedNormal()` 不接收 `SaveSessionToken`；S-105 不得写成“传 null 令牌调用 `OnGameLoadedNormal()`”，改为分别测试无存档对象调用、`Shutdown` 后调用、F9 重读入口无有效会话令牌拒绝；上述失败路径不得写存储或错误建立新会话。
+- 审查 R4（同步要求）：上述修订须同步 §0、§2.4、§2.8–§2.10、§3.3、§3.7、§4、§5.1（S-70–S-89、S-100–S-105）、§5.3（T-C-23～T-C-28 等）、§6.2、风险清单与文档状态；三项创作者决定原样保留不变。
 
 ### 6.2 本次修订中采纳的小D技术建议（非创作者决定，需审查确认）
 
 | 编号 | 建议内容 | 理由 | 若审查不接受的替代 |
 |---|---|---|---|
-| S-C-1 | `TryForceReset` 快照键 `plot_expansion_lun:lun_state_v1_pre_reset_snapshot` + 固定前缀信封（含 null 标记）+ 写入后 `Get` 读回逐字符校验；失败即拒绝；成功后保留快照键 | 让“快照记录失败即拒绝”可判定（日志回调异常被吞无法作判据）；保留恢复依据；前缀避免 null/空串歧义 | 若不允许新增快照键：需重新设计可判定的快照，否则无法保证“失败拒绝”；不接受降级为仅打印日志 |
+| S-C-1 | `TryForceReset` 快照键 `plot_expansion_lun:lun_state_v1_pre_reset_snapshot` + 固定前缀信封 `M1C_PRE_RESET_SNAPSHOT_V1`：存储段三态（`absent`/`value_null`/`value_string` + UTF-8 Base64 原文）+ 内存状态段（`present`/`not_applicable` + 序列化 JSON Base64，R2）+ 元数据（UTC/原状态/`Dirty`/slot/runID/令牌代次）；写入后 `Get` 读回逐字符校验；失败即拒绝；成功后保留快照键 | 满足 R1 三态区分与 R2 双段不混淆要求；让“快照记录失败即拒绝”可判定（日志回调异常被吞无法作判据）；保留恢复依据；Base64 避免 null/空串/分隔符歧义 | 若不允许新增快照键：需重新设计可判定的快照，否则无法保证“失败拒绝”；不接受降级为仅打印日志；若审查不接受 R2 双段要求，需明确调整设计并同步测试/日志（当前按建议纳入） |
 | S-C-2 | `TryForceReset` 成功签发新令牌（`guard.BeginSession`）；`Dirty=false` 语义为“默认 JSON 已写入当前存档对象内存 `modData`” | 满足“成功后建立新的有效会话令牌”且保持服务单一会话语义；`Dirty` 与 `TrySave` 提交语义一致 | 若要求保留原令牌需创作者/审查明确修改；当前按修订要求换发 |
 | S-C-3 | 确认状态机抽为纯类 `Core/PanelActionConfirm.cs`（无游戏依赖，便于离线测试）；所有确认动作建议 15 秒窗口（D-C-3 待确认） | 让超时/绑定校验/取消可离线测试；不把确认逻辑混入服务 | 若不新增文件/配置：改为 `LunStateService.cs` 同文件独立类并保留测试；或接受仅实机覆盖（覆盖弱） |
 | S-C-4 | Dirty 重新读取确认通过后仍调用既有 `OnGameLoadedNormal()`；若内存 JSON 非法按既有语义进入 `BadLocked`（视为读取结果，不写存储） | 不新增旁路/不改变坏档锁定语义 | 若要求“读取到坏数据时保留旧状态/Dirty”，需另行设计独立读取方法并明确与坏档锁定关系 |
 | S-C-5 | 重置前快照读回校验；状态键写入沿用 `TrySave` 的“`Set` 未抛异常即视为内存写入”语义（不额外读回状态键） | 与既有持久化口径一致，不扩大改动 | 如审查要求状态键也读回校验，离线/实机测试与日志需同步扩展（R-18） |
 | S-C-6 | 探查报告依据结束一天后的 `Game Saved in Slot` 日志/界面证据区分正常与 Game Over；Game Over 分支若不安全构造则记未观察 | 钩子处理器无法预知分支；不造假、不破坏测试数据 | 若创作者/审查提供安全构造 Game Over 的明确方法，可纳入探查步骤 |
+| S-C-7 | `LunStateService` 新增只读 `RawTextPresence`（`LunRawTextPresence`：`Unknown`/`KeyAbsent`/`ValueNull`/`ValueString`）并在构造、`OnGameLoadedNormal`、`OnNewGameStarted`、`TrySave`、`TryForceReset`、`Shutdown` 全路径维护；`TryForceReset` 在 `Unknown` 时只读重试 `Has/Get` 确认三态 | R1 要求服务能区分“原文确实为 null”与“原文尚未成功读取”；避免仅靠 `RawText==null` 误判覆盖未知原文；不改变既有 `RawText`/状态语义 | 若审查不接受新增公开只读属性：仍需以等价内部状态实现 R1 判定（`TryForceReset` 内部可区分即可，必要时改为 `out` 参数返回 presence）；不得退回仅凭 `RawText==null` 判断 |
+| S-C-8 | 纯确认类提供无游戏依赖的入口令牌解析 helper（`TryResolveEntryToken(bool isActive, SaveSessionToken currentToken, out token, out error)`）；所有 F9 按钮（含重读/强制重置）调用服务前先经它校验，无活动/无令牌拒绝；每次点击重取 `CurrentToken` | 满足 R3“F9 重读按钮没有有效会话令牌时拒绝执行”的可离线测试覆盖；统一各按钮的最后防线 | 若不放入纯类：可放 `DebugPanel` 私有静态方法（离线不可测，需改为报告说明覆盖缺口）；不得在无令牌时仍调用 `OnGameLoadedNormal()` 或其他服务方法 |
+| S-C-9 | S-89 离线测试用测试程序专用反射把私有 `state` 替换为经 `LunStateCodec.TrySerialize` 必失败的对象，模拟内存状态序列化失败分支 | 生产路径在既有不变量下不易触发该防御分支；通过测试侧注入验证“失败拒绝、无写入、字段/令牌不变”，不暴露生产接口 | 若审查拒绝反射测试：需提供不暴露生产接口的等价测试接缝，或如实记录该防御分支的离线覆盖缺口（不得删除前置检查或静默改成仅日志） |
 
 ### 6.3 仍需创作者决定的事项（未决定前不实施对应项）
 
@@ -720,7 +785,9 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 | **D-C-7** | “注入坏档”测试载荷与按钮保留范围 | A. 固定非法值载荷 `{"schema":1,"favor":-1}` 一个按钮（校验失败路径）+ 两击确认；B. 同时提供语法坏 JSON（如截断）与未知字段两个按钮；C. 不提供按钮，改由外部改档测试 | **A**（覆盖“严格校验失败即锁定、保留原文”；语法/重复键/未知字段等已由离线 A 组覆盖；面板入口越少风险越小） | 决定测试分类按钮数、T-C-20 载荷与是否需要额外场景；M1-C-1 开工前需确认 |
 | **D-C-8** | 版本与收尾口径 | A. `manifest.xml` 保持 `0.1.0`（M1 整体验收后再议）；B. M1-C 部署后立即改版本号 | **A**（保持 0.1.0；版本号变更可能影响模组列表/信任记录，且非 M1-C 目标） | 决定是否改 `manifest.xml` 与模组列表中的版本显示；M1-C-1/M1-C-2 前确认 |
 
-（另有已由既有规则或本次创作者决定确定、不需要重新决定的事项：M1-C 使用独立测试存档并完整备份/还原/SHA256；不改原版游戏文件；不污染正式存档；不绕过服务；M2 禁止提前开发；不改 D-61/规则与真实 ID；`OnDisable` 不写档；坏档必须保留原文并禁止自动覆盖；`Loaded` 与 `BadLocked` 均可强制重置、目标默认 JSON；Dirty 重新读取需限时两次点击确认；夜切钩子仅只读探查、不实现自动保存。）
+（另有已由既有规则或本次创作者决定确定、不需要重新决定的事项：M1-C 使用独立测试存档并完整备份/还原/SHA256；不改原版游戏文件；不污染正式存档；不绕过服务；M2 禁止提前开发；不改 D-61/规则与真实 ID；`OnDisable` 不写档；坏档必须保留原文并禁止自动覆盖；`Loaded` 与 `BadLocked` 均可强制重置、目标默认 JSON；Dirty 重新读取需限时两次点击确认；夜切钩子仅只读探查、不实现自动保存；`BadLocked` 读取异常时先重试确认原始内容、失败拒绝，快照三态区分键不存在/成功读到 null/具体字符串（R1）；`OnGameLoadedNormal()` 无令牌参数、无有效会话时由面板入口拒绝（R3）。）
+
+> R2（`Dirty=true` 强制重置前同时记录存储原文段与内存状态段、内存序列化失败拒绝）为小D技术建议，列入 §6.2（S-C-1/S-C-7/S-C-9）待 ChatGPT 审查确认，**不是创作者决定**；若审查不采纳，须明确替代设计并同步全部章节与测试，不得默默省略。
 
 ---
 
@@ -737,6 +804,9 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 9. **强制重置会覆盖当前状态**：`Loaded` 下即使 `Dirty=false` 也会把有效状态替换为默认 JSON（以快照键+日志保留重置前原文）；`Loaded` 且 `Dirty=true` 会先放弃未保存修改（面板警告 + 两次确认）；仅应在测试/调试场景使用，日志须明示。
 10. **Dirty 重新读取仅读当前内存 `modData`**，不能读回磁盘上更早的存档；若需要磁盘级重载，必须退出重启/回主菜单重新读取 `save_<slot>.es3`。
 11. **探查报告不能替代自动保存验证**：即使探查确认触发规律，自动保存仍需独立设计（保存条件、Dirty、game over 分支、失败处理）与额外实机验证；本方案不预判结果。
+12. **`RawTextPresence` 为小D建议新增的只读标记**；若审查不批准该属性，仍须以等价内部状态区分三态并满足 R1，**不能退回仅靠 `RawText==null` 判定原文可用性**。重启/重新读档后该标记按服务读档路径重新建立（不持久化）。
+13. **`Has/Get` 读取异常（`Unknown` 重试）与成功读到 `null`（`ValueNull`）的 `BadLocked` 在实机无法安全构造**（不改游戏文件/不注入底层字典异常）；由离线 S-86–S-88 覆盖；实机只验证可构造的 `value_string`/`absent` 等原文状态与双段快照日志，报告必须如实区分，不得写成实机通过。
+14. **R2 双段内存状态快照为小D技术建议（待审查确认）**；其“内存状态序列化失败拒绝”分支由离线 S-89 以测试程序反射注入模拟（不暴露生产接口）；若审查不接受该建议或测试手段，须在审查记录中明确调整并同步方案/日志/测试，不得静默遗漏。
 
 ---
 
@@ -749,7 +819,8 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 | `Assembly-CSharp.dll` 的 `ModHelper`、`CustomUIDebugPanel`、`DevTools` | 只读反编译（ilspycmd） | F9 API 签名、分类/面板/按钮/异常/卸载/启用条件 |
 | `Assembly-CSharp.dll` 的 `ModHook`、`PlayerStore`、`StoreStation`、`SaveFiles`、`AutosaveHelper`、`EndOfDayUIManager`、`EscapeUIManager`、`EmporiumEntry`、`NewGameData` | 只读反编译 + IL 调用者扫描 | 生命周期顺序、存档/手动保存/自动保存路径、`EndNight`/`OnHandlingNightlyServicesLate` 时点、`SaveFiles` 路径 |
 | 游戏根目录 `dev.txt`、`Mods\PlotExpansion\PlotExpansion.dll`；存档目录列表 | 只读检查/哈希 | 开发工具启用状态、部署 DLL 哈希、备份目录范围 |
-| 创作者 2026-12-26 对 M1-C 方案的决定与修订要求 | 对话记录（原样记录于 §6.1） | D-C-1=B、D-C-2=B、Dirty 重新读取=B 及只读探查/快照/确认等设计约束 |
+| 创作者 2026-12-26 对 M1-C 方案的决定与修订要求；2026-12-26 对 rev2 的审查意见 R1–R4 | 对话记录（决定原样记录于 §6.1；审查要求见 §6.1 与 §6.2） | D-C-1=B、D-C-2=B、Dirty 重新读取=B；R1 原始 JSON 可用性/重试、R2 双段内存快照（小D建议）、R3 S-105 修正、R4 全文同步 |
+| 当前代码 `src/PlotExpansion/LunStateService.cs`（`fe04d4f`）的 `OnGameLoadedNormal`/`OnNewGameStarted`/`TrySave`/`Shutdown` | 直接阅读（只读） | `Has/Get` 异常、`Get` 返回 null、非法串、无 store、`Shutdown` 后各路径现状与 `RawText` 歧义（§2.8 第 14–16 条）；`OnGameLoadedNormal()` 无参数 |
 | 工作区 `.workbuddy/tmp` 下的只读取证脚本与反编译临时文件 | 前期创建的调查辅助，不纳入仓库 | 仅作调查辅助，不提交 |
 
 **声明**：本轮为纯文档修订，没有编译、运行测试、修改 `.cs`/`.csproj`/`manifest.xml`、修改游戏目录或存档目录内容，也没有启动游戏；只更新了本方案文档及必要的交接/变更记录。
@@ -758,7 +829,7 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 
 ## 9. 文档状态与后续
 
-- 本文档为 M1-C **实施前方案 rev2**，已记录创作者 2026-12-26 的三项决定（原样见 §6.1）；其余待定项（D-C-3～D-C-8）仍待创作者裁定；文中实现细节、快照机制、按钮文案、分批与测试均为小D技术建议，需经 ChatGPT 审查与创作者批准，不构成已确认决定或编码授权。
+- 本文档为 M1-C **实施前方案 rev3**，已记录创作者 2026-12-26 的三项决定（原样见 §6.1）并落实审查修订 R1–R4（`BadLocked` 原始 JSON 可用性与读取异常重试、`Dirty=true` 双段内存快照（R2 为小D建议）、S-105 无参/入口拒绝修正、全文同步）；其余待定项（D-C-3～D-C-8）仍待创作者裁定；文中实现细节、快照机制、`RawTextPresence`、按钮文案、分批与测试均为小D技术建议，需经 ChatGPT 审查与创作者批准，不构成已确认决定或编码授权。
 - 在获得 ChatGPT 方案审查通过及创作者明确批准之前：**不开始 M1-C 编码、不部署、不启动游戏、不接触存档、不订阅夜切钩子、不实现自动保存**。
 - 本次只批准“只读探查设计”（设计层面）；M1-C-3 的代码/订阅/实机执行须待 M1-C-2 通过并另行明确批准。
-- 获批后按 §4 的 M1-C-1 起步（仅代码与离线测试），开始前再向创作者汇报一次准备步骤并确认 D-C-3/D-C-6/D-C-7/D-C-8 等影响实现的待定项。
+- 获批后按 §4 的 M1-C-1 起步（仅代码与离线测试），开始前再向创作者汇报一次准备步骤并确认 D-C-3/D-C-6/D-C-7/D-C-8 等影响实现的待定项，以及 R2 双段快照/`RawTextPresence`/入口令牌 helper 等小D建议是否被接受。

@@ -7,6 +7,17 @@
 
 ---
 
+## [0.1.0 · M1 · code · m1-b-3-rev2] · 2026-12-25 · M1-B-3 二次审查修订：消除 TryMutate 提交对象引用泄漏（离线编译 + 测试通过；未部署、未实机；等待审查验收）
+
+- **状态记录**：M1-B-1（`1cfa80d`）与 M1-B-2（`15056b7`）**已由创作者验收**；M1-B-3（原提交 `7611fc7` + 审查修订 `d1a63bd` + 本次二次修订 `74598d3`）**等待代码审查和创作者验收**；M1-C 尚未开始。
+- **问题与修复**：按对 `d1a63bd` 的审查意见，`TryMutate` 原先在完整校验通过后直接执行 `state = working`；外部 `Action<LunState> mutate` 委托可保存传入的 `working` 引用（或其嵌套对象/集合引用），并在成功后继续修改正式状态，绕过完整校验与 `Dirty` 标记。修改 `src/PlotExpansion/LunStateService.cs`：保留克隆→委托修改→完整校验流程；校验通过后经 `LunStateCodec.TryDeserialize(validatedJson, ...)` **再创建独立提交对象**，再把该提交对象赋给正式 `state`；失败回滚、`Dirty`、日志与事务语义不变。未改 `LunRules.cs`、`LunState.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`Main.cs`。
+- **测试**：`tests/PlotExpansion.Tests/Program.cs` 保留全部原有 909 条断言，新增第 21 组 `TestServiceMutateReferenceLeak`（S-50–S-53）5 条：委托保存 `working` 与嵌套 `Visit`/`Opps`/`Opp`/`StashDeliveries`/`PendingReport` 引用；成功后经 `TryCopyState` 确认提交；继续修改这些引用后正式状态完全不变、`Dirty` 与存储写入次数符合预期；`TrySave` 写入提交对象内容；校验失败回滚路径同样隔离。
+- **验证结果**：MOD 与测试工程编译 **0 警告 0 错误**；离线测试 **PASS 914 / FAIL 0**（原 401 + A 286 + G 102 + S 115）；未部署、未启动游戏、未接触真实存档；真实存档、生命周期钩子与磁盘持久化仍未实机验证（M1-C）。
+- **提交**：代码/测试/报告 `74598d395473bdd510a175efc38d2cc74b027afd`（`74598d3`）；文档同步提交 SHA 见 Git 历史。
+- **后续**：待 ChatGPT 代码审查与创作者验收；通过后再由创作者决定是否进入 M1-C。
+
+---
+
 ## [0.1.0 · M1 · code · m1-b-3-rev] · 2026-12-25 · M1-B-3 审查修订：删除公开 State 属性，正式状态仅经 TryCopyState 副本读取 / TryMutate 修改（离线编译 + 测试通过；未部署、未实机；等待审查验收）
 
 - **状态记录**：M1-B-1（`1cfa80d`）与 M1-B-2（`15056b7`）**已由创作者验收**；M1-B-3（原提交 `7611fc7` + 本次审查修订）**等待代码审查和验收**；M1-C 尚未开始。

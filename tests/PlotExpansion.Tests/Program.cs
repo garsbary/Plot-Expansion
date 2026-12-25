@@ -27,8 +27,8 @@ namespace PlotExpansion.Tests
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
-            Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1 + M1-B-2 离线单元测试（规则 + JSON 编解码 + 会话守卫）");
-            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs");
+            Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1/2/3 离线单元测试（规则 + JSON 编解码 + 会话守卫 + 状态服务）");
+            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、LunStateService.cs");
             Console.WriteLine("测试工程：tests/PlotExpansion.Tests（net10.0，不依赖游戏运行，不读写存档；仅引游戏自带 Newtonsoft.Json.dll 到测试 bin）");
             Console.WriteLine("格式：[PASS/FAIL] 场景（输入） | 期望=... 实际=...");
             Console.WriteLine();
@@ -56,6 +56,10 @@ namespace PlotExpansion.Tests
             TestSessionGuardTokenElementFailures();
             TestSessionGuardEmptyRunIdAndStoreTransitions();
             TestSessionGuardDelayedCallbacksAndRepeatedEvents();
+            TestServiceLoadAndBadLockProtection();
+            TestServiceSaveAndTransactionalMutate();
+            TestServiceSessionIsolationAndShutdown();
+            TestServiceModIsolationSimulation();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -2019,6 +2023,531 @@ namespace PlotExpansion.Tests
             reasons.Add(ValidateReason(repeat, r3, repeatStore, "other-run"));
             Check("G-12 七类拒绝原因互相区分且非空", 7, reasons.Count);
             Check("G-12 拒绝原因不含空串", false, reasons.Contains(""));
+        }
+
+        // ───────────────────────── M1-B-3：状态服务（注入 FakeSaveBackend，离线测试，不接触真实存档） ─────────────────────────
+
+        private sealed class FakeSaveBackend : ISaveBackend
+        {
+            private readonly Dictionary<string, string> memory = new Dictionary<string, string>(StringComparer.Ordinal);
+            private readonly Dictionary<string, string> disk = new Dictionary<string, string>(StringComparer.Ordinal);
+
+            public int HasCalls;
+            public int GetCalls;
+            public int SetCalls;
+            public bool ThrowOnHas;
+            public bool ThrowOnGet;
+            public bool ThrowOnSet;
+            public string LastSetNs;
+            public string LastSetKey;
+            public string LastSetValue;
+
+            public bool Has(string ns, string key)
+            {
+                HasCalls++;
+                if (ThrowOnHas)
+                {
+                    throw new InvalidOperationException("fake Has failure");
+                }
+
+                return memory.ContainsKey(ns + ":" + key);
+            }
+
+            public string Get(string ns, string key)
+            {
+                GetCalls++;
+                if (ThrowOnGet)
+                {
+                    throw new InvalidOperationException("fake Get failure");
+                }
+
+                string value;
+                return memory.TryGetValue(ns + ":" + key, out value) ? value : null;
+            }
+
+            public void Set(string ns, string key, string value)
+            {
+                SetCalls++;
+                LastSetNs = ns;
+                LastSetKey = key;
+                LastSetValue = value;
+                if (ThrowOnSet)
+                {
+                    throw new InvalidOperationException("fake Set failure");
+                }
+
+                // 模拟 ModHelper.SetModData：value ?? ""，仅写当前存档对象内存字典，不触碰磁盘快照。
+                memory[ns + ":" + key] = value ?? string.Empty;
+            }
+
+            public void Seed(string ns, string key, string value)
+            {
+                string composite = ns + ":" + key;
+                memory[composite] = value;
+                disk[composite] = value;
+            }
+
+            public void CommitToDisk()
+            {
+                disk.Clear();
+                foreach (KeyValuePair<string, string> pair in memory)
+                {
+                    disk[pair.Key] = pair.Value;
+                }
+            }
+
+            public bool MemoryHas(string ns, string key)
+            {
+                return memory.ContainsKey(ns + ":" + key);
+            }
+
+            public string MemoryGet(string ns, string key)
+            {
+                string value;
+                return memory.TryGetValue(ns + ":" + key, out value) ? value : null;
+            }
+
+            public bool DiskHas(string ns, string key)
+            {
+                return disk.ContainsKey(ns + ":" + key);
+            }
+
+            public string DiskGet(string ns, string key)
+            {
+                string value;
+                return disk.TryGetValue(ns + ":" + key, out value) ? value : null;
+            }
+
+            public int DiskCount
+            {
+                get { return disk.Count; }
+            }
+        }
+
+        private sealed class ServiceContext
+        {
+            public readonly FakeSaveBackend Backend = new FakeSaveBackend();
+            public GuardFakeStore Store;
+            public readonly List<string> Infos = new List<string>();
+            public readonly List<string> Warnings = new List<string>();
+            public readonly List<string> Errors = new List<string>();
+
+            public LunStateService CreateService()
+            {
+                return new LunStateService(
+                    Backend,
+                    () => Store,
+                    s => ((GuardFakeStore)s).RunId,
+                    s => ((GuardFakeStore)s).SlotId,
+                    Infos.Add,
+                    Warnings.Add,
+                    Errors.Add);
+            }
+
+            public string AllLogs()
+            {
+                return string.Join("\n", Infos) + "\n" + string.Join("\n", Warnings) + "\n" + string.Join("\n", Errors);
+            }
+        }
+
+        private static void TestServiceLoadAndBadLockProtection()
+        {
+            Section("16. 状态服务：读档、坏档锁定、异常与无重置入口（B-01–B-06、C-12 读档部分）");
+
+            Check("S-01 存储命名常量", "plot_expansion_lun|lun_state_v1", LunStateService.ModDataNamespace + "|" + LunStateService.StateKey);
+
+            ServiceContext ctx = new ServiceContext();
+            ctx.Store = new GuardFakeStore { RunId = "run-a", SlotId = 1 };
+            LunStateService svc = ctx.CreateService();
+            Check("S-01 构造后 Status=NotLoaded", LunStateLoadStatus.NotLoaded, svc.Status);
+            Check("S-01 构造后 State=null", true, svc.State == null);
+            Check("S-01 构造后 CurrentToken=null", true, svc.CurrentToken == null);
+            Check("S-01 构造后 IsActive=true", true, svc.IsActive);
+
+            svc.OnGameLoadedNormal();
+            Check("S-01 无键读档 → Loaded", LunStateLoadStatus.Loaded, svc.Status);
+            Check("S-01 无键读档 → 内存默认状态 schema=1/favor=0/exposure=0", "1|0|0.0", svc.State.Schema + "|" + svc.State.Favor + "|" + Fmt(svc.State.Exposure));
+            Check("S-01 无键读档 → IsDirty=false、RawText=null、LoadError=null", "False|True|True", svc.IsDirty + "|" + (svc.RawText == null) + "|" + (svc.LoadError == null));
+            Check("S-01 无键读档不写回（Set=0/Get=0/Has=1）", "0|0|1", ctx.Backend.SetCalls + "|" + ctx.Backend.GetCalls + "|" + ctx.Backend.HasCalls);
+            Check("S-01 无键读档签发有效令牌", "True|True", (svc.CurrentToken != null) + "|" + svc.IsTokenCurrent(svc.CurrentToken));
+
+            // 已有合法数据读档（种子 JSON 由 codec 生成）
+            LunState seedState = new LunState { Favor = 42, Exposure = 7.5, LowPotencyFeedbackPending = true };
+            string seedJson;
+            string seedErr;
+            LunStateCodec.TrySerialize(seedState, out seedJson, out seedErr);
+            ServiceContext ctxOk = new ServiceContext();
+            ctxOk.Store = new GuardFakeStore { RunId = "run-ok", SlotId = 2 };
+            ctxOk.Backend.Seed(LunStateService.ModDataNamespace, LunStateService.StateKey, seedJson);
+            LunStateService svcOk = ctxOk.CreateService();
+            svcOk.OnGameLoadedNormal();
+            Check("S-02 合法数据读档 → Loaded 且字段一致", "Loaded|42|7.5|True", svcOk.Status + "|" + svcOk.State.Favor + "|" + Fmt(svcOk.State.Exposure) + "|" + svcOk.State.LowPotencyFeedbackPending);
+            Check("S-02 合法数据读档 → RawText 与原文一致、IsDirty=false", "True|False", (svcOk.RawText == seedJson) + "|" + svcOk.IsDirty);
+            Check("S-02 合法数据读档不写回（Set=0）", 0, ctxOk.Backend.SetCalls);
+            Check("S-02 合法数据读档令牌有效", true, svcOk.IsTokenCurrent(svcOk.CurrentToken));
+
+            // 多种坏输入：全部进入 BadLocked、State=null、RawText 逐字符保留、无 Set、TrySave 拒绝
+            string[] badInputs =
+            {
+                "{\"favor\":1,\"favor\":2}",
+                "{\"favor\":1,\"unknown\":2}",
+                "{\"favor\":101}",
+                "{\"schema\":2}",
+                "[1]",
+                "{\"favor\":"
+            };
+            for (int i = 0; i < badInputs.Length; i++)
+            {
+                string bad = badInputs[i];
+                ServiceContext badCtx = new ServiceContext();
+                badCtx.Store = new GuardFakeStore { RunId = "run-bad-" + i, SlotId = i };
+                badCtx.Backend.Seed(LunStateService.ModDataNamespace, LunStateService.StateKey, bad);
+                LunStateService badSvc = badCtx.CreateService();
+                badSvc.OnGameLoadedNormal();
+                string badErr = null;
+                bool badSaveOk = badSvc.TrySave(badSvc.CurrentToken, out badErr);
+                Check("S-03 坏输入[" + i + "] → BadLocked 且 State=null", "BadLocked|True", badSvc.Status + "|" + (badSvc.State == null));
+                Check("S-03 坏输入[" + i + "] → RawText 逐字符保留", true, string.Equals(badSvc.RawText, bad, StringComparison.Ordinal));
+                Check("S-03 坏输入[" + i + "] → LoadError 非空、TrySave 拒绝、Set=0", "True|False|0", (!string.IsNullOrEmpty(badSvc.LoadError)) + "|" + badSaveOk + "|" + badCtx.Backend.SetCalls);
+            }
+
+            // B-02 / B-04 坏档锁定后的反复保存与重复读档
+            ServiceContext ctxBad = new ServiceContext();
+            ctxBad.Store = new GuardFakeStore { RunId = "run-lock", SlotId = 3 };
+            string badJson = "{\"visit\":{\"day\":1,\"day\":2}}";
+            ctxBad.Backend.Seed(LunStateService.ModDataNamespace, LunStateService.StateKey, badJson);
+            LunStateService svcBad = ctxBad.CreateService();
+            svcBad.OnGameLoadedNormal();
+            SaveSessionToken lockedToken = svcBad.CurrentToken;
+            string lockErr = null;
+            bool lockSave1 = svcBad.TrySave(lockedToken, out lockErr);
+            bool lockSave2 = svcBad.TrySave(lockedToken, out lockErr);
+            LunState lockCopy;
+            bool lockMutate = svcBad.TryMutate(lockedToken, s => s.Favor = 1, out lockErr);
+            bool lockCopyOk = svcBad.TryCopyState(lockedToken, out lockCopy, out lockErr);
+            Check("S-04 坏档锁定：State=null、RawText 原文、LoadError 非空", "True|True|True", (svcBad.State == null) + "|" + string.Equals(svcBad.RawText, badJson, StringComparison.Ordinal) + "|" + (!string.IsNullOrEmpty(svcBad.LoadError)));
+            Check("S-04 坏档锁定：TrySave 多次均拒绝", "False|False", lockSave1 + "|" + lockSave2);
+            Check("S-04 坏档锁定：TryMutate 拒绝且 TryCopyState 拒绝（副本 null）", "False|False|True", lockMutate + "|" + lockCopyOk + "|" + (lockCopy == null));
+            Check("S-04 坏档锁定后无写入且原文不变", "0|True", ctxBad.Backend.SetCalls + "|" + string.Equals(ctxBad.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.StateKey), badJson, StringComparison.Ordinal));
+
+            svcBad.OnGameLoadedNormal();
+            bool lockSaveNew = svcBad.TrySave(svcBad.CurrentToken, out lockErr);
+            Check("S-04 再次读档仍 BadLocked 且原文保留", "BadLocked|True", svcBad.Status + "|" + string.Equals(svcBad.RawText, badJson, StringComparison.Ordinal));
+            Check("S-04 再次读档后新令牌 TrySave 仍拒绝、Set=0", "False|0", lockSaveNew + "|" + ctxBad.Backend.SetCalls);
+
+            // B-03 backend.Has / Get 抛异常 → 内部捕获、锁定、不写
+            ServiceContext ctxThrowHas = new ServiceContext();
+            ctxThrowHas.Store = new GuardFakeStore { RunId = "run-throw-has", SlotId = 4 };
+            ctxThrowHas.Backend.ThrowOnHas = true;
+            LunStateService svcThrowHas = ctxThrowHas.CreateService();
+            svcThrowHas.OnGameLoadedNormal();
+            string throwHasErr = null;
+            bool throwHasSave = svcThrowHas.TrySave(svcThrowHas.CurrentToken, out throwHasErr);
+            Check("S-05 Has 抛异常 → BadLocked、State=null、错误日志非空", "BadLocked|True|True", svcThrowHas.Status + "|" + (svcThrowHas.State == null) + "|" + (ctxThrowHas.Errors.Count > 0));
+            Check("S-05 Has 异常后 TrySave 拒绝、Set=0", "False|0", throwHasSave + "|" + ctxThrowHas.Backend.SetCalls);
+
+            ServiceContext ctxThrowGet = new ServiceContext();
+            ctxThrowGet.Store = new GuardFakeStore { RunId = "run-throw-get", SlotId = 5 };
+            ctxThrowGet.Backend.Seed(LunStateService.ModDataNamespace, LunStateService.StateKey, "{}");
+            ctxThrowGet.Backend.ThrowOnGet = true;
+            LunStateService svcThrowGet = ctxThrowGet.CreateService();
+            svcThrowGet.OnGameLoadedNormal();
+            string throwGetErr = null;
+            bool throwGetSave = svcThrowGet.TrySave(svcThrowGet.CurrentToken, out throwGetErr);
+            Check("S-05 Get 抛异常 → BadLocked、State=null、错误日志非空", "BadLocked|True|True", svcThrowGet.Status + "|" + (svcThrowGet.State == null) + "|" + (ctxThrowGet.Errors.Count > 0));
+            Check("S-05 Get 异常后 TrySave 拒绝、Set=0、原文仍为 {}", "False|0|{}", throwGetSave + "|" + ctxThrowGet.Backend.SetCalls + "|" + ctxThrowGet.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.StateKey));
+
+            // B-05 无任何公开重置/清除/强制覆盖入口（M1-C 才允许带二次确认的强制重置）
+            MethodInfo[] publicMethods = typeof(LunStateService).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly);
+            bool hasResetLike = false;
+            string suspicious = "";
+            foreach (MethodInfo method in publicMethods)
+            {
+                string name = method.Name;
+                if (name.IndexOf("Reset", StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Clear", StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Force", StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Delete", StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Overwrite", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    hasResetLike = true;
+                    suspicious += name + ",";
+                }
+            }
+
+            Check("S-06 无公开 Reset/Clear/Force/Delete/Overwrite 入口", "False|", hasResetLike + "|" + suspicious);
+
+            // C-12 未进档 / 主菜单：所有入口安全返回，backend 零调用
+            ServiceContext ctxNoStore = new ServiceContext();
+            ctxNoStore.Store = null;
+            LunStateService svcNoStore = ctxNoStore.CreateService();
+            svcNoStore.OnGameLoadedNormal();
+            svcNoStore.OnNewGameStarted("start");
+            string noStoreErr = null;
+            LunState noStoreCopy;
+            bool noStoreSave = svcNoStore.TrySave(null, out noStoreErr);
+            bool noStoreMutate = svcNoStore.TryMutate(null, s => s.Favor = 1, out noStoreErr);
+            bool noStoreCopyOk = svcNoStore.TryCopyState(null, out noStoreCopy, out noStoreErr);
+            Check("S-07 未进档：通知被安全忽略（NotLoaded/State=null/警告>=2）", "NotLoaded|True|True", svcNoStore.Status + "|" + (svcNoStore.State == null) + "|" + (ctxNoStore.Warnings.Count >= 2));
+            Check("S-07 未进档：backend 零调用（Has=0/Get=0/Set=0）", "0|0|0", ctxNoStore.Backend.HasCalls + "|" + ctxNoStore.Backend.GetCalls + "|" + ctxNoStore.Backend.SetCalls);
+            Check("S-07 未进档：TrySave/TryMutate/TryCopyState 均拒绝且无写入", "False|False|False|0", noStoreSave + "|" + noStoreMutate + "|" + noStoreCopyOk + "|" + ctxNoStore.Backend.SetCalls);
+        }
+
+        private static void TestServiceSaveAndTransactionalMutate()
+        {
+            Section("17. 状态服务：事务式修改、只读副本、保存与持久化口径（C-01/C-09/C-10/C-11/C-14、B-06）");
+
+            ServiceContext ctx = new ServiceContext();
+            ctx.Store = new GuardFakeStore { RunId = "run-save", SlotId = 4 };
+            LunStateService svc = ctx.CreateService();
+            svc.OnGameLoadedNormal();
+            SaveSessionToken token = svc.CurrentToken;
+            string err = null;
+
+            // C-09 事务式回滚：委托异常
+            bool throwMutateOk = svc.TryMutate(token, s => { throw new InvalidOperationException("boom"); }, out err);
+            Check("S-10 委托抛异常 → TryMutate=false", false, throwMutateOk);
+            Check("S-10 异常后原状态不变（favor=0、Dirty=false、Set=0）", "0|False|0", svc.State.Favor + "|" + svc.IsDirty + "|" + ctx.Backend.SetCalls);
+
+            // C-09 事务式回滚：超范围
+            bool rangeMutateOk = svc.TryMutate(token, s => s.Favor = 101, out err);
+            Check("S-10 favor=101 → TryMutate=false", false, rangeMutateOk);
+            Check("S-10 校验失败后 favor 仍 0、Dirty=false", "0|False", svc.State.Favor + "|" + svc.IsDirty);
+
+            // C-09 事务式回滚：部分字段合法、部分非法（exposure 步长 0.3）
+            bool partialMutateOk = svc.TryMutate(token, s => { s.Favor = 30; s.Exposure = 0.3; }, out err);
+            Check("S-10 部分修改 favor=30 + exposure=0.3 → TryMutate=false", false, partialMutateOk);
+            Check("S-10 整体回滚：favor=0、exposure=0、Dirty=false", "0|0.0|False", svc.State.Favor + "|" + Fmt(svc.State.Exposure) + "|" + svc.IsDirty);
+
+            // C-09 事务式回滚：非法枚举 / 重复 ID
+            bool enumMutateOk = svc.TryMutate(token, s => s.Opps[0].State = "unknown", out err);
+            Check("S-10 opps[0].state=unknown → TryMutate=false 且原值仍 locked", "False|locked", enumMutateOk + "|" + svc.State.Opps[0].State);
+            bool dupMutateOk = svc.TryMutate(token, s => s.Visit = new VisitSnapshot { Day = 1, Kind = "k", Phase = "", ReductionItemIds = new List<string> { "a", "a" } }, out err);
+            Check("S-10 重复 reductionItemIds → TryMutate=false 且 Visit 仍 null", "False|True", dupMutateOk + "|" + (svc.State.Visit == null));
+            bool deltaMutateOk = svc.TryMutate(token, s => s.PendingAddictionDelta = 99, out err);
+            Check("S-10 pendingAddictionDelta=99 → TryMutate=false 且仍 0", "False|0", deltaMutateOk + "|" + svc.State.PendingAddictionDelta);
+
+            // C-10 / C-01 事务式成功
+            bool goodMutateOk = svc.TryMutate(token, s =>
+            {
+                s.Favor = 55;
+                s.Exposure = 12.5;
+                s.LowPotencyFeedbackPending = true;
+                s.PendingAddictionDelta = 3;
+                s.Visit = new VisitSnapshot
+                {
+                    Day = 3,
+                    Kind = "buy",
+                    Phase = "buy",
+                    PurchaseAddiction = true,
+                    ContrabandAddiction = true,
+                    OverturnAddiction = true,
+                    ReductionItemIds = new List<string> { "black_injector" }
+                };
+            }, out err);
+            Check("S-11 事务式 TryMutate 成功", true, goodMutateOk);
+            Check("S-11 成功后才替换：Dirty=true、字段生效、尚未写存储（Set=0）", "True|55|12.5|True|3|1|0", svc.IsDirty + "|" + svc.State.Favor + "|" + Fmt(svc.State.Exposure) + "|" + svc.State.LowPotencyFeedbackPending + "|" + svc.State.PendingAddictionDelta + "|" + svc.State.Visit.ReductionItemIds.Count + "|" + ctx.Backend.SetCalls);
+
+            // C-11 只读副本
+            LunState copy;
+            bool copyOk = svc.TryCopyState(token, out copy, out err);
+            Check("S-12 TryCopyState 成功且副本非空", "True|True", copyOk + "|" + (copy != null));
+            Check("S-12 副本字段与正式状态一致", "55|12.5|3|black_injector", copy.Favor + "|" + Fmt(copy.Exposure) + "|" + copy.PendingAddictionDelta + "|" + string.Join(",", copy.Visit.ReductionItemIds));
+            copy.Favor = 1;
+            copy.Visit.ReductionItemIds.Add("extra");
+            copy.Opps[0].State = OpportunityStates.Done;
+            Check("S-12 修改副本不影响正式状态", "55|1|locked|True", svc.State.Favor + "|" + svc.State.Visit.ReductionItemIds.Count + "|" + svc.State.Opps[0].State + "|" + svc.IsDirty);
+
+            // C-14 持久化口径：内存 modData 写入 vs 模拟磁盘快照
+            ctx.Backend.CommitToDisk(); // 磁盘快照先同步到写入前（无本 MOD 键）
+            bool saveOk = svc.TrySave(token, out err);
+            string memoryJson = ctx.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.StateKey);
+            Check("S-13 (C-01) TrySave 成功", true, saveOk);
+            Check("S-13 (C-14) TrySave 后 Dirty=false 且 RawText=写入的 JSON", "False|True", svc.IsDirty + "|" + (svc.RawText == memoryJson));
+            Check("S-13 (C-14) Set 调用恰 1 次且键为 plot_expansion_lun / lun_state_v1", "1|plot_expansion_lun|lun_state_v1", ctx.Backend.SetCalls + "|" + ctx.Backend.LastSetNs + "|" + ctx.Backend.LastSetKey);
+            Check("S-13 (C-14) 写入后内存 modData 含 JSON、模拟磁盘快照仍无该键（未落盘）", "True|False|0", ctx.Backend.MemoryHas(LunStateService.ModDataNamespace, LunStateService.StateKey) + "|" + ctx.Backend.DiskHas(LunStateService.ModDataNamespace, LunStateService.StateKey) + "|" + ctx.Backend.DiskCount);
+
+            string logs = ctx.AllLogs();
+            Check("S-13 (C-14) 日志声明“已写入当前存档对象（内存 modData）”", true, logs.Contains("已写入当前存档对象（内存 modData）"));
+            Check("S-13 (C-14) 日志声明“待游戏保存流程落盘”", true, logs.Contains("待游戏保存流程落盘"));
+            Check("S-13 (C-14) 日志不含“已保存到磁盘/落盘成功/持久化已验证/已持久化”", false, logs.Contains("已保存到磁盘") || logs.Contains("落盘成功") || logs.Contains("持久化已验证") || logs.Contains("已持久化"));
+
+            LunState memoryState;
+            string memoryErr;
+            bool memoryReadOk = LunStateCodec.TryDeserialize(memoryJson, out memoryState, out memoryErr);
+            Check("S-13 (C-14) 内存 JSON 可被 codec 读回且字段一致", "True|55|3|True", memoryReadOk + "|" + memoryState.Favor + "|" + memoryState.PendingAddictionDelta + "|" + memoryState.LowPotencyFeedbackPending);
+
+            // B-06 Set 抛异常：TrySave=false、RawText 不变、Dirty 保持、内存仍旧 JSON
+            bool dirtyMutateOk = svc.TryMutate(token, s => s.Favor = 60, out err);
+            string rawBeforeFail = svc.RawText;
+            int setBeforeFail = ctx.Backend.SetCalls;
+            ctx.Backend.ThrowOnSet = true;
+            bool failedSave = svc.TrySave(token, out err);
+            ctx.Backend.ThrowOnSet = false;
+            Check("S-14 (B-06) 修改 favor=60 后 Set 抛异常 → TrySave=false", "True|False", dirtyMutateOk + "|" + failedSave);
+            Check("S-14 (B-06) 异常后 RawText 不变、Dirty 保持 true", "True|True", (svc.RawText == rawBeforeFail) + "|" + svc.IsDirty);
+            Check("S-14 (B-06) 异常后内存仍旧 JSON（favor=55 未覆盖为 60）", "True|True", (memoryJson == ctx.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.StateKey)) + "|" + (!ctx.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.StateKey).Contains("\"favor\":60")));
+            Check("S-14 (B-06) Set 尝试次数 +1 且记录错误日志", "True|True", (ctx.Backend.SetCalls == setBeforeFail + 1) + "|" + (ctx.Errors.Count > 0));
+            bool retrySave = svc.TrySave(token, out err);
+            Check("S-14 (B-06) 恢复后再次 TrySave 成功、Dirty=false", "True|False", retrySave + "|" + svc.IsDirty);
+
+            // 新服务实例从同一 backend 内存读回
+            LunStateService svcReload = new LunStateService(
+                ctx.Backend,
+                () => ctx.Store,
+                s => ((GuardFakeStore)s).RunId,
+                s => ((GuardFakeStore)s).SlotId,
+                ctx.Infos.Add,
+                ctx.Warnings.Add,
+                ctx.Errors.Add);
+            svcReload.OnGameLoadedNormal();
+            Check("S-15 新服务实例读回刚写入的 JSON（favor=60、Loaded、非脏）", "Loaded|60|False", svcReload.Status + "|" + svcReload.State.Favor + "|" + svcReload.IsDirty);
+            Check("S-15 新服务实例签发新令牌且不与旧服务令牌互通", "True|True", (svcReload.CurrentToken != null) + "|" + (!ReferenceEquals(svcReload.CurrentToken, token)));
+        }
+
+        private static void TestServiceSessionIsolationAndShutdown()
+        {
+            Section("18. 状态服务：令牌失效、换档、新游戏空 runID、停用与重复事件（C-02–C-08、C-12 保存部分、C-13）");
+
+            ServiceContext ctx = new ServiceContext();
+            ctx.Store = new GuardFakeStore { RunId = "run-a", SlotId = 1 };
+            LunStateService svc = ctx.CreateService();
+            svc.OnGameLoadedNormal();
+            SaveSessionToken tokenA = svc.CurrentToken;
+            string err = null;
+            svc.TryMutate(tokenA, s => s.Favor = 11, out err);
+
+            // C-02 无效令牌
+            SaveSessionToken forgedGen = new SaveSessionToken(tokenA.Generation + 1, tokenA.RunId, tokenA.SlotId, tokenA.Store);
+            string forgedErr = null;
+            bool forgedMutate = svc.TryMutate(forgedGen, s => s.Favor = 12, out forgedErr);
+            bool forgedSave = svc.TrySave(forgedGen, out forgedErr);
+            Check("S-20 空令牌 IsTokenCurrent=false", false, svc.IsTokenCurrent(null));
+            Check("S-20 伪造代次令牌 IsTokenCurrent=false、TryMutate/TrySave 被拒", "False|False|False", svc.IsTokenCurrent(forgedGen) + "|" + forgedMutate + "|" + forgedSave);
+            Check("S-20 被拒后状态未变、无写入（favor=11、Dirty=true、Set=0）", "11|True|0", svc.State.Favor + "|" + svc.IsDirty + "|" + ctx.Backend.SetCalls);
+
+            // C-03 新游戏使旧令牌失效（同时模拟新游戏 store.runID==""）
+            ctx.Store = new GuardFakeStore { RunId = "", SlotId = 0 };
+            svc.OnNewGameStarted("startType=standard");
+            Check("S-21 新游戏后旧令牌 tokenA 失效", false, svc.IsTokenCurrent(tokenA));
+            string oldErr = null;
+            bool oldMutate = svc.TryMutate(tokenA, s => s.Favor = 12, out oldErr);
+            bool oldSave = svc.TrySave(tokenA, out oldErr);
+            Check("S-21 旧令牌 TryMutate/TrySave 被拒", "False|False", oldMutate + "|" + oldSave);
+            Check("S-21 新游戏状态为默认值（Loaded/favor=0/Dirty=false/新令牌存在）", "Loaded|0|False|True", svc.Status + "|" + svc.State.Favor + "|" + svc.IsDirty + "|" + (svc.CurrentToken != null));
+            Check("S-21 新游戏不读取旧数据、不写档（Has=1/Get=0/Set=0）", "1|0|0", ctx.Backend.HasCalls + "|" + ctx.Backend.GetCalls + "|" + ctx.Backend.SetCalls);
+
+            // C-08 新游戏空 runID → InitialSave 生成 GUID → 刷新令牌
+            SaveSessionToken emptyToken = svc.CurrentToken;
+            Check("S-22 新游戏令牌 runID 为空串", "", emptyToken.RunId);
+            ctx.Store.RunId = "11111111-2222-3333-4444-555555555555";
+            Check("S-22 InitialSave 后旧空令牌 IsTokenCurrent=false", false, svc.IsTokenCurrent(emptyToken));
+            bool staleSave = svc.TrySave(emptyToken, out err);
+            Check("S-22 旧空令牌 TrySave 被拒（入口先刷新令牌导致旧令牌失效）且 Set=0", "False|0", staleSave + "|" + ctx.Backend.SetCalls);
+            SaveSessionToken refreshed = svc.CurrentToken;
+            Check("S-22 刷新后 CurrentToken 绑定 GUID 且代次大于旧令牌", "True|True", (refreshed != null && refreshed.RunId == ctx.Store.RunId) + "|" + (refreshed.Generation > emptyToken.Generation));
+            bool refreshedSave = svc.TrySave(refreshed, out err);
+            Check("S-22 新令牌 TrySave 成功、Dirty=false、写入默认状态（favor=0）", "True|False|0", refreshedSave + "|" + svc.IsDirty + "|" + svc.State.Favor);
+            Check("S-22 写入内容为默认状态 JSON（不含旧会话 favor=11）", "True|False", ctx.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.StateKey).Contains("\"favor\":0") + "|" + ctx.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.StateKey).Contains("\"favor\":11"));
+
+            // C-04 换档：另一 store（不同引用 + 不同 runID），后端已有 favor=77 的合法数据
+            LunState otherState = new LunState { Favor = 77 };
+            string otherJson;
+            string otherErr;
+            LunStateCodec.TrySerialize(otherState, out otherJson, out otherErr);
+            ctx.Backend.Seed(LunStateService.ModDataNamespace, LunStateService.StateKey, otherJson);
+            int setBeforeSwitch = ctx.Backend.SetCalls;
+            ctx.Store = new GuardFakeStore { RunId = "run-b", SlotId = 2 };
+            svc.OnGameLoadedNormal();
+            Check("S-23 换档后旧令牌 tokenA / 刷新令牌均失效", "False|False", svc.IsTokenCurrent(tokenA) + "|" + svc.IsTokenCurrent(refreshed));
+            string switchErr = null;
+            bool switchMutate = svc.TryMutate(tokenA, s => s.Favor = 1, out switchErr);
+            bool switchSave = svc.TrySave(refreshed, out switchErr);
+            Check("S-23 换档后旧令牌 TryMutate/TrySave 均被拒、无新写入", "False|False|True", switchMutate + "|" + switchSave + "|" + (ctx.Backend.SetCalls == setBeforeSwitch));
+            Check("S-23 旧令牌拒绝原因含会话令牌无效、状态未变（favor=77、Dirty=false）", "True|77|False", switchErr.Contains("会话令牌无效") + "|" + svc.State.Favor + "|" + svc.IsDirty);
+            Check("S-23 换档新会话状态来自新 store 数据、新令牌有效", "Loaded|77|True", svc.Status + "|" + svc.State.Favor + "|" + svc.IsTokenCurrent(svc.CurrentToken));
+
+            // C-05 延迟旧回调（携带旧令牌）写入新档被拒
+            string delayedErr = null;
+            bool delayedMutate = svc.TryMutate(tokenA, s => s.Favor = 999, out delayedErr);
+            bool delayedSave = svc.TrySave(tokenA, out delayedErr);
+            Check("S-24 延迟旧回调 TryMutate/TrySave 被拒", "False|False", delayedMutate + "|" + delayedSave);
+            Check("S-24 新会话状态与存储完全未受影响（favor=77、Set 计数不变）", "77|True", svc.State.Favor + "|" + (ctx.Backend.SetCalls == setBeforeSwitch));
+            Check("S-24 拒绝有警告日志（含会话令牌无效）", true, ctx.Warnings.Count > 0 && ctx.AllLogs().Contains("会话令牌无效"));
+
+            // C-06 Shutdown（OnDisable）：令牌失效、不自动保存、幂等
+            int setBeforeShutdown = ctx.Backend.SetCalls;
+            svc.Shutdown();
+            Check("S-25 Shutdown 后 CurrentToken=null、IsActive=false、Status=NotLoaded、State=null", "True|False|NotLoaded|True", (svc.CurrentToken == null) + "|" + svc.IsActive + "|" + svc.Status + "|" + (svc.State == null));
+            string shutErr = null;
+            bool shutSave = svc.TrySave(tokenA, out shutErr);
+            bool shutMutate = svc.TryMutate(tokenA, s => s.Favor = 1, out shutErr);
+            Check("S-25 Shutdown 后旧令牌 IsTokenCurrent/TrySave/TryMutate 全拒绝", "False|False|False", svc.IsTokenCurrent(tokenA) + "|" + shutSave + "|" + shutMutate);
+            Check("S-25 Shutdown 不自动保存（Set 计数不变）", setBeforeShutdown, ctx.Backend.SetCalls);
+            svc.Shutdown();
+            Check("S-25 重复 Shutdown 幂等（无令牌、无写入）", "True|" + setBeforeShutdown, (svc.CurrentToken == null) + "|" + ctx.Backend.SetCalls);
+            int hasBefore = ctx.Backend.HasCalls;
+            int getBefore = ctx.Backend.GetCalls;
+            svc.OnGameLoadedNormal();
+            svc.OnNewGameStarted("x");
+            Check("S-25 停用后生命周期通知被忽略（不建会话、不读写、状态仍 null）", "True|True|True|True", (svc.CurrentToken == null) + "|" + (svc.State == null) + "|" + (ctx.Backend.HasCalls == hasBefore) + "|" + (ctx.Backend.GetCalls == getBefore));
+
+            // C-13 回主菜单 ResetData 场景 + 重复生命周期事件
+            ServiceContext ctx2 = new ServiceContext();
+            ctx2.Store = new GuardFakeStore { RunId = "run-m", SlotId = 1 };
+            LunStateService svc2 = ctx2.CreateService();
+            svc2.OnGameLoadedNormal();
+            SaveSessionToken tokenM = svc2.CurrentToken;
+            ctx2.Store = null;
+            string menuErr = null;
+            bool menuSave = svc2.TrySave(tokenM, out menuErr);
+            Check("S-26 回主菜单 store=null：旧令牌失效、TrySave 拒绝、无写入", "False|False|0", svc2.IsTokenCurrent(tokenM) + "|" + menuSave + "|" + ctx2.Backend.SetCalls);
+            ctx2.Store = new GuardFakeStore { RunId = "run-m", SlotId = 1 };
+            svc2.OnGameLoadedNormal();
+            Check("S-26 重进相同 runID/slot 的新 store：旧令牌失效、新令牌有效", "False|True", svc2.IsTokenCurrent(tokenM) + "|" + svc2.IsTokenCurrent(svc2.CurrentToken));
+
+            int setBeforeRepeat = ctx2.Backend.SetCalls;
+            svc2.OnGameLoadedNormal();
+            svc2.OnGameLoadedNormal();
+            Check("S-27 重复 OnGameLoadedNormal：状态正确、不写档、每次令牌更新", "Loaded|0|False|True|True", svc2.Status + "|" + svc2.State.Favor + "|" + svc2.IsDirty + "|" + (ctx2.Backend.SetCalls == setBeforeRepeat) + "|" + (svc2.CurrentToken != null));
+            SaveSessionToken firstNewGameToken = svc2.CurrentToken;
+            svc2.OnNewGameStarted("again");
+            Check("S-27 重复 OnNewGameStarted：旧令牌失效、新令牌代次更大、状态默认、不写档", "False|True|0|True", svc2.IsTokenCurrent(firstNewGameToken) + "|" + (svc2.CurrentToken.Generation > firstNewGameToken.Generation) + "|" + svc2.State.Favor + "|" + (ctx2.Backend.SetCalls == setBeforeRepeat));
+        }
+
+        private static void TestServiceModIsolationSimulation()
+        {
+            Section("19. MOD 存档命名空间隔离模拟（D-01–D-03，离线模拟 ModHelper 的 modId:key 语义；真实机制待 M1-C）");
+
+            ServiceContext ctx = new ServiceContext();
+            ctx.Store = new GuardFakeStore { RunId = "run-iso", SlotId = 1 };
+            LunState ours = new LunState { Favor = 33, Exposure = 2.5 };
+            string oursJson;
+            string oursErr;
+            LunStateCodec.TrySerialize(ours, out oursJson, out oursErr);
+            string otherModJson = "{\"schema\":1,\"favor\":99,\"lowPotencyFeedbackPending\":true}";
+            string sameNsOtherKey = "{\"unrelated\":true}";
+
+            ctx.Backend.Seed(LunStateService.ModDataNamespace, LunStateService.StateKey, oursJson);
+            ctx.Backend.Seed("other_mod", LunStateService.StateKey, otherModJson);
+            ctx.Backend.Seed(LunStateService.ModDataNamespace, "other_key_v1", sameNsOtherKey);
+
+            LunStateService svc = ctx.CreateService();
+            svc.OnGameLoadedNormal();
+            Check("S-30 (D-01/D-02) 只读取本 MOD 命名空间+键的数据（favor=33，而非另一 MOD 的 99）", "Loaded|33", svc.Status + "|" + svc.State.Favor);
+            Check("S-30 (D-01) 另一 MOD 同名键/另一键内容未被读档修改", "True|True|True", (ctx.Backend.MemoryGet("other_mod", LunStateService.StateKey) == otherModJson) + "|" + (ctx.Backend.MemoryGet(LunStateService.ModDataNamespace, "other_key_v1") == sameNsOtherKey) + "|" + (ctx.Backend.SetCalls == 0));
+
+            string err = null;
+            bool mutOk = svc.TryMutate(svc.CurrentToken, s => s.Favor = 44, out err);
+            bool saveOk = svc.TrySave(svc.CurrentToken, out err);
+            Check("S-31 (D-01/D-03) 本 MOD 修改保存成功且只写 plot_expansion_lun:lun_state_v1", "True|True|True|True", mutOk + "|" + saveOk + "|" + ctx.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.StateKey).Contains("\"favor\":44") + "|" + (ctx.Backend.SetCalls == 1));
+            Check("S-31 (D-01/D-02) 另一 MOD 同名键（含相同 schema/favor 字段名）保持原样", true, ctx.Backend.MemoryGet("other_mod", LunStateService.StateKey) == otherModJson);
+            Check("S-31 (D-03) 本 MOD 命名空间下其他 key 保持原样", true, ctx.Backend.MemoryGet(LunStateService.ModDataNamespace, "other_key_v1") == sameNsOtherKey);
+
+            LunState otherState;
+            string otherReadErr;
+            bool otherReadOk = LunStateCodec.TryDeserialize(otherModJson, out otherState, out otherReadErr);
+            Check("S-31 (D-02) 另一 MOD JSON 同名字段可独立读回（favor=99，不受本 MOD favor=44 影响）", "True|99", otherReadOk + "|" + otherState.Favor);
         }
 
         // ───────────────────────── 工具 ─────────────────────────

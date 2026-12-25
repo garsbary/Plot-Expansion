@@ -33,6 +33,7 @@
     <Compile Include="..\..\src\PlotExpansion\Core\LunRules.cs" Link="Core\LunRules.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\LunStateCodec.cs" Link="Core\LunStateCodec.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\SaveSessionGuard.cs" Link="Core\SaveSessionGuard.cs" />
+    <Compile Include="..\..\src\PlotExpansion\LunStateService.cs" Link="LunStateService.cs" />
   </ItemGroup>
 
   <ItemGroup>

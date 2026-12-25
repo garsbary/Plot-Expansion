@@ -7,6 +7,16 @@
 
 ---
 
+## [0.1.0 · M1 · code · m1-b-3] · 2026-12-25 · M1-B-3 状态服务与生命周期接线（离线编译 + 测试通过；未部署、未实机；待审查验收）
+
+- **范围**：M1-B 第三批（方案 §5.3、§5.4、§9 M1-B-3）；前序代码基线 `15056b7`（M1-B-2）。
+- **修改文件**：新增 `src/PlotExpansion/LunStateService.cs`（`ISaveBackend`、`LunStateLoadStatus`、`LunStateService`：`OnGameLoadedNormal` / `OnNewGameStarted` / `IsTokenCurrent` / `TryCopyState` / 事务式 `TryMutate` / `TrySave` / `Shutdown`；坏档锁定保留原文禁止写；空 `runID` 自动重签；全部入口捕获异常不抛出）；修改 `src/PlotExpansion/Main.cs`（`ModHelperSaveBackend` 适配器、服务创建、仅订阅 `OnGameLoadedNormal`/`OnNewGameStarted`、`OnDisable` 先 `Shutdown` 再退订并卸载面板、`HasInstance` 取 store、处理器内部 try/catch）；`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`（链接服务源码）；`tests/PlotExpansion.Tests/Program.cs`（保留 401 + A 286 + G 102，新增 S 组 110 条：`FakeSaveBackend`/`ServiceContext` + 第 16–19 组）；`tests/reports/m1-b-3/`（`report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt`）。
+- **验证结果**：MOD 工程 `dotnet build -c Release -p:SkipModInstall=true` **0 警告 0 错误**（未安装、未部署）；测试工程编译 **0 警告 0 错误**；离线测试 **PASS 899 / FAIL 0**（原 401 + A 286 + G 102 + S 110）。覆盖读档/坏档锁定/读取异常、事务式修改回滚、只读副本、`TrySave` 仅写内存 `modData`（模拟磁盘快照未变、日志不含落盘成功措辞）、`Set` 异常保护、令牌失效/换档/延迟旧回调/空 runID 刷新/`Shutdown` 不写档/重复事件、未进档安全、无公开强制重置入口、MOD 命名空间隔离离线模拟（D-01–D-03）。
+- **明确未做 / 未验证**：未改 `LunRules.cs`、`DebugPanel.cs`、`LunState.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`PlotExpansion.csproj`、`manifest.xml`；未启用自动保存、未订阅夜切/Init/Early/Late 钩子；未实现 F9 扩展、强制重置、D-61 结算、购买检测/真实 ID/欣快度/毒性、M4 低药效反馈、M2 剧情；未部署、未启动游戏、未接触存档；**真实存档读写、生命周期钩子与磁盘持久化（保存→退出→重载）仍未实机验证（M1-C）**；多 MOD 真实隔离 D-04 未验证。
+- **后续**：待 ChatGPT 代码审查与创作者验收 M1-B-3；通过后再由创作者决定进入 M1-C。
+
+---
+
 ## [0.1.0 · M1 · docs · handoff-status-m1-b] · 2026-12-25 · 交接文档状态同步（M1-B 进行中；仅文档，代码未修改）
 
 - 代码基线更新为 `15056b7`（M1-B-2 会话守卫）；当前阶段：**M1-B 进行中**。

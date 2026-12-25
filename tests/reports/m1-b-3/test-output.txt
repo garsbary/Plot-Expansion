@@ -1,0 +1,1100 @@
+Plot Expansion · M1-A rev2 + M1-B-1/2/3 离线单元测试（规则 + JSON 编解码 + 会话守卫 + 状态服务）
+被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、LunStateService.cs
+测试工程：tests/PlotExpansion.Tests（net10.0，不依赖游戏运行，不读写存档；仅引游戏自带 Newtonsoft.Json.dll 到测试 bin）
+格式：[PASS/FAIL] 场景（输入） | 期望=... 实际=...
+
+
+── 1. 成瘾档 addictionTier 与每日越界增量 dailyExposureRate（分开命名） ──
+[PASS] addictionTier：line=grey addiction=0 | 期望=0 实际=0
+[PASS] addictionTier：line=grey addiction=1 | 期望=1 实际=1
+[PASS] addictionTier：line=grey addiction=4 | 期望=1 实际=1
+[PASS] addictionTier：line=grey addiction=5 | 期望=2 实际=2
+[PASS] addictionTier：line=grey addiction=8 | 期望=2 实际=2
+[PASS] addictionTier：line=grey addiction=9 | 期望=3 实际=3
+[PASS] addictionTier：line=grey addiction=12 | 期望=3 实际=3
+[PASS] addictionTier：line=white addiction=9（白线恒 0） | 期望=0 实际=0
+[PASS] addictionTier：line=空 addiction=9（未定线恒 0） | 期望=0 实际=0
+[PASS] dailyExposureRate：tier=0 | 期望=0.0 实际=0.0
+[PASS] dailyExposureRate：tier=1 | 期望=1.0 实际=1.0
+[PASS] dailyExposureRate：tier=2 | 期望=1.5 实际=1.5
+[PASS] dailyExposureRate：tier=3 | 期望=2.0 实际=2.0
+[PASS] state：白线 addiction=12 → addictionTier=0、dailyExposureRate=0 | 期望=0/0.0 实际=0/0.0
+[PASS] state：灰线 addiction=9 → addictionTier=3、dailyExposureRate=2 | 期望=3/2.0 实际=3/2.0
+
+── 2. E = V + 5 × dailyExposureRate 与周五触发边界（V ≥ 30 或 E ≥ 30，含等号） ──
+[PASS] E：V=20, tier=3(rate=2) → 20+10 | 期望=30.0 实际=30.0
+[PASS] 触发：V=20, tier=3 → E=30（等号） | 期望=True 实际=True
+[PASS] E：V=19.5, tier=3 → 29.5 | 期望=29.5 实际=29.5
+[PASS] 触发：V=19.5, tier=3 → E=29.5 不触发 | 期望=False 实际=False
+[PASS] E：V=22.5, tier=2(rate=1.5) → 30 | 期望=30.0 实际=30.0
+[PASS] 触发：V=22.5, tier=2 → E=30（等号） | 期望=True 实际=True
+[PASS] E：V=22, tier=2 → 29.5 | 期望=29.5 实际=29.5
+[PASS] 触发：V=22, tier=2 → E=29.5 不触发 | 期望=False 实际=False
+[PASS] E：V=25, tier=1(rate=1) → 30 | 期望=30.0 实际=30.0
+[PASS] 触发：V=25, tier=1 → E=30（等号） | 期望=True 实际=True
+[PASS] 触发：V=24.5, tier=1 → E=29.5 不触发 | 期望=False 实际=False
+[PASS] E：白线(tier=0) V=29.5 → E=V=29.5 | 期望=29.5 实际=29.5
+[PASS] 触发：白线 V=29.5 → 不触发 | 期望=False 实际=False
+[PASS] 触发：白线 V=30 → E=V=30 触发 | 期望=True 实际=True
+[PASS] 触发：V ≥ 30 直接触发（tier=0） | 期望=True 实际=True
+[PASS] 触发：灰线 tier=1、V=30（V ≥ 30 直接触发） | 期望=True 实际=True
+[PASS] state：灰线 addiction=9（tier=3）V=20 → E | 期望=30.0 实际=30.0
+[PASS] state：灰线 addiction=9 V=20 → 触发 | 期望=True 实际=True
+[PASS] state：灰线 addiction=9 V=19.5 → 不触发 | 期望=False 实际=False
+[PASS] state：灰线 addiction=9 V=19.5 → E | 期望=29.5 实际=29.5
+[PASS] state：白线 addiction=12 V=30 → 触发（白线 rate=0，E=V） | 期望=True 实际=True
+[PASS] state：白线 addiction=12 V=29.5 → 不触发 | 期望=False 实际=False
+
+── 3. 越界增减（0–30、步长 0.5）与每日 tick 去重（lastExposureTickDay，含周五时序） ──
+[PASS] AddExposure(0, 0.5) | 期望=0.5 实际=0.5
+[PASS] AddExposure(10, 1.5) | 期望=11.5 实际=11.5
+[PASS] AddExposure(29.5, 2) → 封顶 30 | 期望=30.0 实际=30.0
+[PASS] AddExposure(0, -1) → 下限 0 | 期望=0.0 实际=0.0
+[PASS] ClampExposure(1.2) → 按 0.5 步长取 1.0 | 期望=1.0 实际=1.0
+[PASS] ClampExposure(1.3) → 按 0.5 步长取 1.5 | 期望=1.5 实际=1.5
+[PASS] tick：初始水位 lastExposureTickDay=0（默认） | 期望=0 实际=0
+[PASS] tick：灰线 post day=1 frozenUntilDay=0 exposure=5 → 涨 | 期望=True 实际=True
+[PASS] tick：涨后 exposure=7 | 期望=7.0 实际=7.0
+[PASS] tick：处理后水位 lastExposureTickDay=1 | 期望=1 实际=1
+[PASS] tick：同一天再次调用 day=1 → 拒绝 | 期望=False 实际=False
+[PASS] tick：同日重复调用后 exposure 仍 7（不重复涨） | 期望=7.0 实际=7.0
+[PASS] tick：同日重复调用后水位仍 1 | 期望=1 实际=1
+[PASS] tick：跨日 day=2 正常涨 | 期望=True 实际=True
+[PASS] tick：day=2 后 exposure=9 | 期望=9.0 实际=9.0
+[PASS] tick：day=2 后水位=2 | 期望=2 实际=2
+[PASS] tick：冻结日 day=10（= frozenUntilDay）不涨 | 期望=False 实际=False
+[PASS] tick：冻结日 exposure 保持 5 | 期望=5.0 实际=5.0
+[PASS] tick：冻结日处理也推进水位到 10 | 期望=10 实际=10
+[PASS] tick：冻结日同日重复 day=10 → 拒绝 | 期望=False 实际=False
+[PASS] tick：冻结日日期回拨 day=9 → 拒绝 | 期望=False 实际=False
+[PASS] tick：冻结日回拨后水位仍 10 | 期望=10 实际=10
+[PASS] tick：解冻后 day=11 恢复涨 | 期望=True 实际=True
+[PASS] tick：解冻后 exposure=7 | 期望=7.0 实际=7.0
+[PASS] tick：解冻后水位=11 | 期望=11 实际=11
+[PASS] tick：phase=pre day=1 不涨 | 期望=False 实际=False
+[PASS] tick：phase=pre exposure 保持 5 | 期望=5.0 实际=5.0
+[PASS] tick：phase=pre 也推进水位到 1 | 期望=1 实际=1
+[PASS] tick：phase=pre 同日重复 day=1 → 拒绝 | 期望=False 实际=False
+[PASS] tick：phase=pre day=2 仍不涨但水位到 2 | 期望=2 实际=2
+[PASS] tick：白线 day=1 不涨 | 期望=False 实际=False
+[PASS] tick：白线 exposure 保持 5 | 期望=5.0 实际=5.0
+[PASS] tick：白线 day=1 也推进水位到 1 | 期望=1 实际=1
+[PASS] tick：白线同日重复 day=1 → 拒绝 | 期望=False 实际=False
+[PASS] tick：白线 day=2 仍不涨、水位到 2 | 期望=2 实际=2
+[PASS] tick：白线 exposure 仍 5 | 期望=5.0 实际=5.0
+[PASS] tick：tier=2(rate=1.5) day=3 exposure=10 → 涨 | 期望=True 实际=True
+[PASS] tick：tier=2 涨后 exposure=11.5 | 期望=11.5 实际=11.5
+[PASS] tick：tier=2 水位=3 | 期望=3 实际=3
+[PASS] tick：exposure=29, rate=2 → 涨至 30 封顶 | 期望=True 实际=True
+[PASS] tick：封顶后 exposure=30 | 期望=30.0 实际=30.0
+[PASS] tick：封顶当日水位=1 | 期望=1 实际=1
+[PASS] tick：已达 30 后 day=2 不涨 | 期望=False 实际=False
+[PASS] tick：已达 30 后 exposure 仍 30 | 期望=30.0 实际=30.0
+[PASS] tick：已达 30 后水位仍推进到 2 | 期望=2 实际=2
+[PASS] tick：初始 exposure=30 day=1 不涨 | 期望=False 实际=False
+[PASS] tick：初始 exposure=30 水位推进到 1 | 期望=1 实际=1
+[PASS] tick：初始 exposure=30 保持 30 | 期望=30.0 实际=30.0
+[PASS] tick：day=5 首次 → 涨至 7 | 期望=True 实际=True
+[PASS] tick：day=5 后 exposure=7 | 期望=7.0 实际=7.0
+[PASS] tick：日期回拨 day=4 → 拒绝 | 期望=False 实际=False
+[PASS] tick：回拨后 exposure 仍 7 | 期望=7.0 实际=7.0
+[PASS] tick：回拨后水位仍 5 | 期望=5 实际=5
+[PASS] tick：再次 day=5（同日）→ 拒绝 | 期望=False 实际=False
+[PASS] tick：day=6 恢复涨 | 期望=True 实际=True
+[PASS] tick：day=6 后 exposure=9、水位=6 | 期望=9.0/6 实际=9.0/6
+[PASS] tick 跳日：day=5 首次执行 → 7 | 期望=True 实际=True
+[PASS] tick 跳日：day=5 → day=8 只执行一次（+2 而非 +6） | 期望=True 实际=True
+[PASS] tick 跳日：跳日后 exposure=9（不补算 6/7） | 期望=9.0 实际=9.0
+[PASS] tick 跳日：跳日后水位=8 | 期望=8 实际=8
+[PASS] tick 跳日：同日 day=8 再调用拒绝 | 期望=False 实际=False
+[PASS] tick 跳日：拒绝后 exposure 仍 9 | 期望=9.0 实际=9.0
+[PASS] tick：day=0 无效（不改状态） | 期望=False 实际=False
+[PASS] tick：day=0 后 exposure 仍 5、水位仍 0 | 期望=5.0/0 实际=5.0/0
+[PASS] tick：day=-1 无效 | 期望=False 实际=False
+[PASS] tick：day=-1 后水位仍 0 | 期望=0 实际=0
+[PASS] tick 旧档默认：LastExposureTickDay=0 可处理 D1 | 期望=True 实际=True
+[PASS] tick 旧档默认：D1 后 exposure=7、水位=1 | 期望=7.0/1 实际=7.0/1
+[PASS] tick 已持久化水位：day=19 同日拒绝 | 期望=False 实际=False
+[PASS] tick 已持久化水位：拒绝后 exposure=5、水位=19 | 期望=5.0/19 实际=5.0/19
+[PASS] tick 已持久化水位：day=20 正常涨 | 期望=True 实际=True
+[PASS] tick 已持久化水位：day=20 后 exposure=7、水位=20 | 期望=7.0/20 实际=7.0/20
+[PASS] 周五时序：日切 tick 前 V=18, E=28 → 尚未触发 | 期望=False 实际=False
+[PASS] 周五时序：周五每日开始 tick（day=19）执行 | 期望=True 实际=True
+[PASS] 周五时序：tick 后当前 V=20 | 期望=20.0 实际=20.0
+[PASS] 周五时序：tick 后水位=19 | 期望=19 实际=19
+[PASS] 周五时序：同日再次 tick（day=19）拒绝 | 期望=False 实际=False
+[PASS] 周五时序：重复 tick 后 V 仍 20 | 期望=20.0 实际=20.0
+[PASS] 周五时序：对话结束 E=20+5×2=30 → 触发 | 期望=True 实际=True
+[PASS] 周五时序对照：tick（day=19）执行 | 期望=True 实际=True
+[PASS] 周五时序对照：tick 后 V=18 | 期望=18.0 实际=18.0
+[PASS] 周五时序对照：对话结束 E=18+10=28 → 不触发 | 期望=False 实际=False
+
+── 4. 好感（0–100）与每周 +20 上限 ──
+[PASS] ApplyFavorDelta：95 + 10 → 封顶 100 | 期望=100 实际=100
+[PASS] ApplyFavorDelta：3 - 10 → 下限 0 | 期望=0 实际=0
+[PASS] ApplyFavorDelta：50 + 10 | 期望=60 实际=60
+[PASS] ApplyFavorDelta：50 - 30（4 级服务扣费） | 期望=20 实际=20
+[PASS] 每周好感：favor=0 周累计=0 尝试+10（第 1 次） | 期望=10/10/10 实际=10/10/10
+[PASS] 每周好感：favor=10 周累计=10 尝试+10（第 2 次） | 期望=20/20/10 实际=20/20/10
+[PASS] 每周好感：favor=20 周累计=20 尝试+10（第 3 次，封顶） | 期望=20/20/0 实际=20/20/0
+[PASS] 每周好感：favor=50 周累计=15 尝试+10 → 只生效 5 | 期望=55/20/5 实际=55/20/5
+[PASS] 每周好感：favor=95 周累计=0 尝试+10 → 好感只成功 5、周累计只计 5 | 期望=100/5/5 实际=100/5/5
+[PASS] 每周好感：favor=40 周累计=20 尝试+10 → 不生效 | 期望=40/20/0 实际=40/20/0
+[PASS] 每周好感：amount=-5 → 不生效 | 期望=40/20/0 实际=40/20/0
+[PASS] 晋升：favor=50 且周累计已满 20，完成机会① | 期望=True 实际=True
+[PASS] 晋升后：favor=70（+20 不受周上限）、周累计仍 20 | 期望=70/20 实际=70/20
+
+── 5. 成瘾正向上限：购买 +1 / 上缴 +1 / 越权 +1 独立、合计最多 +3（不按物品 ID 累加） ──
+[PASS] 常量 MaxAddictionGainPerVisit=3 | 期望=3 实际=3
+[PASS] 白线：购买来源不记 | 期望=False 实际=False
+[PASS] 白线：pendingAddictionDelta 保持 0 | 期望=0 实际=0
+[PASS] 白线：visit.PurchaseAddiction 保持 false | 期望=False 实际=False
+[PASS] 灰线但无 visit 快照：不记来源 | 期望=False 实际=False
+[PASS] 灰线无 visit：pendingAddictionDelta 保持 0 | 期望=0 实际=0
+[PASS] 购买环节：5 次调用（模拟多种/多件/多 ID）仅成功 1 次 | 期望=1 实际=1
+[PASS] 购买环节：pendingAddictionDelta=+1 | 期望=1 实际=1
+[PASS] 购买环节：仅 PurchaseAddiction=true | 期望=True/False/False 实际=True/False/False
+[PASS] 购买环节单独：8+1=9 | 期望=9 实际=9
+[PASS] 上缴环节：第 1 次成功 | 期望=True 实际=True
+[PASS] 上缴环节：第 2 次拒绝（多 ID/多件不累加） | 期望=False 实际=False
+[PASS] 上缴环节：pendingAddictionDelta=+1 | 期望=1 实际=1
+[PASS] 上缴环节单独：8+1=9 | 期望=9 实际=9
+[PASS] 越权来源：第 1 次成功 | 期望=True 实际=True
+[PASS] 越权来源：第 2 次拒绝（整笔一次） | 期望=False 实际=False
+[PASS] 越权来源：pendingAddictionDelta=+1 | 期望=1 实际=1
+[PASS] 越权来源单独：8+1=9 | 期望=9 实际=9
+[PASS] 组合：购买成功 | 期望=True 实际=True
+[PASS] 组合：上缴成功 | 期望=True 实际=True
+[PASS] 组合：购买+上缴 → pending=2 | 期望=2 实际=2
+[PASS] 组合：购买+上缴重复上缴拒绝 | 期望=False 实际=False
+[PASS] 组合：重复拒绝后 pending 仍 2 | 期望=2 实际=2
+[PASS] 组合：购买+上缴 → 8+2=10 | 期望=10 实际=10
+[PASS] 组合：购买+越权 → 第 2 个来源成功 | 期望=True 实际=True
+[PASS] 组合：购买+越权 → pending=2 | 期望=2 实际=2
+[PASS] 组合：购买+越权 → 8+2=10 | 期望=10 实际=10
+[PASS] 组合：上缴+越权 → 第 2 个来源成功 | 期望=True 实际=True
+[PASS] 组合：上缴+越权 → pending=2 | 期望=2 实际=2
+[PASS] 组合：上缴+越权 → 8+2=10 | 期望=10 实际=10
+[PASS] 灰线：购买第 1 次成功 | 期望=True 实际=True
+[PASS] 灰线：购买后 pending=1 | 期望=1 实际=1
+[PASS] 灰线：购买第 2 次（重复来源）拒绝 | 期望=False 实际=False
+[PASS] 灰线：购买重复后 pending 仍 1 | 期望=1 实际=1
+[PASS] 灰线：交违禁品第 1 次成功 | 期望=True 实际=True
+[PASS] 灰线：交违禁品后 pending=2 | 期望=2 实际=2
+[PASS] 灰线：交违禁品重复拒绝 | 期望=False 实际=False
+[PASS] 灰线：越权第 1 次成功 | 期望=True 实际=True
+[PASS] 灰线：越权后 pending=3（三来源合计 +3） | 期望=3 实际=3
+[PASS] 灰线：越权重复拒绝 | 期望=False 实际=False
+[PASS] 灰线：三来源用尽后 pending 仍 3（封顶） | 期望=3 实际=3
+[PASS] 灰线：结算前 addiction 仍 8（未直接改） | 期望=8 实际=8
+[PASS] 对话结束结算：8+3=11 | 期望=11 实际=11
+[PASS] 对话结束结算：line 保持 grey | 期望=grey 实际=grey
+[PASS] 对话结束结算：pendingAddictionDelta 清空为 0 | 期望=0 实际=0
+[PASS] 对话结束结算：pendingAddictionReduction 清空为 0 | 期望=0 实际=0
+[PASS] 对话结束结算：thanksPending 仍 false | 期望=False 实际=False
+[PASS] 成瘾封顶前：addiction=11 pending=3 | 期望=11/3 实际=11/3
+[PASS] 成瘾封顶：11+3 → 夹到 12 | 期望=12 实际=12
+[PASS] 成瘾封顶后：pending 清空 | 期望=0 实际=0
+[PASS] 成瘾封顶后：line 保持 grey | 期望=grey 实际=grey
+[PASS] 无来源无 pending：灰线 8 保持 8 | 期望=8 实际=8
+[PASS] 无来源无 pending：line 保持 grey | 期望=grey 实际=grey
+[PASS] 非法来源 (AddictionSource)99 → 拒绝 | 期望=False 实际=False
+[PASS] 非法来源拒绝后 pending 仍 0 | 期望=0 实际=0
+
+── 6. 成瘾减少：赛纳普斯 −10 / 合规奥克莫吸注射器 −1（纯度 ≥45%）、liquid_nomore 不计、同来访按物品 ID 去重 ──
+[PASS] 常量：SanapusItemId | 期望=item_black_injector 实际=item_black_injector
+[PASS] 常量：SanapusAddictionReduction=10 | 期望=10 实际=10
+[PASS] 常量：OkomoxiInjectorItemId | 期望=item_pink_alt_injector 实际=item_pink_alt_injector
+[PASS] 常量：OkomoxiAddictionReduction=1 | 期望=1 实际=1
+[PASS] 常量：OkomoxiMinPurityPercent=45 | 期望=45.0 实际=45.0
+[PASS] 查表：赛纳普斯 purity=0 → 10 | 期望=10 实际=10
+[PASS] 查表：赛纳普斯 purity=100 → 10 | 期望=10 实际=10
+[PASS] 查表：赛纳普斯 purity=NaN → 10（忽略纯度） | 期望=10 实际=10
+[PASS] 查表：注射器 purity=0 → 0 | 期望=0 实际=0
+[PASS] 查表：注射器 purity=-1 → 0 | 期望=0 实际=0
+[PASS] 查表：注射器 purity=44.9 → 0 | 期望=0 实际=0
+[PASS] 查表：注射器 purity=44.999 → 0 | 期望=0 实际=0
+[PASS] 查表：注射器 purity=NaN → 0 | 期望=0 实际=0
+[PASS] 查表：注射器 purity=45.0 → 1（含等号，掺兑级下限） | 期望=1 实际=1
+[PASS] 查表：注射器 purity=59.999 → 1 | 期望=1 实际=1
+[PASS] 查表：注射器 purity=60 → 1 | 期望=1 实际=1
+[PASS] 查表：注射器 purity=80 → 1 | 期望=1 实际=1
+[PASS] 查表：注射器 purity=90 → 1 | 期望=1 实际=1
+[PASS] 查表：注射器 purity=99 → 1 | 期望=1 实际=1
+[PASS] 查表：注射器 purity=100 → 1 | 期望=1 实际=1
+[PASS] 查表：liquid_nomore purity=0 → 0 | 期望=0 实际=0
+[PASS] 查表：liquid_nomore purity=45 → 0 | 期望=0 实际=0
+[PASS] 查表：liquid_nomore purity=100 → 0 | 期望=0 实际=0
+[PASS] 查表：未知物品 item_other purity=100 → 0 | 期望=0 实际=0
+[PASS] 查表：itemId=null → 0 | 期望=0 实际=0
+[PASS] 查表：itemId=空 → 0 | 期望=0 实际=0
+[PASS] 查表：itemId=空白 → 0 | 期望=0 实际=0
+[PASS] 白线：赛纳普斯减少不记 | 期望=False 实际=False
+[PASS] 白线：pendingAddictionReduction 保持 0 | 期望=0 实际=0
+[PASS] 白线：未写入 reductionItemIds | 期望=0 实际=0
+[PASS] 灰线无 visit：赛纳普斯减少不记 | 期望=False 实际=False
+[PASS] 灰线无 visit：pendingAddictionReduction 保持 0 | 期望=0 实际=0
+[PASS] itemId=null → 拒绝 | 期望=False 实际=False
+[PASS] itemId=空 → 拒绝 | 期望=False 实际=False
+[PASS] itemId=空白 → 拒绝 | 期望=False 实际=False
+[PASS] 空 ID 拒绝后 pendingReduction=0、列表空 | 期望=0/0 实际=0/0
+[PASS] liquid_nomore purity=100 → 拒绝 | 期望=False 实际=False
+[PASS] liquid_nomore 拒绝后 pendingReduction=0 | 期望=0 实际=0
+[PASS] liquid_nomore 不写入 reductionItemIds | 期望=0 实际=0
+[PASS] 注射器 purity=44.9 → 拒绝 | 期望=False 实际=False
+[PASS] 低纯度拒绝后 pendingReduction=0 | 期望=0 实际=0
+[PASS] 低纯度不合格不占用去重名额（列表仍空） | 期望=0 实际=0
+[PASS] 注射器 purity=45.0 → 记 −1（成功） | 期望=True 实际=True
+[PASS] 合规注射器后 pendingReduction=1 | 期望=1 实际=1
+[PASS] reductionItemIds=[item_pink_alt_injector] | 期望=item_pink_alt_injector 实际=item_pink_alt_injector
+[PASS] 同 ID 再次成交 purity=60 → 拒绝（同来访同 ID 只计一次） | 期望=False 实际=False
+[PASS] 同 ID 重复后 pendingReduction 仍 1 | 期望=1 实际=1
+[PASS] 同 ID 重复后列表仍 1 项 | 期望=1 实际=1
+[PASS] 多支合规注射器（45/60/99）仅 1 次成功 | 期望=1 实际=1
+[PASS] 多支合规注射器：pendingReduction=1（不是 3） | 期望=1 实际=1
+[PASS] 多支合规注射器：reductionItemIds 仅 1 项 | 期望=1 实际=1
+[PASS] 赛纳普斯第 1 次成交 purity=0 → 记 −10 | 期望=True 实际=True
+[PASS] 赛纳普斯第 2 次成交 → 拒绝（同 ID 去重） | 期望=False 实际=False
+[PASS] 赛纳普斯重复后 pendingReduction=10 | 期望=10 实际=10
+[PASS] 赛纳普斯重复后 pendingDelta=0（不混入正向字段） | 期望=0 实际=0
+[PASS] 赛纳普斯重复后列表仅 1 项 | 期望=1 实际=1
+[PASS] 不同 ID：赛纳普斯成交成功 | 期望=True 实际=True
+[PASS] 不同 ID：合规注射器成交成功 | 期望=True 实际=True
+[PASS] 不同 ID：pendingReduction=11 | 期望=11 实际=11
+[PASS] 不同 ID：reductionItemIds 两项 | 期望=item_black_injector,item_pink_alt_injector 实际=item_black_injector,item_pink_alt_injector
+[PASS] 不同 ID：pendingDelta 仍 0 | 期望=0 实际=0
+[PASS] 先记增加：购买来源成功 | 期望=True 实际=True
+[PASS] 已有增加时仍允许记录赛纳普斯减少 | 期望=True 实际=True
+[PASS] 已有增加时仍允许记录合规注射器减少 | 期望=True 实际=True
+[PASS] 记录后：pendingDelta=1、pendingReduction=11 | 期望=1/11 实际=1/11
+[PASS] 来访1：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 来访1：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 来访1：12−11=1、仍灰线 | 期望=1/grey 实际=1/grey
+[PASS] 来访1：结算后 pendingReduction 清空为 0 | 期望=0 实际=0
+[PASS] 来访1：Visit 及其去重列表保留（由调用方来访结束时清空） | 期望=2 实际=2
+[PASS] 来访2：新 Visit 的 reductionItemIds 为空 | 期望=0 实际=0
+[PASS] 来访2：同一赛纳普斯 ID 可重新记录 | 期望=True 实际=True
+[PASS] 来访2：同一合规注射器 ID 可重新记录 | 期望=True 实际=True
+[PASS] 来访2：重新累计 pendingReduction=11 | 期望=11 实际=11
+[PASS] 来访2：1−11 → 0 回白并置感谢 | 期望=0/white/True 实际=0/white/True
+
+── 7. 对话结束结算：增加优先适用于全部三源（购买/上缴/越权任一有效增加则本次所有减少不生效、不抵消、不结转） ──
+[PASS] 无增加：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 无增加：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 无增加：结算前 pendingDelta=0、pendingReduction=11 | 期望=0/11 实际=0/11
+[PASS] 无增加：成瘾 12−11 → 1（不是 0） | 期望=1 实际=1
+[PASS] 无增加：仍灰线 | 期望=grey 实际=grey
+[PASS] 无增加：thanksPending 仍 false | 期望=False 实际=False
+[PASS] 无增加：两个 pending 均清空 | 期望=0/0 实际=0/0
+[PASS] 无增加：Visit 不由 Commit 清空（留给调用方） | 期望=True 实际=True
+[PASS] 成瘾 1：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 成瘾 1：−1 → 0 回白 | 期望=0/white 实际=0/white
+[PASS] 成瘾 1：thanksPending=true | 期望=True 实际=True
+[PASS] 成瘾 1：低纯度注射器 44.9 记录失败 | 期望=False 实际=False
+[PASS] 成瘾 1：低纯度注射器结算后仍 1、不回白 | 期望=1/grey 实际=1/grey
+[PASS] 成瘾 1：低纯度注射器未置 thanksPending | 期望=False 实际=False
+[PASS] 成瘾 2：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 成瘾 2−10 → 0（不低于 0） | 期望=0 实际=0
+[PASS] 成瘾 2−10 → white | 期望=white 实际=white
+[PASS] 成瘾 2−10 → thanksPending=true | 期望=True 实际=True
+[PASS] 成瘾 3−11 → 0（夹取下限） | 期望=0 实际=0
+[PASS] 成瘾 3−11 → white | 期望=white 实际=white
+[PASS] 购买增加优先：购买来源成功 | 期望=True 实际=True
+[PASS] 购买增加优先：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 购买增加优先：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 购买增加优先：只结算增加 8+1=9（减少 −11 不生效） | 期望=9 实际=9
+[PASS] 购买增加优先：仍灰线、thanksPending=false | 期望=grey/False 实际=grey/False
+[PASS] 购买增加优先：pendingReduction 清空为 0（不结转） | 期望=0 实际=0
+[PASS] 先减后增：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 先减后增：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 先减后增：购买来源记录成功 | 期望=True 实际=True
+[PASS] 先减后增：增加优先 → 8+1=9（减少不抵消） | 期望=9 实际=9
+[PASS] 上缴增加优先：上缴来源成功 | 期望=True 实际=True
+[PASS] 上缴增加优先：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 上缴增加优先：只结算增加 8+1=9（减少 −10 不生效） | 期望=9 实际=9
+[PASS] 上缴增加优先：仍灰线、pendingReduction=0 | 期望=grey/0 实际=grey/0
+[PASS] 越权增加优先：越权来源成功 | 期望=True 实际=True
+[PASS] 越权增加优先：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 越权增加优先：合规注射器记录成功 | 期望=True 实际=True
+[PASS] 越权增加优先：只结算增加 8+1=9（减少 −11 不生效） | 期望=9 实际=9
+[PASS] 越权增加优先：仍灰线、thanksPending=false、pendingReduction=0 | 期望=grey/False/0 实际=grey/False/0
+[PASS] 购买+上缴 + 赛纳普斯：只结算 +2 → 10（减少不生效） | 期望=10 实际=10
+[PASS] 购买+越权 + 合规注射器：只结算 +2 → 10（减少不生效） | 期望=10 实际=10
+[PASS] 上缴+越权 + 赛纳普斯：只结算 +2 → 10（减少不生效） | 期望=10 实际=10
+[PASS] 三源全触发 + 全部减少：只结算 +3 → 11（减少不生效） | 期望=11 实际=11
+[PASS] 三源全触发：pendingReduction 清空为 0 | 期望=0 实际=0
+[PASS] 三源全触发 + 减少：11+3 夹到 12（不是被治疗药拉低） | 期望=12 实际=12
+[PASS] 三源封顶后：仍灰线 | 期望=grey 实际=grey
+[PASS] 成瘾 12 + 越权 +1 且有赛纳普斯：增加优先 → 12 封顶（不降为 2） | 期望=12 实际=12
+[PASS] 成瘾 12 越权优先：仍灰线 | 期望=grey 实际=grey
+[PASS] 越级 0：GetOverreachLevel(4,4)=0 | 期望=0 实际=0
+[PASS] 越级 0：不产生越权成瘾增加（OverturnAddiction=false） | 期望=False 实际=False
+[PASS] 越级 0：赛纳普斯记录成功 | 期望=True 实际=True
+[PASS] 越级 0 且无其他增加：减少正常结算 8−10 → 0 回白 | 期望=0/white 实际=0/white
+[PASS] 越级 0 结算：thanksPending=true | 期望=True 实际=True
+[PASS] 仅 pendingDelta=1（标志全 false）+ 减少 10：优先 → 9 | 期望=9 实际=9
+[PASS] 仅 pendingDelta 分支：pendingReduction 清空 | 期望=0 实际=0
+[PASS] 仅标志为真（pendingDelta=0）+ 减少 10：仍触发优先 → 保持 8 | 期望=8 实际=8
+[PASS] 仅标志分支：pendingReduction 清空 | 期望=0 实际=0
+[PASS] 不结转：来访1 购买优先 → 8+1=9 | 期望=9 实际=9
+[PASS] 不结转：结算后 pendingReduction=0 | 期望=0 实际=0
+[PASS] 不结转：来访2 无任何记录时再次结算仍 9（不会回放上次的 −10） | 期望=9 实际=9
+[PASS] 不结转：来访2 仍灰线 | 期望=grey 实际=grey
+[PASS] 下一次来访重新计算：来访2 赛纳普斯可重新记录 | 期望=True 实际=True
+[PASS] 下一次来访重新计算：新记录 pendingReduction=10 | 期望=10 实际=10
+[PASS] 下一次来访无增加：9−10 → 0 回白并置感谢 | 期望=0/white/True 实际=0/white/True
+[PASS] 白线结算：addiction 恒 0 | 期望=0 实际=0
+[PASS] 白线结算：pendingDelta=0、pendingReduction=0 | 期望=0/0 实际=0/0
+[PASS] 白线结算：line 保持 white | 期望=white 实际=white
+[PASS] 白线结算：thanksPending 不被改写 | 期望=False 实际=False
+[PASS] 未定线保护：pendingDelta=0、pendingReduction=0 | 期望=0/0 实际=0/0
+[PASS] 未定线保护：addiction 保持 5 | 期望=5 实际=5
+[PASS] 未定线保护：line 保持空 | 期望= 实际=
+
+── 8. 警衔 rank = min(5, 机会 1..6 中 done 数量) 与晋升机会 ──
+[PASS] 默认：6 个晋升机会（①–⑥） | 期望=6 实际=6
+[PASS] 默认：opportunity[1] = locked/0 | 期望=locked/0 实际=locked/0
+[PASS] 默认：CalculateRank=0 | 期望=0 实际=0
+[PASS] 默认：state.Rank=0 | 期望=0 实际=0
+[PASS] 混合态：done 3 / open 1 / missed 1 / locked 1 → rank=3（missed 不算） | 期望=3 实际=3
+[PASS] 5 项 done（第 6 项 locked）→ rank=5 | 期望=5 实际=5
+[PASS] 6 项 done → min(5,6)=5 | 期望=5 实际=5
+[PASS] 数组含第 7 项且 done：只统计 1..6 → rank=2 | 期望=2 实际=2
+[PASS] 完成 locked 的①：拒绝 | 期望=False 实际=False
+[PASS] 拒绝后：① 仍 locked/0 | 期望=locked/0 实际=locked/0
+[PASS] 拒绝后：favor 仍 0 | 期望=0 实际=0
+[PASS] 拒绝后：rank 仍 0 | 期望=0 实际=0
+[PASS] 完成 open 的②：成功 | 期望=True 实际=True
+[PASS] ② 置 done 并记录完成日 | 期望=done/30 实际=done/30
+[PASS] 完成②：好感 +20 | 期望=20 实际=20
+[PASS] 完成②：重算 rank=1 | 期望=1 实际=1
+[PASS] 对已 done 的②再次完成：拒绝 | 期望=False 实际=False
+[PASS] 重复完成被拒后：favor 仍 20 | 期望=20 实际=20
+[PASS] 重复完成被拒后：完成日仍 30 | 期望=30 实际=30
+[PASS] 完成 missed 的③：拒绝 | 期望=False 实际=False
+[PASS] missed 被拒后：③ 仍 missed | 期望=missed 实际=missed
+[PASS] oppId=0：拒绝 | 期望=False 实际=False
+[PASS] oppId=7（⑦不加入 v0.1）：拒绝 | 期望=False 实际=False
+[PASS] oppId=-1：拒绝 | 期望=False 实际=False
+[PASS] 非法 oppId 后：favor 仍 0、rank 仍 0 | 期望=0/0 实际=0/0
+[PASS] 4 done + 完成 open 的⑤（favor=95 → 封顶 100）：成功 | 期望=True 实际=True
+[PASS] 完成⑤后：rank=5 | 期望=5 实际=5
+[PASS] 完成⑤后：favor 封顶 100 | 期望=100 实际=100
+[PASS] 完成⑤后：⑤ 记录完成日 55 | 期望=done/55 实际=done/55
+
+── 9. 服务扣费表与越权（50 × 越级等级） ──
+[PASS] 服务扣好感：目标等级 2 → -10 | 期望=10 实际=10
+[PASS] 服务加越界：目标等级 2 → +1 | 期望=1 实际=1
+[PASS] 服务扣好感：目标等级 3 → -20 | 期望=20 实际=20
+[PASS] 服务加越界：目标等级 3 → +2 | 期望=2 实际=2
+[PASS] 服务扣好感：目标等级 4 → -30 | 期望=30 实际=30
+[PASS] 服务加越界：目标等级 4 → +3 | 期望=3 实际=3
+[PASS] 服务扣好感：目标等级 5 → -40 | 期望=40 实际=40
+[PASS] 服务加越界：目标等级 5 → +4 | 期望=4 实际=4
+[PASS] 1 级无服务：好感扣费 0 | 期望=0 实际=0
+[PASS] 1 级无服务：越界 0 | 期望=0 实际=0
+[PASS] 非法目标等级 6：好感扣费 0 | 期望=0 实际=0
+[PASS] 非法目标等级 0：越界 0 | 期望=0 实际=0
+[PASS] 越级等级：2 → 4 | 期望=2 实际=2
+[PASS] 越级等级：4 → 4（本职） | 期望=0 实际=0
+[PASS] 越级等级：5 → 2（不越级） | 期望=0 实际=0
+[PASS] 越级等级：1 → 5 | 期望=4 实际=4
+[PASS] 越权成瘾品价值：2 → 4（50×2） | 期望=100 实际=100
+[PASS] 越权成瘾品价值：4 → 4（本职为 0） | 期望=0 实际=0
+[PASS] 越权成瘾品价值：1 → 5（50×4） | 期望=200 实际=200
+[PASS] 越权额外越界：2 → 4 → +1 | 期望=1 实际=1
+[PASS] 越权额外越界：4 → 4 → 0 | 期望=0 实际=0
+[PASS] 服务总越界：2 → 4（基础 3 + 越权 1） | 期望=4 实际=4
+[PASS] 服务总越界：4 → 4（基础 3） | 期望=3 实际=3
+[PASS] 服务总越界：1 → 5（基础 4 + 越权 1） | 期望=5 实际=5
+[PASS] 越权示例：当前 2 级 → 4 级扣好感 | 期望=30 实际=30
+[PASS] 越权示例：当前 2 级 → 4 级越界增量 | 期望=4 实际=4
+[PASS] 越权示例：当前 2 级 → 4 级成瘾品价值 | 期望=100 实际=100
+[PASS] 越权示例：灰线记录越权成瘾源 | 期望=True 实际=True
+[PASS] 越权示例：pendingAddictionDelta=+1（对话结束才结算） | 期望=1 实际=1
+
+── 10. 数据模型默认值（§5.1，含 2026-12-24 新增字段） ──
+[PASS] 新状态默认值（24 项标量/对象字段） | 期望=schema=1|phase=pre|line=|favor=0|addiction=0|exposure=0.0|frozenUntilDay=0|lastExposureTickDay=0|rank=0|pendingReport=null|lastVisitDay=0|visit=null|pendingAddictionDelta=0|pendingAddictionReduction=0|thanksPending=False|inspectionReplaceArmed=False|evidenceRemoveDay=0|contrabandTotal=0|inspection=null|routineReview=null|reviewFlags=null|patrolOpp7=disabled|deathPending=False|lunDead=False 实际=schema=1|phase=pre|line=|favor=0|addiction=0|exposure=0.0|frozenUntilDay=0|lastExposureTickDay=0|rank=0|pendingReport=null|lastVisitDay=0|visit=null|pendingAddictionDelta=0|pendingAddictionReduction=0|thanksPending=False|inspectionReplaceArmed=False|evidenceRemoveDay=0|contrabandTotal=0|inspection=null|routineReview=null|reviewFlags=null|patrolOpp7=disabled|deathPending=False|lunDead=False
+[PASS] stashDeliveries 默认是空列表（非 null） | 期望=empty 实际=empty
+[PASS] opps 默认 6 项 | 期望=6 实际=6
+[PASS] opps 默认全部 locked/0 | 期望=locked/0,locked/0,locked/0,locked/0,locked/0,locked/0 实际=locked/0,locked/0,locked/0,locked/0,locked/0,locked/0
+[PASS] 默认状态 CalculateRank=0 | 期望=0 实际=0
+[PASS] 新状态之间不共享机会数组（另一个新状态①仍 locked/0） | 期望=locked/0 实际=locked/0
+[PASS] 修改一个状态的①后，另一个新状态 rank 仍 0 | 期望=0 实际=0
+[PASS] VisitSnapshot 默认值（reductionItemIds 为空列表） | 期望=day=0|kind=|phase=|rankAtArrival=0|tierAtArrival=0|favorAtArrival=0|serviceUsed=False|contrabandUsed=False|purchaseAddiction=False|contrabandAddiction=False|overturnAddiction=False|reductionItemIds=empty|weeklyFavorGained=0 实际=day=0|kind=|phase=|rankAtArrival=0|tierAtArrival=0|favorAtArrival=0|serviceUsed=False|contrabandUsed=False|purchaseAddiction=False|contrabandAddiction=False|overturnAddiction=False|reductionItemIds=empty|weeklyFavorGained=0
+[PASS] VisitSnapshot.ReductionItemIds 非 null 且为空 | 期望=empty 实际=empty
+[PASS] 不同 VisitSnapshot 不共享 reductionItemIds 列表（B 仍空） | 期望=0 实际=0
+
+── A-01/A-02/A-03 默认往返、全字段覆盖与 [JsonProperty] 映射 ──
+[PASS] A-01 默认状态 TrySerialize | 期望=成功 实际=成功
+[PASS] A-01 顶层字段数量 | 期望=27 实际=27
+[PASS] A-01 顶层字段名称与顺序（§5.1） | 期望=schema,phase,line,favor,addiction,exposure,frozenUntilDay,lastExposureTickDay,rank,opps,pendingReport,lastVisitDay,visit,pendingAddictionDelta,pendingAddictionReduction,thanksPending,lowPotencyFeedbackPending,inspectionReplaceArmed,evidenceRemoveDay,stashDeliveries,contrabandTotal,inspection,routineReview,reviewFlags,patrolOpp7,deathPending,lunDead 实际=schema,phase,line,favor,addiction,exposure,frozenUntilDay,lastExposureTickDay,rank,opps,pendingReport,lastVisitDay,visit,pendingAddictionDelta,pendingAddictionReduction,thanksPending,lowPotencyFeedbackPending,inspectionReplaceArmed,evidenceRemoveDay,stashDeliveries,contrabandTotal,inspection,routineReview,reviewFlags,patrolOpp7,deathPending,lunDead
+[PASS] A-01 默认 JSON TryDeserialize | 期望=成功 实际=成功
+[PASS] A-01 默认状态往返后再次序列化逐字符一致 | 期望={"schema":1,"phase":"pre","line":"","favor":0,"addiction":0,"exposure":0.0,"frozenUntilDay":0,"lastExposureTickDay":0,"rank":0,"opps":[{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0}],"pendingReport":null,"lastVisitDay":0,"visit":null,"pendingAddictionDelta":0,"pendingAddictionReduction":0,"thanksPending":false,"lowPotencyFeedbackPending":false,"inspectionReplaceArmed":false,"evidenceRemoveDay":0,"stashDeliveries":[],"contrabandTotal":0,"inspection":null,"routineReview":null,"reviewFlags":null,"patrolOpp7":"disabled","deathPending":false,"lunDead":false} 实际={"schema":1,"phase":"pre","line":"","favor":0,"addiction":0,"exposure":0.0,"frozenUntilDay":0,"lastExposureTickDay":0,"rank":0,"opps":[{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0}],"pendingReport":null,"lastVisitDay":0,"visit":null,"pendingAddictionDelta":0,"pendingAddictionReduction":0,"thanksPending":false,"lowPotencyFeedbackPending":false,"inspectionReplaceArmed":false,"evidenceRemoveDay":0,"stashDeliveries":[],"contrabandTotal":0,"inspection":null,"routineReview":null,"reviewFlags":null,"patrolOpp7":"disabled","deathPending":false,"lunDead":false}
+[PASS] A-02 全字段状态 TrySerialize | 期望=成功 实际=成功
+[PASS] A-02 全字段状态 TryDeserialize | 期望=成功 实际=成功
+[PASS] A-02 schema | 期望=1 实际=1
+[PASS] A-02 phase | 期望=post 实际=post
+[PASS] A-02 line | 期望=grey 实际=grey
+[PASS] A-02 favor | 期望=37 实际=37
+[PASS] A-02 addiction | 期望=9 实际=9
+[PASS] A-02 exposure | 期望=21.5 实际=21.5
+[PASS] A-02 frozenUntilDay | 期望=12 实际=12
+[PASS] A-02 lastExposureTickDay | 期望=23 实际=23
+[PASS] A-02 rank | 期望=3 实际=3
+[PASS] A-02 opps | 期望=done/4;open/0;missed/15;locked/0;open/0;done/30 实际=done/4;open/0;missed/15;locked/0;open/0;done/30
+[PASS] A-02 pendingReport | 期望=4/3 实际=4/3
+[PASS] A-02 lastVisitDay | 期望=19 实际=19
+[PASS] A-02 visit 摘要 | 期望=20/d20/nearness/2/2/30/True/True/True/False/True/black_injector,pink_alt_injector/15 实际=20/d20/nearness/2/2/30/True/True/True/False/True/black_injector,pink_alt_injector/15
+[PASS] A-02 pendingAddictionDelta | 期望=3 实际=3
+[PASS] A-02 pendingAddictionReduction | 期望=11 实际=11
+[PASS] A-02 thanksPending | 期望=True 实际=True
+[PASS] A-02 lowPotencyFeedbackPending | 期望=True 实际=True
+[PASS] A-02 inspectionReplaceArmed | 期望=True 实际=True
+[PASS] A-02 evidenceRemoveDay | 期望=25 实际=25
+[PASS] A-02 stashDeliveries | 期望=L3/27/2/12345;L5/34/1/-7 实际=L3/27/2/12345;L5/34/1/-7
+[PASS] A-02 contrabandTotal | 期望=42 实际=42
+[PASS] A-02 inspection | 期望=10/11/13/auditor/barely/True 实际=10/11/13/auditor/barely/True
+[PASS] A-02 routineReview | 期望=14/True/neutral/True 实际=14/True/neutral/True
+[PASS] A-02 reviewFlags | 期望=True/False/3 实际=True/False/3
+[PASS] A-02 patrolOpp7 | 期望=disabled 实际=disabled
+[PASS] A-02 deathPending | 期望=True 实际=True
+[PASS] A-02 lunDead | 期望=True 实际=True
+[PASS] A-02 全字段状态往返后再次序列化逐字符一致 | 期望={"schema":1,"phase":"post","line":"grey","favor":37,"addiction":9,"exposure":21.5,"frozenUntilDay":12,"lastExposureTickDay":23,"rank":3,"opps":[{"state":"done","day":4},{"state":"open","day":0},{"state":"missed","day":15},{"state":"locked","day":0},{"state":"open","day":0},{"state":"done","day":30}],"pendingReport":{"oppId":4,"weekday":3},"lastVisitDay":19,"visit":{"day":20,"kind":"d20","phase":"nearness","rankAtArrival":2,"tierAtArrival":2,"favorAtArrival":30,"serviceUsed":true,"contrabandUsed":true,"purchaseAddiction":true,"contrabandAddiction":false,"overturnAddiction":true,"reductionItemIds":["black_injector","pink_alt_injector"],"weeklyFavorGained":15},"pendingAddictionDelta":3,"pendingAddictionReduction":11,"thanksPending":true,"lowPotencyFeedbackPending":true,"inspectionReplaceArmed":true,"evidenceRemoveDay":25,"stashDeliveries":[{"kind":"L3","deliverDay":27,"poolVersion":2,"seed":12345},{"kind":"L5","deliverDay":34,"poolVersion":1,"seed":-7}],"contrabandTotal":42,"inspection":{"triggeredDay":10,"paperDay":11,"auditorDay":13,"status":"auditor","result":"barely","bountyPaid":true},"routineReview":{"scheduledDay":14,"done":true,"result":"neutral","applied":true},"reviewFlags":{"lunReviewGood":true,"lunReviewWarn":false,"lunReviewedAtRank":3},"patrolOpp7":"disabled","deathPending":true,"lunDead":true} 实际={"schema":1,"phase":"post","line":"grey","favor":37,"addiction":9,"exposure":21.5,"frozenUntilDay":12,"lastExposureTickDay":23,"rank":3,"opps":[{"state":"done","day":4},{"state":"open","day":0},{"state":"missed","day":15},{"state":"locked","day":0},{"state":"open","day":0},{"state":"done","day":30}],"pendingReport":{"oppId":4,"weekday":3},"lastVisitDay":19,"visit":{"day":20,"kind":"d20","phase":"nearness","rankAtArrival":2,"tierAtArrival":2,"favorAtArrival":30,"serviceUsed":true,"contrabandUsed":true,"purchaseAddiction":true,"contrabandAddiction":false,"overturnAddiction":true,"reductionItemIds":["black_injector","pink_alt_injector"],"weeklyFavorGained":15},"pendingAddictionDelta":3,"pendingAddictionReduction":11,"thanksPending":true,"lowPotencyFeedbackPending":true,"inspectionReplaceArmed":true,"evidenceRemoveDay":25,"stashDeliveries":[{"kind":"L3","deliverDay":27,"poolVersion":2,"seed":12345},{"kind":"L5","deliverDay":34,"poolVersion":1,"seed":-7}],"contrabandTotal":42,"inspection":{"triggeredDay":10,"paperDay":11,"auditorDay":13,"status":"auditor","result":"barely","bountyPaid":true},"routineReview":{"scheduledDay":14,"done":true,"result":"neutral","applied":true},"reviewFlags":{"lunReviewGood":true,"lunReviewWarn":false,"lunReviewedAtRank":3},"patrolOpp7":"disabled","deathPending":true,"lunDead":true}
+[PASS] A-03 LunState 公共可写/可读属性数 | 期望=27 实际=27
+[PASS] A-03 LunState JsonProperty 覆盖数 | 期望=27 实际=27
+[PASS] A-03 LunState JSON 名称集合 | 期望=addiction|contrabandTotal|deathPending|evidenceRemoveDay|exposure|favor|frozenUntilDay|inspection|inspectionReplaceArmed|lastExposureTickDay|lastVisitDay|line|lowPotencyFeedbackPending|lunDead|opps|patrolOpp7|pendingAddictionDelta|pendingAddictionReduction|pendingReport|phase|rank|reviewFlags|routineReview|schema|stashDeliveries|thanksPending|visit 实际=addiction|contrabandTotal|deathPending|evidenceRemoveDay|exposure|favor|frozenUntilDay|inspection|inspectionReplaceArmed|lastExposureTickDay|lastVisitDay|line|lowPotencyFeedbackPending|lunDead|opps|patrolOpp7|pendingAddictionDelta|pendingAddictionReduction|pendingReport|phase|rank|reviewFlags|routineReview|schema|stashDeliveries|thanksPending|visit
+[PASS] A-03 Opportunity 公共可写/可读属性数 | 期望=2 实际=2
+[PASS] A-03 Opportunity JsonProperty 覆盖数 | 期望=2 实际=2
+[PASS] A-03 Opportunity JSON 名称集合 | 期望=day|state 实际=day|state
+[PASS] A-03 PendingReport 公共可写/可读属性数 | 期望=2 实际=2
+[PASS] A-03 PendingReport JsonProperty 覆盖数 | 期望=2 实际=2
+[PASS] A-03 PendingReport JSON 名称集合 | 期望=oppId|weekday 实际=oppId|weekday
+[PASS] A-03 VisitSnapshot 公共可写/可读属性数 | 期望=13 实际=13
+[PASS] A-03 VisitSnapshot JsonProperty 覆盖数 | 期望=13 实际=13
+[PASS] A-03 VisitSnapshot JSON 名称集合 | 期望=contrabandAddiction|contrabandUsed|day|favorAtArrival|kind|overturnAddiction|phase|purchaseAddiction|rankAtArrival|reductionItemIds|serviceUsed|tierAtArrival|weeklyFavorGained 实际=contrabandAddiction|contrabandUsed|day|favorAtArrival|kind|overturnAddiction|phase|purchaseAddiction|rankAtArrival|reductionItemIds|serviceUsed|tierAtArrival|weeklyFavorGained
+[PASS] A-03 StashDelivery 公共可写/可读属性数 | 期望=4 实际=4
+[PASS] A-03 StashDelivery JsonProperty 覆盖数 | 期望=4 实际=4
+[PASS] A-03 StashDelivery JSON 名称集合 | 期望=deliverDay|kind|poolVersion|seed 实际=deliverDay|kind|poolVersion|seed
+[PASS] A-03 InspectionState 公共可写/可读属性数 | 期望=6 实际=6
+[PASS] A-03 InspectionState JsonProperty 覆盖数 | 期望=6 实际=6
+[PASS] A-03 InspectionState JSON 名称集合 | 期望=auditorDay|bountyPaid|paperDay|result|status|triggeredDay 实际=auditorDay|bountyPaid|paperDay|result|status|triggeredDay
+[PASS] A-03 RoutineReviewState 公共可写/可读属性数 | 期望=4 实际=4
+[PASS] A-03 RoutineReviewState JsonProperty 覆盖数 | 期望=4 实际=4
+[PASS] A-03 RoutineReviewState JSON 名称集合 | 期望=applied|done|result|scheduledDay 实际=applied|done|result|scheduledDay
+[PASS] A-03 ReviewFlags 公共可写/可读属性数 | 期望=3 实际=3
+[PASS] A-03 ReviewFlags JsonProperty 覆盖数 | 期望=3 实际=3
+[PASS] A-03 ReviewFlags JSON 名称集合 | 期望=lunReviewGood|lunReviewWarn|lunReviewedAtRank 实际=lunReviewGood|lunReviewWarn|lunReviewedAtRank
+
+── A-04/A-05/A-08 缺失字段默认值、lowPotencyFeedbackPending 与缺失 schema ──
+[PASS] A-04 空对象 {} 取全部默认值 | 期望=成功 实际=成功
+[PASS] A-08 缺失 schema 默认 1 | 期望=成功 实际=成功
+[PASS] A-08 {} schema=1 | 期望=1 实际=1
+[PASS] A-04 {} 全部默认值（与 new LunState 序列化一致） | 期望={"schema":1,"phase":"pre","line":"","favor":0,"addiction":0,"exposure":0.0,"frozenUntilDay":0,"lastExposureTickDay":0,"rank":0,"opps":[{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0}],"pendingReport":null,"lastVisitDay":0,"visit":null,"pendingAddictionDelta":0,"pendingAddictionReduction":0,"thanksPending":false,"lowPotencyFeedbackPending":false,"inspectionReplaceArmed":false,"evidenceRemoveDay":0,"stashDeliveries":[],"contrabandTotal":0,"inspection":null,"routineReview":null,"reviewFlags":null,"patrolOpp7":"disabled","deathPending":false,"lunDead":false} 实际={"schema":1,"phase":"pre","line":"","favor":0,"addiction":0,"exposure":0.0,"frozenUntilDay":0,"lastExposureTickDay":0,"rank":0,"opps":[{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0},{"state":"locked","day":0}],"pendingReport":null,"lastVisitDay":0,"visit":null,"pendingAddictionDelta":0,"pendingAddictionReduction":0,"thanksPending":false,"lowPotencyFeedbackPending":false,"inspectionReplaceArmed":false,"evidenceRemoveDay":0,"stashDeliveries":[],"contrabandTotal":0,"inspection":null,"routineReview":null,"reviewFlags":null,"patrolOpp7":"disabled","deathPending":false,"lunDead":false}
+[PASS] A-04 {favor:30} favor=30 且其余默认 | 期望=30|0|pre|disabled|False|0 实际=30|0|pre|disabled|False|0
+[PASS] A-04 缺失/存在字段：lastExposureTickDay=7、pendingAddictionReduction=11 | 期望=7|11|0|False 实际=7|11|0|False
+[PASS] A-04 visit 仅给 day：其余取默认（reductionItemIds=[]） | 期望=22|0||False 实际=22|0||False
+[PASS] A-04 opps 六个空对象取默认 locked/0 | 期望=6|locked/0 实际=6|locked/0
+[PASS] A-04 opps 六项全 locked/0 | 期望=locked/0;locked/0;locked/0;locked/0;locked/0;locked/0 实际=locked/0;locked/0;locked/0;locked/0;locked/0;locked/0
+[PASS] A-04 inspection {} 默认 none/""/False | 期望=none|/False 实际=none|/False
+[PASS] A-04 routineReview {} 默认 result=""/done=False/applied=False | 期望=|False|False 实际=|False|False
+[PASS] A-04 reviewFlags {} 默认 False/False/0 | 期望=False/False/0 实际=False/False/0
+[PASS] A-04 pendingReport 缺 weekday 默认 0 | 期望=1/0 实际=1/0
+[PASS] A-05 缺失 lowPotencyFeedbackPending → false | 期望=True|False 实际=True|False
+[PASS] A-05 true 反序列化 | 期望=True 实际=True
+[PASS] A-05 true 再序列化保持 true | 期望=True 实际=True
+[PASS] A-05 false 反序列化 | 期望=False 实际=False
+[PASS] A-05 lowPotencyFeedbackPending=null → 失败 | 期望=失败 实际=失败
+       错误信息：lowPotencyFeedbackPending: 必须是布尔值（true / false）
+[PASS] A-05 lowPotencyFeedbackPending="true" → 失败 | 期望=失败 实际=失败
+       错误信息：lowPotencyFeedbackPending: 必须是布尔值（true / false）
+[PASS] A-05 lowPotencyFeedbackPending=1 → 失败 | 期望=失败 实际=失败
+       错误信息：lowPotencyFeedbackPending: 必须是布尔值（true / false）
+
+── A-09/A-09a–A-09e 严格 JSON 文本（重复键/注释/尾随逗号/根后内容/非 JSON 方言） ──
+[PASS] A-09 空串 | 期望=失败 实际=失败
+       错误信息：JSON 文本为空
+[PASS] A-09 纯空白 | 期望=失败 实际=失败
+       错误信息：JSON 文本为空
+[PASS] A-09 截断 JSON {"favor": | 期望=失败 实际=失败
+       错误信息：位置 9: JSON 意外结束
+[PASS] A-09 非法 token @ | 期望=失败 实际=失败
+       错误信息：位置 9: 意外的字符 '@'
+[PASS] A-09 无引号属性名 | 期望=失败 实际=失败
+       错误信息：位置 1: 对象成员名必须是双引号字符串
+[PASS] A-09 单引号字符串 | 期望=失败 实际=失败
+       错误信息：位置 1: 对象成员名必须是双引号字符串
+[PASS] A-09 未闭合字符串 | 期望=失败 实际=失败
+       错误信息：位置 14: 字符串未闭合
+[PASS] A-09a 重复键：顶层 | 期望=失败 实际=失败
+       错误信息：位置 18: 对象成员名重复："favor"
+[PASS] A-09a 重复键：嵌套 visit | 期望=失败 实际=失败
+       错误信息：位置 23: 对象成员名重复："day"
+[PASS] A-09a 重复键：数组对象内 | 期望=失败 实际=失败
+       错误信息：位置 32: 对象成员名重复："state"
+[PASS] A-09a 重复键：转义等价 fa\u0076or 与 favor | 期望=失败 实际=失败
+       错误信息：位置 23: 对象成员名重复："favor"
+[PASS] A-09a 对照：不同对象层同名键不算重复 | 期望=成功 实际=成功
+[PASS] A-09a 重复键：非法重复不被后值覆盖（后值非法则仍失败） | 期望=失败 实际=失败
+       错误信息：位置 18: 对象成员名重复："favor"
+[PASS] A-09b 注释：行注释在对象内 | 期望=失败 实际=失败
+       错误信息：位置 11: 对象成员之间缺少 ',' 或 '}'
+[PASS] A-09b 注释：行注释在根前 | 期望=失败 实际=失败
+       错误信息：位置 0: 意外的字符 '/'
+[PASS] A-09b 注释：块注释在根后 | 期望=失败 实际=失败
+       错误信息：位置 12: 根值之后存在多余内容
+[PASS] A-09b 注释：块注释在对象内成员前 | 期望=失败 实际=失败
+       错误信息：位置 1: 对象成员名必须是双引号字符串
+[PASS] A-09b 注释：数组内行注释 | 期望=失败 实际=失败
+       错误信息：位置 35: 意外的字符 '/'
+[PASS] A-09b 注释：未闭合块注释 | 期望=失败 实际=失败
+       错误信息：位置 11: 根值之后存在多余内容
+[PASS] A-09c 尾随逗号：对象 | 期望=失败 实际=失败
+       错误信息：位置 11: 对象成员后出现多余的逗号
+[PASS] A-09c 尾随逗号：数组根 | 期望=失败 实际=失败
+       错误信息：位置 3: 数组元素后出现多余的逗号
+[PASS] A-09c 尾随逗号：嵌套对象 | 期望=失败 实际=失败
+       错误信息：位置 18: 对象成员后出现多余的逗号
+[PASS] A-09c 尾随逗号：嵌套数组 | 期望=失败 实际=失败
+       错误信息：位置 47: 数组元素后出现多余的逗号
+[PASS] A-09c 尾随逗号：空对象只有逗号 | 期望=失败 实际=失败
+       错误信息：位置 1: 对象成员名必须是双引号字符串
+[PASS] A-09d 根后多余内容：两个根对象 | 期望=失败 实际=失败
+       错误信息：位置 11: 根值之后存在多余内容
+[PASS] A-09d 根后多余内容：垃圾文本 | 期望=失败 实际=失败
+       错误信息：位置 12: 根值之后存在多余内容
+[PASS] A-09d 根后多余内容：数字 | 期望=失败 实际=失败
+       错误信息：位置 12: 根值之后存在多余内容
+[PASS] A-09d 根后多余内容：null | 期望=失败 实际=失败
+       错误信息：位置 12: 根值之后存在多余内容
+[PASS] A-09d 根后多余内容：trailing | 期望=失败 实际=失败
+       错误信息：位置 12: 根值之后存在多余内容
+[PASS] A-09d 根后多余内容：{}[] | 期望=失败 实际=失败
+       错误信息：位置 2: 根值之后存在多余内容
+[PASS] A-09d 根后多余内容：根后 JSON 空白之外的换行文本 | 期望=失败 实际=失败
+       错误信息：位置 13: 根值之后存在多余内容
+[PASS] A-09e 非 JSON 方言：NaN | 期望=失败 实际=失败
+       错误信息：位置 12: 意外的字符 'N'
+[PASS] A-09e 非 JSON 方言：Infinity | 期望=失败 实际=失败
+       错误信息：位置 12: 意外的字符 'I'
+[PASS] A-09e 非 JSON 方言：-Infinity | 期望=失败 实际=失败
+       错误信息：位置 13: 数字格式非法
+[PASS] A-09e 非 JSON 方言：前导零 | 期望=失败 实际=失败
+       错误信息：位置 10: 数字不能有前导零
+[PASS] A-09e 非 JSON 方言：前导加号 | 期望=失败 实际=失败
+       错误信息：位置 9: 意外的字符 '+'
+[PASS] A-09e 非 JSON 方言：.5 | 期望=失败 实际=失败
+       错误信息：位置 12: 意外的字符 '.'
+[PASS] A-09e 非 JSON 方言：1. | 期望=失败 实际=失败
+       错误信息：位置 14: 小数点后必须有数字
+[PASS] A-09e 非 JSON 方言：双小数点 | 期望=失败 实际=失败
+       错误信息：位置 15: 数字后存在非法字符 '.'
+[PASS] A-09e 非 JSON 方言：非 JSON 空白 U+00A0 | 期望=失败 实际=失败
+       错误信息：位置 1: 对象成员名必须是双引号字符串
+
+── A-06/A-07/A-10–A-16/A-18 未知字段、schema、根类型、null、枚举、范围与跨字段 ──
+[PASS] A-06 未知字段：顶层 | 期望=失败 实际=失败
+       错误信息：根对象: 未知字段 "unknown"
+[PASS] A-06 未知字段：visit 内 | 期望=失败 实际=失败
+       错误信息：visit: 未知字段 "unknown"
+[PASS] A-06 未知字段：opps[0] 内 | 期望=失败 实际=失败
+       错误信息：opps[0]: 未知字段 "x"
+[PASS] A-06 未知字段：pendingReport 内 | 期望=失败 实际=失败
+       错误信息：pendingReport: 未知字段 "x"
+[PASS] A-06 未知字段：inspection 内 | 期望=失败 实际=失败
+       错误信息：inspection: 未知字段 "x"
+[PASS] A-06 未知字段：routineReview 内 | 期望=失败 实际=失败
+       错误信息：routineReview: 未知字段 "x"
+[PASS] A-06 未知字段：reviewFlags 内 | 期望=失败 实际=失败
+       错误信息：reviewFlags: 未知字段 "x"
+[PASS] A-06 未知字段：stashDeliveries[0] 内 | 期望=失败 实际=失败
+       错误信息：stashDeliveries[0]: 未知字段 "x"
+[PASS] A-06 未知字段错误包含路径 | 期望=True 实际=True
+[PASS] A-07 未知 schema：0 | 期望=失败 实际=失败
+       错误信息：schema: 未知 schema 版本 0（仅支持 1，拒绝读取）
+[PASS] A-07 未知 schema：2 | 期望=失败 实际=失败
+       错误信息：schema: 未知 schema 版本 2（仅支持 1，拒绝读取）
+[PASS] A-07 未知 schema：-1 | 期望=失败 实际=失败
+       错误信息：schema: 未知 schema 版本 -1（仅支持 1，拒绝读取）
+[PASS] A-07 未知 schema：999 | 期望=失败 实际=失败
+       错误信息：schema: 未知 schema 版本 999（仅支持 1，拒绝读取）
+[PASS] A-07 未知 schema：1.5 | 期望=失败 实际=失败
+       错误信息：schema: 必须是整数
+[PASS] A-07 未知 schema："1" | 期望=失败 实际=失败
+       错误信息：schema: 必须是整数
+[PASS] A-07 未知 schema：null | 期望=失败 实际=失败
+       错误信息：schema: 必须是整数
+[PASS] A-07 未知 schema：true | 期望=失败 实际=失败
+       错误信息：schema: 必须是整数
+[PASS] A-07 未知 schema 错误包含 schema | 期望=True 实际=True
+[PASS] A-10 根类型错误：数组 | 期望=失败 实际=失败
+       错误信息：JSON 解析失败：Error reading JObject from JsonReader. Current JsonReader item is not an object: StartArray. Path '', line 1, position 1.
+[PASS] A-10 根类型错误：字符串 | 期望=失败 实际=失败
+       错误信息：JSON 解析失败：Error reading JObject from JsonReader. Current JsonReader item is not an object: String. Path '', line 1, position 3.
+[PASS] A-10 根类型错误：数字 | 期望=失败 实际=失败
+       错误信息：JSON 解析失败：Error reading JObject from JsonReader. Current JsonReader item is not an object: Integer. Path '', line 1, position 3.
+[PASS] A-10 根类型错误：布尔 | 期望=失败 实际=失败
+       错误信息：JSON 解析失败：Error reading JObject from JsonReader. Current JsonReader item is not an object: Boolean. Path '', line 1, position 4.
+[PASS] A-10 根类型错误：null | 期望=失败 实际=失败
+       错误信息：JSON 解析失败：Error reading JObject from JsonReader. Current JsonReader item is not an object: Null. Path '', line 1, position 4.
+[PASS] A-10 根类型错误：[{}] | 期望=失败 实际=失败
+       错误信息：JSON 解析失败：Error reading JObject from JsonReader. Current JsonReader item is not an object: StartArray. Path '', line 1, position 1.
+[PASS] A-11 显式 null：favor | 期望=失败 实际=失败
+       错误信息：favor: 必须是整数
+[PASS] A-11 显式 null：thanksPending | 期望=失败 实际=失败
+       错误信息：thanksPending: 必须是布尔值（true / false）
+[PASS] A-11 显式 null：schema | 期望=失败 实际=失败
+       错误信息：schema: 必须是整数
+[PASS] A-11 显式 null：phase | 期望=失败 实际=失败
+       错误信息：phase: 必须是字符串
+[PASS] A-11 显式 null：opps | 期望=失败 实际=失败
+       错误信息：opps: 必须是数组
+[PASS] A-11 显式 null：stashDeliveries | 期望=失败 实际=失败
+       错误信息：stashDeliveries: 必须是数组
+[PASS] A-11 显式 null：visit.reductionItemIds | 期望=失败 实际=失败
+       错误信息：visit.reductionItemIds: 必须是数组
+[PASS] A-11 显式 null：visit.kind | 期望=失败 实际=失败
+       错误信息：visit.kind: 必须是字符串
+[PASS] A-11 显式 null：inspection.result | 期望=失败 实际=失败
+       错误信息：inspection.result: 必须是字符串
+[PASS] A-11 显式 null：patrolOpp7 | 期望=失败 实际=失败
+       错误信息：patrolOpp7: 必须是字符串
+[PASS] A-11 显式 null：visit.reductionItemIds[0] | 期望=失败 实际=失败
+       错误信息：visit.reductionItemIds[0]: 元素必须是非空字符串
+[PASS] A-12 可空对象为 null：五个全 null | 期望=成功 实际=成功
+[PASS] A-12 五个可空对象保持 null | 期望=True|True|True|True|True 实际=True|True|True|True|True
+[PASS] A-12 null 对象再序列化仍含五个 null | 期望=True 实际=True
+[PASS] A-13 空集合：stashDeliveries=[] | 期望=成功 实际=成功
+[PASS] A-13 空集合：visit.reductionItemIds=[] | 期望=成功 实际=成功
+[PASS] A-13 空数组 opps=[] 失败 | 期望=失败 实际=失败
+       错误信息：opps: 长度必须恰为 6（实际 0）
+[PASS] A-13 stashDeliveries=[{}]（kind 缺失默认空串）失败 | 期望=失败 实际=失败
+       错误信息：stashDeliveries[0].kind: 缺失时默认空字符串不在合法取值（L3 / L5）内
+[PASS] A-13 pendingReport={}（oppId 缺失默认 0）失败 | 期望=失败 实际=失败
+       错误信息：pendingReport.oppId: 必须在 1–6 之间（字段缺失时默认 0 不在合法范围内）
+[PASS] A-14 favor=-1 | 期望=失败 实际=失败
+       错误信息：favor: 数值超出范围（0–100）
+[PASS] A-14 favor=101 | 期望=失败 实际=失败
+       错误信息：favor: 数值超出范围（0–100）
+[PASS] A-14 favor=1.5 | 期望=失败 实际=失败
+       错误信息：favor: 必须是整数
+[PASS] A-14 favor="5" | 期望=失败 实际=失败
+       错误信息：favor: 必须是整数
+[PASS] A-14 favor=0 边界 | 期望=成功 实际=成功
+[PASS] A-14 favor=100 边界 | 期望=成功 实际=成功
+[PASS] A-14 addiction=-1 | 期望=失败 实际=失败
+       错误信息：addiction: 数值超出范围（0–12）
+[PASS] A-14 addiction=13 | 期望=失败 实际=失败
+       错误信息：addiction: 数值超出范围（0–12）
+[PASS] A-14 addiction=12 边界 | 期望=成功 实际=成功
+[PASS] A-14 exposure=-0.5 | 期望=失败 实际=失败
+       错误信息：exposure: 数值超出范围（0–30）
+[PASS] A-14 exposure=30.5 | 期望=失败 实际=失败
+       错误信息：exposure: 数值超出范围（0–30）
+[PASS] A-14 exposure=0.3 | 期望=失败 实际=失败
+       错误信息：exposure: 必须是 0.5 的整数倍
+[PASS] A-14 exposure=30.25 | 期望=失败 实际=失败
+       错误信息：exposure: 数值超出范围（0–30）
+[PASS] A-14 exposure=0 边界 | 期望=成功 实际=成功
+[PASS] A-14 exposure=0.5 边界 | 期望=成功 实际=成功
+[PASS] A-14 exposure=17.5 步长内 | 期望=成功 实际=成功
+[PASS] A-14 exposure=30 边界 | 期望=成功 实际=成功
+[PASS] A-14 rank=-1 | 期望=失败 实际=失败
+       错误信息：rank: 数值超出范围（0–5）
+[PASS] A-14 rank=6 | 期望=失败 实际=失败
+       错误信息：rank: 数值超出范围（0–5）
+[PASS] A-14 rank=5 边界 | 期望=成功 实际=成功
+[PASS] A-14 frozenUntilDay=-1 | 期望=失败 实际=失败
+       错误信息：frozenUntilDay: 数值超出范围（≥0）
+[PASS] A-14 lastExposureTickDay=-1 | 期望=失败 实际=失败
+       错误信息：lastExposureTickDay: 数值超出范围（≥0）
+[PASS] A-14 lastVisitDay=-1 | 期望=失败 实际=失败
+       错误信息：lastVisitDay: 数值超出范围（≥0）
+[PASS] A-14 evidenceRemoveDay=-1 | 期望=失败 实际=失败
+       错误信息：evidenceRemoveDay: 数值超出范围（≥0）
+[PASS] A-14 pendingAddictionReduction=-1 | 期望=失败 实际=失败
+       错误信息：pendingAddictionReduction: 数值超出范围（≥0）
+[PASS] A-14 contrabandTotal=-1 | 期望=失败 实际=失败
+       错误信息：contrabandTotal: 数值超出范围（≥0）
+[PASS] A-14 contrabandTotal=999999（无上限） | 期望=成功 实际=成功
+[PASS] A-14 pendingAddictionDelta=-1 | 期望=失败 实际=失败
+       错误信息：pendingAddictionDelta: 数值超出范围（0–3）
+[PASS] A-14 pendingAddictionDelta=4 | 期望=失败 实际=失败
+       错误信息：pendingAddictionDelta: 数值超出范围（0–3）
+[PASS] A-14 pendingAddictionDelta=99 | 期望=失败 实际=失败
+       错误信息：pendingAddictionDelta: 数值超出范围（0–3）
+[PASS] A-14 pendingAddictionDelta=1.5 | 期望=失败 实际=失败
+       错误信息：pendingAddictionDelta: 必须是整数
+[PASS] A-14 pendingAddictionDelta="3" | 期望=失败 实际=失败
+       错误信息：pendingAddictionDelta: 必须是整数
+[PASS] A-14 pendingAddictionDelta=0 成功且保留原值 | 期望=0|成功 实际=0|成功
+[PASS] A-14 pendingAddictionDelta=1 成功且保留原值 | 期望=1|成功 实际=1|成功
+[PASS] A-14 pendingAddictionDelta=2 成功且保留原值 | 期望=2|成功 实际=2|成功
+[PASS] A-14 pendingAddictionDelta=3 成功且保留原值 | 期望=3|成功 实际=3|成功
+[PASS] A-14 weeklyFavorGained=-1 | 期望=失败 实际=失败
+       错误信息：visit.weeklyFavorGained: 数值超出范围（0–20）
+[PASS] A-14 weeklyFavorGained=21 | 期望=失败 实际=失败
+       错误信息：visit.weeklyFavorGained: 数值超出范围（0–20）
+[PASS] A-14 weeklyFavorGained=20 边界 | 期望=成功 实际=成功
+[PASS] A-14 lunReviewedAtRank=-1 | 期望=失败 实际=失败
+       错误信息：reviewFlags.lunReviewedAtRank: 数值超出范围（0–5）
+[PASS] A-14 lunReviewedAtRank=6 | 期望=失败 实际=失败
+       错误信息：reviewFlags.lunReviewedAtRank: 数值超出范围（0–5）
+[PASS] A-14 pendingReport.oppId=0 | 期望=失败 实际=失败
+       错误信息：pendingReport.oppId: 数值超出范围（1–6）
+[PASS] A-14 pendingReport.oppId=7 | 期望=失败 实际=失败
+       错误信息：pendingReport.oppId: 数值超出范围（1–6）
+[PASS] A-14 pendingReport.weekday=1.5（类型错） | 期望=失败 实际=失败
+       错误信息：pendingReport.weekday: 必须是整数
+[PASS] A-14 pendingReport.weekday=7（仅校验整数，不限范围） | 期望=成功 实际=成功
+[PASS] A-14 pendingReport.weekday=3 有效 | 期望=成功 实际=成功
+[PASS] A-15 phase=POST | 期望=失败 实际=失败
+       错误信息：phase: 非法取值 "POST"（允许：pre / post）
+[PASS] A-15 phase=x | 期望=失败 实际=失败
+       错误信息：phase: 非法取值 "x"（允许：pre / post）
+[PASS] A-15 phase=null | 期望=失败 实际=失败
+       错误信息：phase: 必须是字符串
+[PASS] A-15 line=black | 期望=失败 实际=失败
+       错误信息：line: 非法取值 "black"（允许："" / white / grey）
+[PASS] A-15 line=null | 期望=失败 实际=失败
+       错误信息：line: 必须是字符串
+[PASS] A-15 opps[i].state=unknown | 期望=失败 实际=失败
+       错误信息：opps[0].state: 非法取值 "unknown"（允许：locked / open / done / missed）
+[PASS] A-15 visit.phase=pre | 期望=失败 实际=失败
+       错误信息：visit.phase: 非法取值 "pre"（允许："" / buy / nearness）
+[PASS] A-15 visit.phase=x | 期望=失败 实际=失败
+       错误信息：visit.phase: 非法取值 "x"（允许："" / buy / nearness）
+[PASS] A-15 inspection.status=x | 期望=失败 实际=失败
+       错误信息：inspection.status: 非法取值 "x"（允许：none / paper / auditor / done）
+[PASS] A-15 inspection.result=x | 期望=失败 实际=失败
+       错误信息：inspection.result: 非法取值 "x"（允许："" / pretty / barely / fail / betray）
+[PASS] A-15 routineReview.result=x | 期望=失败 实际=失败
+       错误信息：routineReview.result: 非法取值 "x"（允许："" / good / neutral / warn）
+[PASS] A-15 stashDeliveries.kind=L4 | 期望=失败 实际=失败
+       错误信息：stashDeliveries[0].kind: 非法取值 "L4"（允许：L3 / L5）
+[PASS] A-15 patrolOpp7=enabled | 期望=失败 实际=失败
+       错误信息：patrolOpp7: 非法取值 "enabled"（允许：disabled）
+[PASS] A-15 opps[i].state 大小写不符 LOCKED | 期望=失败 实际=失败
+       错误信息：opps[0].state: 非法取值 "LOCKED"（允许：locked / open / done / missed）
+[PASS] A-16 phase=pre | 期望=成功 实际=成功
+[PASS] A-16 phase=post | 期望=成功 实际=成功
+[PASS] A-16 line="" | 期望=成功 实际=成功
+[PASS] A-16 line=white | 期望=成功 实际=成功
+[PASS] A-16 line=grey | 期望=成功 实际=成功
+[PASS] A-16 visit.phase="" | 期望=成功 实际=成功
+[PASS] A-16 visit.phase=buy | 期望=成功 实际=成功
+[PASS] A-16 visit.phase=nearness | 期望=成功 实际=成功
+[PASS] A-16 visit.kind 为任意字符串 d44 | 期望=成功 实际=成功
+[PASS] A-16 inspection.result="" | 期望=成功 实际=成功
+[PASS] A-16 inspection.result=pretty | 期望=成功 实际=成功
+[PASS] A-16 inspection.result=betray | 期望=成功 实际=成功
+[PASS] A-16 inspection.status=done | 期望=成功 实际=成功
+[PASS] A-16 routineReview.result="" | 期望=成功 实际=成功
+[PASS] A-16 routineReview.result=warn | 期望=成功 实际=成功
+[PASS] A-16 stash kind=L3 | 期望=成功 实际=成功
+[PASS] A-16 stash kind=L5 | 期望=成功 实际=成功
+[PASS] A-16 patrolOpp7=disabled | 期望=成功 实际=成功
+[PASS] A-18 跨字段：rank=5 但 opps 全 locked（不校验） | 期望=成功 实际=成功
+[PASS] A-18 跨字段：line=white 且 addiction=5（不校验） | 期望=成功 实际=成功
+[PASS] A-18 跨字段：addiction=0 但 visit.tierAtArrival=3（不校验） | 期望=成功 实际=成功
+
+── A-17 集合成员与 reductionItemIds 重复 ID 拒绝 ──
+[PASS] A-17 reductionItemIds=[null] | 期望=失败 实际=失败
+       错误信息：visit.reductionItemIds[0]: 元素必须是非空字符串
+[PASS] A-17 reductionItemIds=[""] | 期望=失败 实际=失败
+       错误信息：visit.reductionItemIds[0]: 元素必须是非空字符串
+[PASS] A-17 reductionItemIds=["  "] | 期望=失败 实际=失败
+       错误信息：visit.reductionItemIds[0]: 元素必须是非空字符串
+[PASS] A-17 reductionItemIds=[1] | 期望=失败 实际=失败
+       错误信息：visit.reductionItemIds[0]: 元素必须是非空字符串
+[PASS] A-17 reductionItemIds="not-array" | 期望=失败 实际=失败
+       错误信息：visit.reductionItemIds: 必须是数组
+[PASS] A-17 stashDeliveries=[null] | 期望=失败 实际=失败
+       错误信息：stashDeliveries[0]: 必须是对象
+[PASS] A-17 opps 长度 5 | 期望=失败 实际=失败
+       错误信息：opps: 长度必须恰为 6（实际 5）
+[PASS] A-17 opps 长度 7 | 期望=失败 实际=失败
+       错误信息：opps: 长度必须恰为 6（实际 7）
+[PASS] A-17 opps 含 null | 期望=失败 实际=失败
+       错误信息：opps[0]: 必须是对象
+[PASS] A-17 stashDeliveries 元素为字符串 | 期望=失败 实际=失败
+       错误信息：stashDeliveries[0]: 必须是对象
+[PASS] A-17 reductionItemIds 相邻重复 | 期望=失败 实际=失败
+       错误信息：visit.reductionItemIds[1]: 重复的物品 ID "black_injector"（同次来访同一物品 ID 最多计一次）
+[PASS] A-17 reductionItemIds 非相邻重复 | 期望=失败 实际=失败
+       错误信息：visit.reductionItemIds[2]: 重复的物品 ID "a"（同次来访同一物品 ID 最多计一次）
+[PASS] A-17 重复被拒错误指出重复 ID | 期望=True 实际=True
+[PASS] A-17 对照：不同 ID 成功 | 期望=成功 实际=成功
+[PASS] A-17 对照：Ordinal 精确比较，"a" 与 " a" 不算重复 | 期望=2 实际=2
+[PASS] A-17 对照：stashDeliveries 两批允许（不查重） | 期望=成功 实际=成功
+
+── A-19 解析失败保护（本批仅 codec 层：输入原文不变、state=null、error 非空） ──
+[PASS] A-19 坏 JSON 解析失败 | 期望=失败 实际=失败
+[PASS] A-19 失败时 state=null | 期望=null 实际=null
+[PASS] A-19 失败时 error 非空 | 期望=非空 实际=非空
+[PASS] A-19 输入字符串引用与内容完全不变 | 期望=True|True 实际=True|True
+[PASS] A-19 尾随逗号坏串同样失败且不改输入 | 期望=失败 实际=失败
+       错误信息：位置 11: 对象成员后出现多余的逗号
+[PASS] A-19 未知字段坏串同样失败 | 期望=失败 实际=失败
+       错误信息：根对象: 未知字段 "unknown"
+
+── A-21 TrySerialize 状态校验与失败不改原值 ──
+[PASS] A-21 TrySerialize(null) 失败且 json=null | 期望=False|null|非空 实际=False|null|非空
+[PASS] A-21 favor=101 序列化失败、json=null、原值不变 | 期望=False|null|101|非空 实际=False|null|101|非空
+[PASS] A-21 exposure=0.3 序列化失败、原值不变 | 期望=False|null|0.3|非空 实际=False|null|0.3|非空
+[PASS] A-21 opps 长度 5 序列化失败 | 期望=False 实际=False
+[PASS] A-21 opps 长度 5 原值不变 | 期望=5 实际=5
+[PASS] A-21 reductionItemIds 重复序列化失败 | 期望=False 实际=False
+[PASS] A-21 重复列表原值未被自动去重 | 期望=2 实际=2
+[PASS] A-21 visit.reductionItemIds=null 序列化失败 | 期望=False 实际=False
+[PASS] A-21 schema=2 序列化失败 | 期望=False 实际=False
+[PASS] A-21 schema 原值不变 | 期望=2 实际=2
+[PASS] A-21 phase=POST 序列化失败 | 期望=False 实际=False
+[PASS] A-21 patrolOpp7=enabled 序列化失败 | 期望=False 实际=False
+[PASS] A-21 patrolOpp7 原值不变 | 期望=enabled 实际=enabled
+
+── A-20 pendingAddictionDelta 三源独立（临时记录 3 不截断为 2） ──
+[PASS] A-20 三源全真 + pendingAddictionDelta=3 + reduction=1 序列化 | 期望=成功 实际=成功
+[PASS] A-20 序列化后的 JSON 不把 3 改写为 2 | 期望=True 实际=True
+[PASS] A-20 反序列化成功 | 期望=成功 实际=成功
+[PASS] A-20 pendingAddictionDelta 往返保持 3 | 期望=3 实际=3
+[PASS] A-20 pendingAddictionReduction 往返保持 1（不合并、不抵消） | 期望=1 实际=1
+[PASS] A-20 三源标记往返保持 | 期望=True|True|True 实际=True|True|True
+[PASS] A-20 delta=4 仍被拒绝（上限 3） | 期望=失败 实际=失败
+       错误信息：pendingAddictionDelta: 数值超出范围（0–3）
+[PASS] A-20 delta=99 仍被拒绝 | 期望=失败 实际=失败
+       错误信息：pendingAddictionDelta: 数值超出范围（0–3）
+
+── 11. 会话守卫：签发与基本校验（G-01–G-03） ──
+[PASS] G-01 新建守卫 Generation=0 | 期望=0 实际=0
+[PASS] G-01 新建守卫 Current=null | 期望=True 实际=True
+[PASS] G-01 无会话时 null 令牌 IsCurrent=false | 期望=False 实际=False
+[PASS] G-01 无会话时 null 令牌原因=令牌为空 | 期望=令牌为空 实际=令牌为空
+[PASS] G-02 BeginSession 返回非空令牌 | 期望=True 实际=True
+[PASS] G-02 首次 BeginSession Generation=1 | 期望=1 实际=1
+[PASS] G-02 令牌代次=1 | 期望=1 实际=1
+[PASS] G-02 令牌 RunId=run-a | 期望=run-a 实际=run-a
+[PASS] G-02 令牌 SlotId=2 | 期望=2 实际=2
+[PASS] G-02 令牌 Store 为同一引用 | 期望=True 实际=True
+[PASS] G-02 Current 为同一令牌实例 | 期望=True 实际=True
+[PASS] G-02 当前令牌 IsCurrent=true | 期望=True 实际=True
+[PASS] G-02 当前令牌 TryValidate 原因为空 | 期望= 实际=
+[PASS] G-02 令牌 RunId 不随 store 字段变化（不可变快照） | 期望=run-a 实际=run-a
+[PASS] G-03 第二次 BeginSession Generation=2 | 期望=2 实际=2
+[PASS] G-03 新令牌代次=2 | 期望=2 实际=2
+[PASS] G-03 Current 替换为 t2 | 期望=True 实际=True
+[PASS] G-03 旧令牌 t1 立即失效 | 期望=False 实际=False
+[PASS] G-03 旧令牌拒绝原因=代次不一致 | 期望=令牌代次与当前会话不一致 实际=令牌代次与当前会话不一致
+[PASS] G-03 新令牌 t2 有效 | 期望=True 实际=True
+[PASS] G-03 第三次 BeginSession（相同参数）Generation=3 | 期望=3 实际=3
+[PASS] G-03 t2 失效 | 期望=False 实际=False
+[PASS] G-03 t3 有效 | 期望=True 实际=True
+
+── 12. 会话守卫：Invalidate / 重复停用 / null store 防护（G-04–G-05） ──
+[PASS] G-04 Invalidate 后 Generation=2 | 期望=2 实际=2
+[PASS] G-04 Invalidate 后 Current=null | 期望=True 实际=True
+[PASS] G-04 Invalidate 后旧令牌 IsCurrent=false | 期望=False 实际=False
+[PASS] G-04 拒绝原因=无活动会话 | 期望=当前没有活动会话 实际=当前没有活动会话
+[PASS] G-04 重复 Invalidate Generation=3 | 期望=3 实际=3
+[PASS] G-04 重复 Invalidate 仍 Current=null | 期望=True 实际=True
+[PASS] G-04 重复 Invalidate 后旧令牌仍失效 | 期望=False 实际=False
+[PASS] G-04 重复 Invalidate 拒绝原因=无活动会话 | 期望=当前没有活动会话 实际=当前没有活动会话
+[PASS] G-04 Invalidate 后重开会话 Generation=4 | 期望=4 实际=4
+[PASS] G-04 重开会话 t2 有效 | 期望=True 实际=True
+[PASS] G-04 重开会话旧令牌 t1 仍失效 | 期望=False 实际=False
+[PASS] G-04 重开会话旧令牌原因=代次不一致 | 期望=令牌代次与当前会话不一致 实际=令牌代次与当前会话不一致
+[PASS] G-05 BeginSession(null store) 抛 ArgumentNullException | 期望=True 实际=True
+[PASS] G-05 失败调用不改变 Generation | 期望=4 实际=4
+[PASS] G-05 失败调用不改变 Current | 期望=True 实际=True
+[PASS] G-05 失败调用后 t2 仍有效 | 期望=True 实际=True
+[PASS] G-05 构造令牌 store=null 抛 ArgumentNullException | 期望=True 实际=True
+[PASS] G-05 新守卫 null store 确实抛出异常 | 期望=True 实际=True
+[PASS] G-05 新守卫 null store 不改变 Generation=0 | 期望=0 实际=0
+[PASS] G-05 新守卫 null store 不改变 Current=null | 期望=True 实际=True
+
+── 13. 会话守卫：令牌各要素逐项校验（C-02，G-06–G-07） ──
+[PASS] G-06 活动会话下 null 令牌被拒 | 期望=False 实际=False
+[PASS] G-06 null 令牌原因=令牌为空 | 期望=令牌为空 实际=令牌为空
+[PASS] G-06 伪造代次+1 被拒 | 期望=False 实际=False
+[PASS] G-06 伪造代次+1 原因=代次不一致 | 期望=令牌代次与当前会话不一致 实际=令牌代次与当前会话不一致
+[PASS] G-06 伪造代次 0 被拒 | 期望=False 实际=False
+[PASS] G-06 伪造代次-1 被拒 | 期望=False 实际=False
+[PASS] G-06 传入不同 store 引用（同 runID）被拒 | 期望=False 实际=False
+[PASS] G-06 不同 store 引用原因=与当前存档对象不一致 | 期望=令牌绑定的存档对象与当前存档对象不一致 实际=令牌绑定的存档对象与当前存档对象不一致
+[PASS] G-06 传入 storeNow=null 被拒 | 期望=False 实际=False
+[PASS] G-06 storeNow=null 原因=与当前存档对象不一致 | 期望=令牌绑定的存档对象与当前存档对象不一致 实际=令牌绑定的存档对象与当前存档对象不一致
+[PASS] G-06 伪造 store 引用（即使传入 storeB）被拒 | 期望=False 实际=False
+[PASS] G-06 伪造 store 引用原因=与当前会话不一致 | 期望=令牌绑定的存档对象与当前会话不一致 实际=令牌绑定的存档对象与当前会话不一致
+[PASS] G-06 伪造令牌 runID 被拒（传入原 run-a） | 期望=False 实际=False
+[PASS] G-06 伪造令牌 runID 原因=与当前会话不一致 | 期望=令牌绑定的 runID 与当前会话不一致 实际=令牌绑定的 runID 与当前会话不一致
+[PASS] G-06 伪造令牌 runID 即使与传入 run-b 一致也被拒 | 期望=False 实际=False
+[PASS] G-06 伪造令牌 runID（传入 run-b）原因=与当前会话不一致 | 期望=令牌绑定的 runID 与当前会话不一致 实际=令牌绑定的 runID 与当前会话不一致
+[PASS] G-06 真实令牌但当前 runID 变化被拒 | 期望=False 实际=False
+[PASS] G-06 runID 变化原因=与当前存档不一致 | 期望=令牌绑定的 runID 与当前存档不一致 实际=令牌绑定的 runID 与当前存档不一致
+[PASS] G-06 runIdNow=null 且令牌非空被拒 | 期望=False 实际=False
+[PASS] G-06 runIdNow=null 原因=与当前存档不一致 | 期望=令牌绑定的 runID 与当前存档不一致 实际=令牌绑定的 runID 与当前存档不一致
+[PASS] G-07 runID 大小写敏感（RUN-A 被拒） | 期望=False 实际=False
+[PASS] G-07 runID 大小写差异原因=与当前存档不一致 | 期望=令牌绑定的 runID 与当前存档不一致 实际=令牌绑定的 runID 与当前存档不一致
+[PASS] G-07 runID 不去空白（run-a+空格 被拒） | 期望=False 实际=False
+
+── 14. 会话守卫：空 runID 过渡与换档 / 回主菜单（C-03/C-04/C-08/C-13 纯守卫部分，G-08–G-10） ──
+[PASS] G-08 runId=null 规范化为空串 | 期望= 实际=
+[PASS] G-08 空 runID 令牌对空 runID 有效 | 期望=True 实际=True
+[PASS] G-08 空 runID 令牌对 null runIdNow 按空串有效 | 期望=True 实际=True
+[PASS] G-08 空 runID 成功原因=空串 | 期望= 实际=
+[PASS] G-08 模拟 InitialSave 后旧空 runID 令牌被拒 | 期望=False 实际=False
+[PASS] G-08 空 runID 过渡拒绝原因=与当前存档不一致 | 期望=令牌绑定的 runID 与当前存档不一致 实际=令牌绑定的 runID 与当前存档不一致
+[PASS] G-08 以新 runID 重签后 Generation=2 | 期望=2 实际=2
+[PASS] G-08 重签令牌绑定 GUID | 期望=True 实际=True
+[PASS] G-08 重签令牌有效 | 期望=True 实际=True
+[PASS] G-08 空 runID 旧令牌彻底失效（即使传入空 runID） | 期望=False 实际=False
+[PASS] G-08 空 runID 旧令牌原因=代次不一致 | 期望=令牌代次与当前会话不一致 实际=令牌代次与当前会话不一致
+[PASS] G-09 换档后代次递增=2 | 期望=2 实际=2
+[PASS] G-09 旧令牌对新档被拒 | 期望=False 实际=False
+[PASS] G-09 旧令牌对旧档视图也被拒（守卫已切到新会话） | 期望=False 实际=False
+[PASS] G-09 旧令牌新档拒绝原因=代次不一致 | 期望=令牌代次与当前会话不一致 实际=令牌代次与当前会话不一致
+[PASS] G-09 新档令牌有效 | 期望=True 实际=True
+[PASS] G-09 同 store 不同 runID 换档：a2 有效、b 失效 | 期望=True|False|3 实际=True|False|3
+[PASS] G-09 同 runID 不同 store 引用：a3 有效、a2 失效 | 期望=True|False 实际=True|False
+[PASS] G-09 同 runID 不同 store 引用的 a2 拒绝原因=代次不一致 | 期望=令牌代次与当前会话不一致 实际=令牌代次与当前会话不一致
+[PASS] G-10 回主菜单 storeNow=null 被拒 | 期望=False 实际=False
+[PASS] G-10 ResetData 置空原因=与当前存档对象不一致 | 期望=令牌绑定的存档对象与当前存档对象不一致 实际=令牌绑定的存档对象与当前存档对象不一致
+[PASS] G-10 离开会话 Invalidate：Generation=2 且 Current=null | 期望=2|True 实际=2|True
+[PASS] G-10 重新进入相同 runID/slot 新 store：旧令牌仍失效 | 期望=False 实际=False
+[PASS] G-10 旧令牌对旧 store 视图也失效 | 期望=False 实际=False
+[PASS] G-10 新令牌有效 | 期望=True 实际=True
+[PASS] G-10 切回旧存档（相同 store 引用/runID）旧令牌不复活 | 期望=False|True 实际=False|True
+
+── 15. 会话守卫：延迟旧回调拒绝、重复生命周期事件与拒绝原因（C-03/C-05/C-06/C-07/C-09 纯守卫部分，G-11–G-12） ──
+[PASS] G-11 延迟旧回调携带旧令牌校验当前会话被拒 | 期望=False 实际=False
+[PASS] G-11 延迟旧回调拒绝原因=代次不一致 | 期望=令牌代次与当前会话不一致 实际=令牌代次与当前会话不一致
+[PASS] G-11 延迟旧回调携带旧 store/旧 runID 也被拒 | 期望=False 实际=False
+[PASS] G-11 新会话令牌保持有效（旧回调不影响新会话） | 期望=True 实际=True
+[PASS] G-12 重复同一生命周期事件：每次代次 +1 | 期望=2|True|False|True 实际=2|True|False|True
+[PASS] G-12 重复 OnDisable：代次单调递增至 4、无当前会话 | 期望=4|True 实际=4|True
+[PASS] G-12 重复 OnDisable 后 r2 失效 | 期望=False 实际=False
+[PASS] G-12 停用后再进入新会话：代次 5、r2 仍失效、r3 有效 | 期望=5|False|True 实际=5|False|True
+[PASS] G-12 七类拒绝原因互相区分且非空 | 期望=7 实际=7
+[PASS] G-12 拒绝原因不含空串 | 期望=False 实际=False
+
+── 16. 状态服务：读档、坏档锁定、异常与无重置入口（B-01–B-06、C-12 读档部分） ──
+[PASS] S-01 存储命名常量 | 期望=plot_expansion_lun|lun_state_v1 实际=plot_expansion_lun|lun_state_v1
+[PASS] S-01 构造后 Status=NotLoaded | 期望=NotLoaded 实际=NotLoaded
+[PASS] S-01 构造后 State=null | 期望=True 实际=True
+[PASS] S-01 构造后 CurrentToken=null | 期望=True 实际=True
+[PASS] S-01 构造后 IsActive=true | 期望=True 实际=True
+[PASS] S-01 无键读档 → Loaded | 期望=Loaded 实际=Loaded
+[PASS] S-01 无键读档 → 内存默认状态 schema=1/favor=0/exposure=0 | 期望=1|0|0.0 实际=1|0|0.0
+[PASS] S-01 无键读档 → IsDirty=false、RawText=null、LoadError=null | 期望=False|True|True 实际=False|True|True
+[PASS] S-01 无键读档不写回（Set=0/Get=0/Has=1） | 期望=0|0|1 实际=0|0|1
+[PASS] S-01 无键读档签发有效令牌 | 期望=True|True 实际=True|True
+[PASS] S-02 合法数据读档 → Loaded 且字段一致 | 期望=Loaded|42|7.5|True 实际=Loaded|42|7.5|True
+[PASS] S-02 合法数据读档 → RawText 与原文一致、IsDirty=false | 期望=True|False 实际=True|False
+[PASS] S-02 合法数据读档不写回（Set=0） | 期望=0 实际=0
+[PASS] S-02 合法数据读档令牌有效 | 期望=True 实际=True
+[PASS] S-03 坏输入[0] → BadLocked 且 State=null | 期望=BadLocked|True 实际=BadLocked|True
+[PASS] S-03 坏输入[0] → RawText 逐字符保留 | 期望=True 实际=True
+[PASS] S-03 坏输入[0] → LoadError 非空、TrySave 拒绝、Set=0 | 期望=True|False|0 实际=True|False|0
+[PASS] S-03 坏输入[1] → BadLocked 且 State=null | 期望=BadLocked|True 实际=BadLocked|True
+[PASS] S-03 坏输入[1] → RawText 逐字符保留 | 期望=True 实际=True
+[PASS] S-03 坏输入[1] → LoadError 非空、TrySave 拒绝、Set=0 | 期望=True|False|0 实际=True|False|0
+[PASS] S-03 坏输入[2] → BadLocked 且 State=null | 期望=BadLocked|True 实际=BadLocked|True
+[PASS] S-03 坏输入[2] → RawText 逐字符保留 | 期望=True 实际=True
+[PASS] S-03 坏输入[2] → LoadError 非空、TrySave 拒绝、Set=0 | 期望=True|False|0 实际=True|False|0
+[PASS] S-03 坏输入[3] → BadLocked 且 State=null | 期望=BadLocked|True 实际=BadLocked|True
+[PASS] S-03 坏输入[3] → RawText 逐字符保留 | 期望=True 实际=True
+[PASS] S-03 坏输入[3] → LoadError 非空、TrySave 拒绝、Set=0 | 期望=True|False|0 实际=True|False|0
+[PASS] S-03 坏输入[4] → BadLocked 且 State=null | 期望=BadLocked|True 实际=BadLocked|True
+[PASS] S-03 坏输入[4] → RawText 逐字符保留 | 期望=True 实际=True
+[PASS] S-03 坏输入[4] → LoadError 非空、TrySave 拒绝、Set=0 | 期望=True|False|0 实际=True|False|0
+[PASS] S-03 坏输入[5] → BadLocked 且 State=null | 期望=BadLocked|True 实际=BadLocked|True
+[PASS] S-03 坏输入[5] → RawText 逐字符保留 | 期望=True 实际=True
+[PASS] S-03 坏输入[5] → LoadError 非空、TrySave 拒绝、Set=0 | 期望=True|False|0 实际=True|False|0
+[PASS] S-04 坏档锁定：State=null、RawText 原文、LoadError 非空 | 期望=True|True|True 实际=True|True|True
+[PASS] S-04 坏档锁定：TrySave 多次均拒绝 | 期望=False|False 实际=False|False
+[PASS] S-04 坏档锁定：TryMutate 拒绝且 TryCopyState 拒绝（副本 null） | 期望=False|False|True 实际=False|False|True
+[PASS] S-04 坏档锁定后无写入且原文不变 | 期望=0|True 实际=0|True
+[PASS] S-04 再次读档仍 BadLocked 且原文保留 | 期望=BadLocked|True 实际=BadLocked|True
+[PASS] S-04 再次读档后新令牌 TrySave 仍拒绝、Set=0 | 期望=False|0 实际=False|0
+[PASS] S-05 Has 抛异常 → BadLocked、State=null、错误日志非空 | 期望=BadLocked|True|True 实际=BadLocked|True|True
+[PASS] S-05 Has 异常后 TrySave 拒绝、Set=0 | 期望=False|0 实际=False|0
+[PASS] S-05 Get 抛异常 → BadLocked、State=null、错误日志非空 | 期望=BadLocked|True|True 实际=BadLocked|True|True
+[PASS] S-05 Get 异常后 TrySave 拒绝、Set=0、原文仍为 {} | 期望=False|0|{} 实际=False|0|{}
+[PASS] S-06 无公开 Reset/Clear/Force/Delete/Overwrite 入口 | 期望=False| 实际=False|
+[PASS] S-07 未进档：通知被安全忽略（NotLoaded/State=null/警告>=2） | 期望=NotLoaded|True|True 实际=NotLoaded|True|True
+[PASS] S-07 未进档：backend 零调用（Has=0/Get=0/Set=0） | 期望=0|0|0 实际=0|0|0
+[PASS] S-07 未进档：TrySave/TryMutate/TryCopyState 均拒绝且无写入 | 期望=False|False|False|0 实际=False|False|False|0
+
+── 17. 状态服务：事务式修改、只读副本、保存与持久化口径（C-01/C-09/C-10/C-11/C-14、B-06） ──
+[PASS] S-10 委托抛异常 → TryMutate=false | 期望=False 实际=False
+[PASS] S-10 异常后原状态不变（favor=0、Dirty=false、Set=0） | 期望=0|False|0 实际=0|False|0
+[PASS] S-10 favor=101 → TryMutate=false | 期望=False 实际=False
+[PASS] S-10 校验失败后 favor 仍 0、Dirty=false | 期望=0|False 实际=0|False
+[PASS] S-10 部分修改 favor=30 + exposure=0.3 → TryMutate=false | 期望=False 实际=False
+[PASS] S-10 整体回滚：favor=0、exposure=0、Dirty=false | 期望=0|0.0|False 实际=0|0.0|False
+[PASS] S-10 opps[0].state=unknown → TryMutate=false 且原值仍 locked | 期望=False|locked 实际=False|locked
+[PASS] S-10 重复 reductionItemIds → TryMutate=false 且 Visit 仍 null | 期望=False|True 实际=False|True
+[PASS] S-10 pendingAddictionDelta=99 → TryMutate=false 且仍 0 | 期望=False|0 实际=False|0
+[PASS] S-11 事务式 TryMutate 成功 | 期望=True 实际=True
+[PASS] S-11 成功后才替换：Dirty=true、字段生效、尚未写存储（Set=0） | 期望=True|55|12.5|True|3|1|0 实际=True|55|12.5|True|3|1|0
+[PASS] S-12 TryCopyState 成功且副本非空 | 期望=True|True 实际=True|True
+[PASS] S-12 副本字段与正式状态一致 | 期望=55|12.5|3|black_injector 实际=55|12.5|3|black_injector
+[PASS] S-12 修改副本不影响正式状态 | 期望=55|1|locked|True 实际=55|1|locked|True
+[PASS] S-13 (C-01) TrySave 成功 | 期望=True 实际=True
+[PASS] S-13 (C-14) TrySave 后 Dirty=false 且 RawText=写入的 JSON | 期望=False|True 实际=False|True
+[PASS] S-13 (C-14) Set 调用恰 1 次且键为 plot_expansion_lun / lun_state_v1 | 期望=1|plot_expansion_lun|lun_state_v1 实际=1|plot_expansion_lun|lun_state_v1
+[PASS] S-13 (C-14) 写入后内存 modData 含 JSON、模拟磁盘快照仍无该键（未落盘） | 期望=True|False|0 实际=True|False|0
+[PASS] S-13 (C-14) 日志声明“已写入当前存档对象（内存 modData）” | 期望=True 实际=True
+[PASS] S-13 (C-14) 日志声明“待游戏保存流程落盘” | 期望=True 实际=True
+[PASS] S-13 (C-14) 日志不含“已保存到磁盘/落盘成功/持久化已验证/已持久化” | 期望=False 实际=False
+[PASS] S-13 (C-14) 内存 JSON 可被 codec 读回且字段一致 | 期望=True|55|3|True 实际=True|55|3|True
+[PASS] S-14 (B-06) 修改 favor=60 后 Set 抛异常 → TrySave=false | 期望=True|False 实际=True|False
+[PASS] S-14 (B-06) 异常后 RawText 不变、Dirty 保持 true | 期望=True|True 实际=True|True
+[PASS] S-14 (B-06) 异常后内存仍旧 JSON（favor=55 未覆盖为 60） | 期望=True|True 实际=True|True
+[PASS] S-14 (B-06) Set 尝试次数 +1 且记录错误日志 | 期望=True|True 实际=True|True
+[PASS] S-14 (B-06) 恢复后再次 TrySave 成功、Dirty=false | 期望=True|False 实际=True|False
+[PASS] S-15 新服务实例读回刚写入的 JSON（favor=60、Loaded、非脏） | 期望=Loaded|60|False 实际=Loaded|60|False
+[PASS] S-15 新服务实例签发新令牌且不与旧服务令牌互通 | 期望=True|True 实际=True|True
+
+── 18. 状态服务：令牌失效、换档、新游戏空 runID、停用与重复事件（C-02–C-08、C-12 保存部分、C-13） ──
+[PASS] S-20 空令牌 IsTokenCurrent=false | 期望=False 实际=False
+[PASS] S-20 伪造代次令牌 IsTokenCurrent=false、TryMutate/TrySave 被拒 | 期望=False|False|False 实际=False|False|False
+[PASS] S-20 被拒后状态未变、无写入（favor=11、Dirty=true、Set=0） | 期望=11|True|0 实际=11|True|0
+[PASS] S-21 新游戏后旧令牌 tokenA 失效 | 期望=False 实际=False
+[PASS] S-21 旧令牌 TryMutate/TrySave 被拒 | 期望=False|False 实际=False|False
+[PASS] S-21 新游戏状态为默认值（Loaded/favor=0/Dirty=false/新令牌存在） | 期望=Loaded|0|False|True 实际=Loaded|0|False|True
+[PASS] S-21 新游戏不读取旧数据、不写档（Has=1/Get=0/Set=0） | 期望=1|0|0 实际=1|0|0
+[PASS] S-22 新游戏令牌 runID 为空串 | 期望= 实际=
+[PASS] S-22 InitialSave 后旧空令牌 IsTokenCurrent=false | 期望=False 实际=False
+[PASS] S-22 旧空令牌 TrySave 被拒（入口先刷新令牌导致旧令牌失效）且 Set=0 | 期望=False|0 实际=False|0
+[PASS] S-22 刷新后 CurrentToken 绑定 GUID 且代次大于旧令牌 | 期望=True|True 实际=True|True
+[PASS] S-22 新令牌 TrySave 成功、Dirty=false、写入默认状态（favor=0） | 期望=True|False|0 实际=True|False|0
+[PASS] S-22 写入内容为默认状态 JSON（不含旧会话 favor=11） | 期望=True|False 实际=True|False
+[PASS] S-23 换档后旧令牌 tokenA / 刷新令牌均失效 | 期望=False|False 实际=False|False
+[PASS] S-23 换档后旧令牌 TryMutate/TrySave 均被拒、无新写入 | 期望=False|False|True 实际=False|False|True
+[PASS] S-23 旧令牌拒绝原因含会话令牌无效、状态未变（favor=77、Dirty=false） | 期望=True|77|False 实际=True|77|False
+[PASS] S-23 换档新会话状态来自新 store 数据、新令牌有效 | 期望=Loaded|77|True 实际=Loaded|77|True
+[PASS] S-24 延迟旧回调 TryMutate/TrySave 被拒 | 期望=False|False 实际=False|False
+[PASS] S-24 新会话状态与存储完全未受影响（favor=77、Set 计数不变） | 期望=77|True 实际=77|True
+[PASS] S-24 拒绝有警告日志（含会话令牌无效） | 期望=True 实际=True
+[PASS] S-25 Shutdown 后 CurrentToken=null、IsActive=false、Status=NotLoaded、State=null | 期望=True|False|NotLoaded|True 实际=True|False|NotLoaded|True
+[PASS] S-25 Shutdown 后旧令牌 IsTokenCurrent/TrySave/TryMutate 全拒绝 | 期望=False|False|False 实际=False|False|False
+[PASS] S-25 Shutdown 不自动保存（Set 计数不变） | 期望=1 实际=1
+[PASS] S-25 重复 Shutdown 幂等（无令牌、无写入） | 期望=True|1 实际=True|1
+[PASS] S-25 停用后生命周期通知被忽略（不建会话、不读写、状态仍 null） | 期望=True|True|True|True 实际=True|True|True|True
+[PASS] S-26 回主菜单 store=null：旧令牌失效、TrySave 拒绝、无写入 | 期望=False|False|0 实际=False|False|0
+[PASS] S-26 重进相同 runID/slot 的新 store：旧令牌失效、新令牌有效 | 期望=False|True 实际=False|True
+[PASS] S-27 重复 OnGameLoadedNormal：状态正确、不写档、每次令牌更新 | 期望=Loaded|0|False|True|True 实际=Loaded|0|False|True|True
+[PASS] S-27 重复 OnNewGameStarted：旧令牌失效、新令牌代次更大、状态默认、不写档 | 期望=False|True|0|True 实际=False|True|0|True
+
+── 19. MOD 存档命名空间隔离模拟（D-01–D-03，离线模拟 ModHelper 的 modId:key 语义；真实机制待 M1-C） ──
+[PASS] S-30 (D-01/D-02) 只读取本 MOD 命名空间+键的数据（favor=33，而非另一 MOD 的 99） | 期望=Loaded|33 实际=Loaded|33
+[PASS] S-30 (D-01) 另一 MOD 同名键/另一键内容未被读档修改 | 期望=True|True|True 实际=True|True|True
+[PASS] S-31 (D-01/D-03) 本 MOD 修改保存成功且只写 plot_expansion_lun:lun_state_v1 | 期望=True|True|True|True 实际=True|True|True|True
+[PASS] S-31 (D-01/D-02) 另一 MOD 同名键（含相同 schema/favor 字段名）保持原样 | 期望=True 实际=True
+[PASS] S-31 (D-03) 本 MOD 命名空间下其他 key 保持原样 | 期望=True 实际=True
+[PASS] S-31 (D-02) 另一 MOD JSON 同名字段可独立读回（favor=99，不受本 MOD favor=44 影响） | 期望=True|99 实际=True|99
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+总计：PASS 899 / FAIL 0
+结果：全部通过（退出码 0）

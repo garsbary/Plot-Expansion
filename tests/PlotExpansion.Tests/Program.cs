@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using PlotExpansion.Core;
 
 namespace PlotExpansion.Tests
@@ -24,9 +27,9 @@ namespace PlotExpansion.Tests
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
-            Console.WriteLine("Plot Expansion · M1-A rev2 离线单元测试（成瘾规则与每日 tick 修订）");
-            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs");
-            Console.WriteLine("测试工程：tests/PlotExpansion.Tests（net10.0，不依赖游戏运行，不读写存档）");
+            Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1 离线单元测试（规则 + JSON 编解码严格校验）");
+            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs");
+            Console.WriteLine("测试工程：tests/PlotExpansion.Tests（net10.0，不依赖游戏运行，不读写存档；仅引游戏自带 Newtonsoft.Json.dll 到测试 bin）");
             Console.WriteLine("格式：[PASS/FAIL] 场景（输入） | 期望=... 实际=...");
             Console.WriteLine();
 
@@ -40,6 +43,14 @@ namespace PlotExpansion.Tests
             TestRankAndOpportunities();
             TestServiceAndOverreach();
             TestDefaultState();
+            TestCodecRoundTripAndAttributes();
+            TestCodecDefaultsAndMissing();
+            TestCodecStrictJsonText();
+            TestCodecFieldValidation();
+            TestCodecCollectionAndDuplicateIds();
+            TestCodecMiscBoundaries();
+            TestCodecSerializeValidation();
+            TestCodecPendingAddictionDeltaThreeSources();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -983,6 +994,755 @@ namespace PlotExpansion.Tests
             var visitB = new VisitSnapshot();
             visitA.ReductionItemIds.Add(SanapusId);
             Check("不同 VisitSnapshot 不共享 reductionItemIds 列表（B 仍空）", 0, visitB.ReductionItemIds.Count);
+        }
+
+        // ───────────────────────── M1-B-1：LunStateCodec（A 组） ─────────────────────────
+
+        private const string AllTopLevelKeys =
+            "schema,phase,line,favor,addiction,exposure,frozenUntilDay,lastExposureTickDay,rank,opps,pendingReport," +
+            "lastVisitDay,visit,pendingAddictionDelta,pendingAddictionReduction,thanksPending,lowPotencyFeedbackPending," +
+            "inspectionReplaceArmed,evidenceRemoveDay,stashDeliveries,contrabandTotal,inspection,routineReview," +
+            "reviewFlags,patrolOpp7,deathPending,lunDead";
+
+        private static void TestCodecRoundTripAndAttributes()
+        {
+            Section("A-01/A-02/A-03 默认往返、全字段覆盖与 [JsonProperty] 映射");
+
+            var defaults = new LunState();
+            bool ok = LunStateCodec.TrySerialize(defaults, out string defaultJson, out string err);
+            Check("A-01 默认状态 TrySerialize", "成功", ok ? "成功" : "失败: " + err);
+            if (!ok)
+            {
+                return;
+            }
+
+            JObject root = JObject.Parse(defaultJson);
+            var names = new List<string>();
+            foreach (JProperty p in root.Properties())
+            {
+                names.Add(p.Name);
+            }
+
+            Check("A-01 顶层字段数量", 27, names.Count);
+            Check("A-01 顶层字段名称与顺序（§5.1）", AllTopLevelKeys, string.Join(",", names));
+
+            bool dok = LunStateCodec.TryDeserialize(defaultJson, out LunState parsedDefault, out string derr);
+            Check("A-01 默认 JSON TryDeserialize", "成功", dok ? "成功" : "失败: " + derr);
+            if (dok)
+            {
+                string again = LunStateCodec.TrySerialize(parsedDefault, out string againJson, out _) ? againJson : "<失败>";
+                Check("A-01 默认状态往返后再次序列化逐字符一致", defaultJson, again);
+            }
+
+            var full = CreateFullState();
+            bool fok = LunStateCodec.TrySerialize(full, out string fullJson, out string ferr);
+            Check("A-02 全字段状态 TrySerialize", "成功", fok ? "成功" : "失败: " + ferr);
+            if (!fok)
+            {
+                return;
+            }
+
+            bool rvok = LunStateCodec.TryDeserialize(fullJson, out LunState back, out string rverr);
+            Check("A-02 全字段状态 TryDeserialize", "成功", rvok ? "成功" : "失败: " + rverr);
+            if (!rvok)
+            {
+                return;
+            }
+
+            Check("A-02 schema", full.Schema, back.Schema);
+            Check("A-02 phase", full.Phase, back.Phase);
+            Check("A-02 line", full.Line, back.Line);
+            Check("A-02 favor", full.Favor, back.Favor);
+            Check("A-02 addiction", full.Addiction, back.Addiction);
+            Check("A-02 exposure", full.Exposure, back.Exposure);
+            Check("A-02 frozenUntilDay", full.FrozenUntilDay, back.FrozenUntilDay);
+            Check("A-02 lastExposureTickDay", full.LastExposureTickDay, back.LastExposureTickDay);
+            Check("A-02 rank", full.Rank, back.Rank);
+            Check("A-02 opps", string.Join(";", RenderOpps(full.Opps)), string.Join(";", RenderOpps(back.Opps)));
+            Check("A-02 pendingReport", full.PendingReport.OppId + "/" + full.PendingReport.Weekday,
+                back.PendingReport == null ? "<null>" : back.PendingReport.OppId + "/" + back.PendingReport.Weekday);
+            Check("A-02 lastVisitDay", full.LastVisitDay, back.LastVisitDay);
+            Check("A-02 visit 摘要",
+                "20/d20/nearness/2/2/30/True/True/True/False/True/black_injector,pink_alt_injector/15",
+                back.Visit == null
+                    ? "<null>"
+                    : back.Visit.Day + "/" + back.Visit.Kind + "/" + back.Visit.Phase + "/" + back.Visit.RankAtArrival
+                      + "/" + back.Visit.TierAtArrival + "/" + back.Visit.FavorAtArrival + "/" + back.Visit.ServiceUsed
+                      + "/" + back.Visit.ContrabandUsed + "/" + back.Visit.PurchaseAddiction
+                      + "/" + back.Visit.ContrabandAddiction + "/" + back.Visit.OverturnAddiction + "/"
+                      + string.Join(",", back.Visit.ReductionItemIds) + "/" + back.Visit.WeeklyFavorGained);
+            Check("A-02 pendingAddictionDelta", full.PendingAddictionDelta, back.PendingAddictionDelta);
+            Check("A-02 pendingAddictionReduction", full.PendingAddictionReduction, back.PendingAddictionReduction);
+            Check("A-02 thanksPending", full.ThanksPending, back.ThanksPending);
+            Check("A-02 lowPotencyFeedbackPending", full.LowPotencyFeedbackPending, back.LowPotencyFeedbackPending);
+            Check("A-02 inspectionReplaceArmed", full.InspectionReplaceArmed, back.InspectionReplaceArmed);
+            Check("A-02 evidenceRemoveDay", full.EvidenceRemoveDay, back.EvidenceRemoveDay);
+            Check("A-02 stashDeliveries",
+                "L3/27/2/12345;L5/34/1/-7",
+                back.StashDeliveries == null
+                    ? "<null>"
+                    : string.Join(";", FormatDeliveries(back.StashDeliveries)));
+            Check("A-02 contrabandTotal", full.ContrabandTotal, back.ContrabandTotal);
+            Check("A-02 inspection",
+                "10/11/13/auditor/barely/True",
+                back.Inspection == null
+                    ? "<null>"
+                    : back.Inspection.TriggeredDay + "/" + back.Inspection.PaperDay + "/" + back.Inspection.AuditorDay
+                      + "/" + back.Inspection.Status + "/" + back.Inspection.Result + "/" + back.Inspection.BountyPaid);
+            Check("A-02 routineReview",
+                "14/True/neutral/True",
+                back.RoutineReview == null
+                    ? "<null>"
+                    : back.RoutineReview.ScheduledDay + "/" + back.RoutineReview.Done + "/"
+                      + back.RoutineReview.Result + "/" + back.RoutineReview.Applied);
+            Check("A-02 reviewFlags",
+                "True/False/3",
+                back.ReviewFlags == null
+                    ? "<null>"
+                    : back.ReviewFlags.LunReviewGood + "/" + back.ReviewFlags.LunReviewWarn + "/"
+                      + back.ReviewFlags.LunReviewedAtRank);
+            Check("A-02 patrolOpp7", full.PatrolOpp7, back.PatrolOpp7);
+            Check("A-02 deathPending", full.DeathPending, back.DeathPending);
+            Check("A-02 lunDead", full.LunDead, back.LunDead);
+
+            string fullAgain = LunStateCodec.TrySerialize(back, out string fullJson2, out _) ? fullJson2 : "<失败>";
+            Check("A-02 全字段状态往返后再次序列化逐字符一致", fullJson, fullAgain);
+
+            CheckTypeJsonProperty(typeof(LunState), 27, AllTopLevelKeys);
+            CheckTypeJsonProperty(typeof(Opportunity), 2, "state,day");
+            CheckTypeJsonProperty(typeof(PendingReport), 2, "oppId,weekday");
+            CheckTypeJsonProperty(typeof(VisitSnapshot), 13,
+                "day,kind,phase,rankAtArrival,tierAtArrival,favorAtArrival,serviceUsed,contrabandUsed,purchaseAddiction," +
+                "contrabandAddiction,overturnAddiction,reductionItemIds,weeklyFavorGained");
+            CheckTypeJsonProperty(typeof(StashDelivery), 4, "kind,deliverDay,poolVersion,seed");
+            CheckTypeJsonProperty(typeof(InspectionState), 6, "triggeredDay,paperDay,auditorDay,status,result,bountyPaid");
+            CheckTypeJsonProperty(typeof(RoutineReviewState), 4, "scheduledDay,done,result,applied");
+            CheckTypeJsonProperty(typeof(ReviewFlags), 3, "lunReviewGood,lunReviewWarn,lunReviewedAtRank");
+        }
+
+        private static void TestCodecDefaultsAndMissing()
+        {
+            Section("A-04/A-05/A-08 缺失字段默认值、lowPotencyFeedbackPending 与缺失 schema");
+
+            ExpectJsonOk("A-04 空对象 {} 取全部默认值", "{}");
+            ExpectJsonOk("A-08 缺失 schema 默认 1", "{\"favor\":30}");
+            if (LunStateCodec.TryDeserialize("{}", out LunState emptyState, out _))
+            {
+                Check("A-08 {} schema=1", 1, emptyState.Schema);
+                Check("A-04 {} 全部默认值（与 new LunState 序列化一致）", SerializeDefaultState(),
+                    LunStateCodec.TrySerialize(emptyState, out string a, out _) ? a : "<失败>");
+            }
+
+            if (LunStateCodec.TryDeserialize("{\"favor\":30}", out LunState favorOnly, out _))
+            {
+                Check("A-04 {favor:30} favor=30 且其余默认", "30|0|pre|disabled|False|0",
+                    favorOnly.Favor + "|" + favorOnly.Addiction + "|" + favorOnly.Phase + "|" + favorOnly.PatrolOpp7
+                    + "|" + favorOnly.LowPotencyFeedbackPending + "|" + favorOnly.StashDeliveries.Count);
+            }
+
+            if (LunStateCodec.TryDeserialize("{\"lastExposureTickDay\":7,\"pendingAddictionReduction\":11}", out LunState partial, out _))
+            {
+                Check("A-04 缺失/存在字段：lastExposureTickDay=7、pendingAddictionReduction=11", "7|11|0|False",
+                    partial.LastExposureTickDay + "|" + partial.PendingAddictionReduction + "|" + partial.PendingAddictionDelta
+                    + "|" + partial.LowPotencyFeedbackPending);
+            }
+            else
+            {
+                Check("A-04 缺失/存在字段：lastExposureTickDay/pendingAddictionReduction 应成功", "成功", "失败");
+            }
+
+            if (LunStateCodec.TryDeserialize("{\"visit\":{\"day\":22}}", out LunState v, out _))
+            {
+                Check("A-04 visit 仅给 day：其余取默认（reductionItemIds=[]）", "22|0||False",
+                    v.Visit.Day + "|" + v.Visit.ReductionItemIds.Count + "|" + v.Visit.Kind + v.Visit.Phase + "|" + v.Visit.ServiceUsed);
+            }
+            else
+            {
+                Check("A-04 visit 仅给 day 应成功", "成功", "失败");
+            }
+
+            if (LunStateCodec.TryDeserialize("{\"opps\":[{},{},{},{},{},{}]}", out LunState oppsOnly, out _))
+            {
+                Check("A-04 opps 六个空对象取默认 locked/0", "6|locked/0",
+                    oppsOnly.Opps.Length + "|" + string.Join(";", RenderOpps(oppsOnly.Opps)).Substring(0, "locked/0".Length));
+                Check("A-04 opps 六项全 locked/0", "locked/0;locked/0;locked/0;locked/0;locked/0;locked/0",
+                    string.Join(";", RenderOpps(oppsOnly.Opps)));
+            }
+            else
+            {
+                Check("A-04 opps 六空对象应成功", "成功", "失败");
+            }
+
+            if (LunStateCodec.TryDeserialize("{\"inspection\":{}}", out LunState ins, out _))
+            {
+                Check("A-04 inspection {} 默认 none/\"\"/False", "none|/False",
+                    ins.Inspection.Status + "|" + ins.Inspection.Result + "/" + ins.Inspection.BountyPaid);
+            }
+
+            if (LunStateCodec.TryDeserialize("{\"routineReview\":{}}", out LunState rr, out _))
+            {
+                Check("A-04 routineReview {} 默认 result=\"\"/done=False/applied=False", "|False|False",
+                    rr.RoutineReview.Result + "|" + rr.RoutineReview.Done + "|" + rr.RoutineReview.Applied);
+            }
+
+            if (LunStateCodec.TryDeserialize("{\"reviewFlags\":{}}", out LunState rf, out _))
+            {
+                Check("A-04 reviewFlags {} 默认 False/False/0", "False/False/0",
+                    rf.ReviewFlags.LunReviewGood + "/" + rf.ReviewFlags.LunReviewWarn + "/" + rf.ReviewFlags.LunReviewedAtRank);
+            }
+
+            if (LunStateCodec.TryDeserialize("{\"pendingReport\":{\"oppId\":1}}", out LunState pr, out _))
+            {
+                Check("A-04 pendingReport 缺 weekday 默认 0", "1/0", pr.PendingReport.OppId + "/" + pr.PendingReport.Weekday);
+            }
+
+            // A-05 lowPotencyFeedbackPending
+            bool a5ok = LunStateCodec.TryDeserialize("{}", out LunState lowMissing, out _);
+            Check("A-05 缺失 lowPotencyFeedbackPending → false", "True|False", a5ok ? "True|" + lowMissing.LowPotencyFeedbackPending : "False|<deserialize failed>");
+            if (LunStateCodec.TryDeserialize("{\"lowPotencyFeedbackPending\":true}", out LunState lowTrue, out _))
+            {
+                Check("A-05 true 反序列化", true, lowTrue.LowPotencyFeedbackPending);
+                Check("A-05 true 再序列化保持 true",
+                    true,
+                    LunStateCodec.TrySerialize(lowTrue, out string json, out _) && json.Contains("\"lowPotencyFeedbackPending\":true"));
+            }
+            else
+            {
+                Check("A-05 true 反序列化应成功", "成功", "失败");
+            }
+
+            if (LunStateCodec.TryDeserialize("{\"lowPotencyFeedbackPending\":false}", out LunState lowFalse, out _))
+            {
+                Check("A-05 false 反序列化", false, lowFalse.LowPotencyFeedbackPending);
+            }
+            else
+            {
+                Check("A-05 false 反序列化应成功", "成功", "失败");
+            }
+
+            ExpectJsonFail("A-05 lowPotencyFeedbackPending=null → 失败", "{\"lowPotencyFeedbackPending\":null}");
+            ExpectJsonFail("A-05 lowPotencyFeedbackPending=\"true\" → 失败", "{\"lowPotencyFeedbackPending\":\"true\"}");
+            ExpectJsonFail("A-05 lowPotencyFeedbackPending=1 → 失败", "{\"lowPotencyFeedbackPending\":1}");
+        }
+
+        private static void TestCodecStrictJsonText()
+        {
+            Section("A-09/A-09a–A-09e 严格 JSON 文本（重复键/注释/尾随逗号/根后内容/非 JSON 方言）");
+
+            ExpectJsonFail("A-09 空串", "");
+            ExpectJsonFail("A-09 纯空白", "   \n\t ");
+            ExpectJsonFail("A-09 截断 JSON {\"favor\":", "{\"favor\":");
+            ExpectJsonFail("A-09 非法 token @", "{\"favor\":@}");
+            ExpectJsonFail("A-09 无引号属性名", "{favor:1}");
+            ExpectJsonFail("A-09 单引号字符串", "{'favor':1}");
+            ExpectJsonFail("A-09 未闭合字符串", "{\"favor\":\"abc}");
+
+            ExpectJsonFail("A-09a 重复键：顶层", "{\"favor\":1,\"favor\":2}");
+            ExpectJsonFail("A-09a 重复键：嵌套 visit", "{\"visit\":{\"day\":1,\"day\":2}}");
+            ExpectJsonFail("A-09a 重复键：数组对象内", "{\"opps\":[{\"state\":\"open\",\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"}]}");
+            ExpectJsonFail("A-09a 重复键：转义等价 fa\\u0076or 与 favor", "{\"favor\":1,\"fa\\u0076or\":2}");
+            ExpectJsonOk("A-09a 对照：不同对象层同名键不算重复", "{\"schema\":1,\"opps\":[{\"day\":1,\"state\":\"open\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"}]}");
+            ExpectJsonFail("A-09a 重复键：非法重复不被后值覆盖（后值非法则仍失败）", "{\"favor\":1,\"favor\":\"x\"}");
+
+            ExpectJsonFail("A-09b 注释：行注释在对象内", "{\"favor\":1 // c\n}");
+            ExpectJsonFail("A-09b 注释：行注释在根前", "// c\n{\"favor\":1}");
+            ExpectJsonFail("A-09b 注释：块注释在根后", "{\"favor\":1}\n/* end */");
+            ExpectJsonFail("A-09b 注释：块注释在对象内成员前", "{/*c*/\"favor\":1}");
+            ExpectJsonFail("A-09b 注释：数组内行注释", "{\"visit\":{\"reductionItemIds\":[\"a\", // c\n \"b\"]}}");
+            ExpectJsonFail("A-09b 注释：未闭合块注释", "{\"favor\":1}/*");
+
+            ExpectJsonFail("A-09c 尾随逗号：对象", "{\"favor\":1,}");
+            ExpectJsonFail("A-09c 尾随逗号：数组根", "[1,]");
+            ExpectJsonFail("A-09c 尾随逗号：嵌套对象", "{\"visit\":{\"day\":1,}}");
+            ExpectJsonFail("A-09c 尾随逗号：嵌套数组", "{\"visit\":{\"reductionItemIds\":[\"black_injector\",]}}");
+            ExpectJsonFail("A-09c 尾随逗号：空对象只有逗号", "{,}");
+
+            ExpectJsonFail("A-09d 根后多余内容：两个根对象", "{\"favor\":1}{\"favor\":2}");
+            ExpectJsonFail("A-09d 根后多余内容：垃圾文本", "{\"favor\":1} x");
+            ExpectJsonFail("A-09d 根后多余内容：数字", "{\"favor\":1} 0");
+            ExpectJsonFail("A-09d 根后多余内容：null", "{\"favor\":1} null");
+            ExpectJsonFail("A-09d 根后多余内容：trailing", "{\"favor\":1} trailing");
+            ExpectJsonFail("A-09d 根后多余内容：{}[]", "{}[]");
+            ExpectJsonFail("A-09d 根后多余内容：根后 JSON 空白之外的换行文本", "{\"favor\":1}\n x");
+
+            ExpectJsonFail("A-09e 非 JSON 方言：NaN", "{\"exposure\":NaN}");
+            ExpectJsonFail("A-09e 非 JSON 方言：Infinity", "{\"exposure\":Infinity}");
+            ExpectJsonFail("A-09e 非 JSON 方言：-Infinity", "{\"exposure\":-Infinity}");
+            ExpectJsonFail("A-09e 非 JSON 方言：前导零", "{\"favor\":01}");
+            ExpectJsonFail("A-09e 非 JSON 方言：前导加号", "{\"favor\":+1}");
+            ExpectJsonFail("A-09e 非 JSON 方言：.5", "{\"exposure\":.5}");
+            ExpectJsonFail("A-09e 非 JSON 方言：1.", "{\"exposure\":1.}");
+            ExpectJsonFail("A-09e 非 JSON 方言：双小数点", "{\"exposure\":1.2.3}");
+            ExpectJsonFail("A-09e 非 JSON 方言：非 JSON 空白 U+00A0", "{\u00A0\"favor\":1}");
+        }
+
+        private static void TestCodecFieldValidation()
+        {
+            Section("A-06/A-07/A-10–A-16/A-18 未知字段、schema、根类型、null、枚举、范围与跨字段");
+
+            ExpectJsonFail("A-06 未知字段：顶层", "{\"unknown\":1}");
+            ExpectJsonFail("A-06 未知字段：visit 内", "{\"visit\":{\"unknown\":1}}");
+            ExpectJsonFail("A-06 未知字段：opps[0] 内", "{\"opps\":[{\"x\":1},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"}]}");
+            ExpectJsonFail("A-06 未知字段：pendingReport 内", "{\"pendingReport\":{\"oppId\":1,\"x\":1}}");
+            ExpectJsonFail("A-06 未知字段：inspection 内", "{\"inspection\":{\"x\":1}}");
+            ExpectJsonFail("A-06 未知字段：routineReview 内", "{\"routineReview\":{\"x\":1}}");
+            ExpectJsonFail("A-06 未知字段：reviewFlags 内", "{\"reviewFlags\":{\"x\":1}}");
+            ExpectJsonFail("A-06 未知字段：stashDeliveries[0] 内", "{\"stashDeliveries\":[{\"kind\":\"L3\",\"x\":1}]}");
+            Check("A-06 未知字段错误包含路径", true,
+                !LunStateCodec.TryDeserialize("{\"visit\":{\"unknown\":1}}", out _, out string uerr) && uerr != null && uerr.Contains("visit"));
+
+            ExpectJsonFail("A-07 未知 schema：0", "{\"schema\":0}");
+            ExpectJsonFail("A-07 未知 schema：2", "{\"schema\":2}");
+            ExpectJsonFail("A-07 未知 schema：-1", "{\"schema\":-1}");
+            ExpectJsonFail("A-07 未知 schema：999", "{\"schema\":999}");
+            ExpectJsonFail("A-07 未知 schema：1.5", "{\"schema\":1.5}");
+            ExpectJsonFail("A-07 未知 schema：\"1\"", "{\"schema\":\"1\"}");
+            ExpectJsonFail("A-07 未知 schema：null", "{\"schema\":null}");
+            ExpectJsonFail("A-07 未知 schema：true", "{\"schema\":true}");
+            Check("A-07 未知 schema 错误包含 schema", true,
+                !LunStateCodec.TryDeserialize("{\"schema\":2}", out _, out string serr) && serr != null && serr.Contains("schema"));
+
+            ExpectJsonFail("A-10 根类型错误：数组", "[]");
+            ExpectJsonFail("A-10 根类型错误：字符串", "\"x\"");
+            ExpectJsonFail("A-10 根类型错误：数字", "123");
+            ExpectJsonFail("A-10 根类型错误：布尔", "true");
+            ExpectJsonFail("A-10 根类型错误：null", "null");
+            ExpectJsonFail("A-10 根类型错误：[{}]", "[{}]");
+
+            ExpectJsonFail("A-11 显式 null：favor", "{\"favor\":null}");
+            ExpectJsonFail("A-11 显式 null：thanksPending", "{\"thanksPending\":null}");
+            ExpectJsonFail("A-11 显式 null：schema", "{\"schema\":null}");
+            ExpectJsonFail("A-11 显式 null：phase", "{\"phase\":null}");
+            ExpectJsonFail("A-11 显式 null：opps", "{\"opps\":null}");
+            ExpectJsonFail("A-11 显式 null：stashDeliveries", "{\"stashDeliveries\":null}");
+            ExpectJsonFail("A-11 显式 null：visit.reductionItemIds", "{\"visit\":{\"reductionItemIds\":null}}");
+            ExpectJsonFail("A-11 显式 null：visit.kind", "{\"visit\":{\"kind\":null}}");
+            ExpectJsonFail("A-11 显式 null：inspection.result", "{\"inspection\":{\"result\":null}}");
+            ExpectJsonFail("A-11 显式 null：patrolOpp7", "{\"patrolOpp7\":null}");
+            ExpectJsonFail("A-11 显式 null：visit.reductionItemIds[0]", "{\"visit\":{\"reductionItemIds\":[null]}}");
+
+            ExpectJsonOk("A-12 可空对象为 null：五个全 null",
+                "{\"pendingReport\":null,\"visit\":null,\"inspection\":null,\"routineReview\":null,\"reviewFlags\":null}");
+            if (LunStateCodec.TryDeserialize(
+                "{\"pendingReport\":null,\"visit\":null,\"inspection\":null,\"routineReview\":null,\"reviewFlags\":null}",
+                out LunState nulls, out _))
+            {
+                Check("A-12 五个可空对象保持 null",
+                    "True|True|True|True|True",
+                    (nulls.PendingReport == null) + "|" + (nulls.Visit == null) + "|" + (nulls.Inspection == null)
+                    + "|" + (nulls.RoutineReview == null) + "|" + (nulls.ReviewFlags == null));
+                Check("A-12 null 对象再序列化仍含五个 null", true,
+                    LunStateCodec.TrySerialize(nulls, out string nj, out _)
+                    && nj.Contains("\"pendingReport\":null") && nj.Contains("\"visit\":null")
+                    && nj.Contains("\"inspection\":null") && nj.Contains("\"routineReview\":null")
+                    && nj.Contains("\"reviewFlags\":null"));
+            }
+
+            ExpectJsonOk("A-13 空集合：stashDeliveries=[]", "{\"stashDeliveries\":[]}");
+            ExpectJsonOk("A-13 空集合：visit.reductionItemIds=[]", "{\"visit\":{\"reductionItemIds\":[]}}");
+            ExpectJsonFail("A-13 空数组 opps=[] 失败", "{\"opps\":[]}");
+            ExpectJsonFail("A-13 stashDeliveries=[{}]（kind 缺失默认空串）失败", "{\"stashDeliveries\":[{}]}");
+            ExpectJsonFail("A-13 pendingReport={}（oppId 缺失默认 0）失败", "{\"pendingReport\":{}}");
+
+            // A-14 超范围/类型错误
+            ExpectJsonFail("A-14 favor=-1", "{\"favor\":-1}");
+            ExpectJsonFail("A-14 favor=101", "{\"favor\":101}");
+            ExpectJsonFail("A-14 favor=1.5", "{\"favor\":1.5}");
+            ExpectJsonFail("A-14 favor=\"5\"", "{\"favor\":\"5\"}");
+            ExpectJsonOk("A-14 favor=0 边界", "{\"favor\":0}");
+            ExpectJsonOk("A-14 favor=100 边界", "{\"favor\":100}");
+            ExpectJsonFail("A-14 addiction=-1", "{\"addiction\":-1}");
+            ExpectJsonFail("A-14 addiction=13", "{\"addiction\":13}");
+            ExpectJsonOk("A-14 addiction=12 边界", "{\"addiction\":12}");
+
+            ExpectJsonFail("A-14 exposure=-0.5", "{\"exposure\":-0.5}");
+            ExpectJsonFail("A-14 exposure=30.5", "{\"exposure\":30.5}");
+            ExpectJsonFail("A-14 exposure=0.3", "{\"exposure\":0.3}");
+            ExpectJsonFail("A-14 exposure=30.25", "{\"exposure\":30.25}");
+            ExpectJsonOk("A-14 exposure=0 边界", "{\"exposure\":0}");
+            ExpectJsonOk("A-14 exposure=0.5 边界", "{\"exposure\":0.5}");
+            ExpectJsonOk("A-14 exposure=17.5 步长内", "{\"exposure\":17.5}");
+            ExpectJsonOk("A-14 exposure=30 边界", "{\"exposure\":30}");
+
+            ExpectJsonFail("A-14 rank=-1", "{\"rank\":-1}");
+            ExpectJsonFail("A-14 rank=6", "{\"rank\":6}");
+            ExpectJsonOk("A-14 rank=5 边界", "{\"rank\":5}");
+            ExpectJsonFail("A-14 frozenUntilDay=-1", "{\"frozenUntilDay\":-1}");
+            ExpectJsonFail("A-14 lastExposureTickDay=-1", "{\"lastExposureTickDay\":-1}");
+            ExpectJsonFail("A-14 lastVisitDay=-1", "{\"lastVisitDay\":-1}");
+            ExpectJsonFail("A-14 evidenceRemoveDay=-1", "{\"evidenceRemoveDay\":-1}");
+            ExpectJsonFail("A-14 pendingAddictionReduction=-1", "{\"pendingAddictionReduction\":-1}");
+            ExpectJsonFail("A-14 contrabandTotal=-1", "{\"contrabandTotal\":-1}");
+            ExpectJsonOk("A-14 contrabandTotal=999999（无上限）", "{\"contrabandTotal\":999999}");
+
+            ExpectJsonFail("A-14 pendingAddictionDelta=-1", "{\"pendingAddictionDelta\":-1}");
+            ExpectJsonFail("A-14 pendingAddictionDelta=4", "{\"pendingAddictionDelta\":4}");
+            ExpectJsonFail("A-14 pendingAddictionDelta=99", "{\"pendingAddictionDelta\":99}");
+            ExpectJsonFail("A-14 pendingAddictionDelta=1.5", "{\"pendingAddictionDelta\":1.5}");
+            ExpectJsonFail("A-14 pendingAddictionDelta=\"3\"", "{\"pendingAddictionDelta\":\"3\"}");
+            for (int delta = 0; delta <= 3; delta++)
+            {
+                string djson = "{\"pendingAddictionDelta\":" + delta + "}";
+                bool ok = LunStateCodec.TryDeserialize(djson, out LunState ds, out string derr);
+                Check("A-14 pendingAddictionDelta=" + delta + " 成功且保留原值", delta + "|成功",
+                    ok ? ds.PendingAddictionDelta + "|成功" : "<失败>|失败: " + derr);
+            }
+
+            ExpectJsonFail("A-14 weeklyFavorGained=-1", "{\"visit\":{\"weeklyFavorGained\":-1}}");
+            ExpectJsonFail("A-14 weeklyFavorGained=21", "{\"visit\":{\"weeklyFavorGained\":21}}");
+            ExpectJsonOk("A-14 weeklyFavorGained=20 边界", "{\"visit\":{\"weeklyFavorGained\":20}}");
+            ExpectJsonFail("A-14 lunReviewedAtRank=-1", "{\"reviewFlags\":{\"lunReviewedAtRank\":-1}}");
+            ExpectJsonFail("A-14 lunReviewedAtRank=6", "{\"reviewFlags\":{\"lunReviewedAtRank\":6}}");
+            ExpectJsonFail("A-14 pendingReport.oppId=0", "{\"pendingReport\":{\"oppId\":0}}");
+            ExpectJsonFail("A-14 pendingReport.oppId=7", "{\"pendingReport\":{\"oppId\":7}}");
+            ExpectJsonFail("A-14 pendingReport.weekday=1.5（类型错）", "{\"pendingReport\":{\"oppId\":1,\"weekday\":1.5}}");
+            ExpectJsonOk("A-14 pendingReport.weekday=7（仅校验整数，不限范围）", "{\"pendingReport\":{\"oppId\":1,\"weekday\":7}}");
+            ExpectJsonOk("A-14 pendingReport.weekday=3 有效", "{\"pendingReport\":{\"oppId\":6,\"weekday\":3}}");
+
+            // A-15 非法枚举
+            ExpectJsonFail("A-15 phase=POST", "{\"phase\":\"POST\"}");
+            ExpectJsonFail("A-15 phase=x", "{\"phase\":\"x\"}");
+            ExpectJsonFail("A-15 phase=null", "{\"phase\":null}");
+            ExpectJsonFail("A-15 line=black", "{\"line\":\"black\"}");
+            ExpectJsonFail("A-15 line=null", "{\"line\":null}");
+            ExpectJsonFail("A-15 opps[i].state=unknown", "{\"opps\":[{\"state\":\"unknown\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"}]}");
+            ExpectJsonFail("A-15 visit.phase=pre", "{\"visit\":{\"phase\":\"pre\"}}");
+            ExpectJsonFail("A-15 visit.phase=x", "{\"visit\":{\"phase\":\"x\"}}");
+            ExpectJsonFail("A-15 inspection.status=x", "{\"inspection\":{\"status\":\"x\"}}");
+            ExpectJsonFail("A-15 inspection.result=x", "{\"inspection\":{\"result\":\"x\"}}");
+            ExpectJsonFail("A-15 routineReview.result=x", "{\"routineReview\":{\"result\":\"x\"}}");
+            ExpectJsonFail("A-15 stashDeliveries.kind=L4", "{\"stashDeliveries\":[{\"kind\":\"L4\"}]}");
+            ExpectJsonFail("A-15 patrolOpp7=enabled", "{\"patrolOpp7\":\"enabled\"}");
+            ExpectJsonFail("A-15 opps[i].state 大小写不符 LOCKED", "{\"opps\":[{\"state\":\"LOCKED\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"}]}");
+
+            // A-16 合法枚举边界
+            ExpectJsonOk("A-16 phase=pre", "{\"phase\":\"pre\"}");
+            ExpectJsonOk("A-16 phase=post", "{\"phase\":\"post\"}");
+            ExpectJsonOk("A-16 line=\"\"", "{\"line\":\"\"}");
+            ExpectJsonOk("A-16 line=white", "{\"line\":\"white\"}");
+            ExpectJsonOk("A-16 line=grey", "{\"line\":\"grey\"}");
+            ExpectJsonOk("A-16 visit.phase=\"\"", "{\"visit\":{\"phase\":\"\"}}");
+            ExpectJsonOk("A-16 visit.phase=buy", "{\"visit\":{\"phase\":\"buy\"}}");
+            ExpectJsonOk("A-16 visit.phase=nearness", "{\"visit\":{\"phase\":\"nearness\"}}");
+            ExpectJsonOk("A-16 visit.kind 为任意字符串 d44", "{\"visit\":{\"kind\":\"d44\"}}");
+            ExpectJsonOk("A-16 inspection.result=\"\"", "{\"inspection\":{\"result\":\"\"}}");
+            ExpectJsonOk("A-16 inspection.result=pretty", "{\"inspection\":{\"result\":\"pretty\"}}");
+            ExpectJsonOk("A-16 inspection.result=betray", "{\"inspection\":{\"result\":\"betray\"}}");
+            ExpectJsonOk("A-16 inspection.status=done", "{\"inspection\":{\"status\":\"done\"}}");
+            ExpectJsonOk("A-16 routineReview.result=\"\"", "{\"routineReview\":{\"result\":\"\"}}");
+            ExpectJsonOk("A-16 routineReview.result=warn", "{\"routineReview\":{\"result\":\"warn\"}}");
+            ExpectJsonOk("A-16 stash kind=L3", "{\"stashDeliveries\":[{\"kind\":\"L3\"}]}");
+            ExpectJsonOk("A-16 stash kind=L5", "{\"stashDeliveries\":[{\"kind\":\"L5\"}]}");
+            ExpectJsonOk("A-16 patrolOpp7=disabled", "{\"patrolOpp7\":\"disabled\"}");
+
+            // A-18 跨字段状态：当前 M1-B 不校验
+            ExpectJsonOk("A-18 跨字段：rank=5 但 opps 全 locked（不校验）",
+                "{\"rank\":5,\"opps\":[{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"}]}");
+            ExpectJsonOk("A-18 跨字段：line=white 且 addiction=5（不校验）", "{\"line\":\"white\",\"addiction\":5}");
+            ExpectJsonOk("A-18 跨字段：addiction=0 但 visit.tierAtArrival=3（不校验）", "{\"addiction\":0,\"visit\":{\"tierAtArrival\":3}}");
+        }
+
+        private static void TestCodecCollectionAndDuplicateIds()
+        {
+            Section("A-17 集合成员与 reductionItemIds 重复 ID 拒绝");
+
+            ExpectJsonFail("A-17 reductionItemIds=[null]", "{\"visit\":{\"reductionItemIds\":[null]}}");
+            ExpectJsonFail("A-17 reductionItemIds=[\"\"]", "{\"visit\":{\"reductionItemIds\":[\"\"]}}");
+            ExpectJsonFail("A-17 reductionItemIds=[\"  \"]", "{\"visit\":{\"reductionItemIds\":[\"  \"]}}");
+            ExpectJsonFail("A-17 reductionItemIds=[1]", "{\"visit\":{\"reductionItemIds\":[1]}}");
+            ExpectJsonFail("A-17 reductionItemIds=\"not-array\"", "{\"visit\":{\"reductionItemIds\":\"not-array\"}}");
+            ExpectJsonFail("A-17 stashDeliveries=[null]", "{\"stashDeliveries\":[null]}");
+            ExpectJsonFail("A-17 opps 长度 5", "{\"opps\":[{},{},{},{},{}]}");
+            ExpectJsonFail("A-17 opps 长度 7", "{\"opps\":[{},{},{},{},{},{},{}]}");
+            ExpectJsonFail("A-17 opps 含 null", "{\"opps\":[null,{},{},{},{},{}]}");
+            ExpectJsonFail("A-17 stashDeliveries 元素为字符串", "{\"stashDeliveries\":[\"L3\"]}");
+
+            ExpectJsonFail("A-17 reductionItemIds 相邻重复",
+                "{\"visit\":{\"reductionItemIds\":[\"black_injector\",\"black_injector\"]}}");
+            ExpectJsonFail("A-17 reductionItemIds 非相邻重复",
+                "{\"visit\":{\"reductionItemIds\":[\"a\",\"b\",\"a\"]}}");
+            Check("A-17 重复被拒错误指出重复 ID", true,
+                !LunStateCodec.TryDeserialize("{\"visit\":{\"reductionItemIds\":[\"black_injector\",\"black_injector\"]}}", out _, out string duperr)
+                && duperr != null && duperr.Contains("black_injector"));
+
+            ExpectJsonOk("A-17 对照：不同 ID 成功",
+                "{\"visit\":{\"reductionItemIds\":[\"black_injector\",\"pink_alt_injector\"]}}");
+            if (LunStateCodec.TryDeserialize("{\"visit\":{\"reductionItemIds\":[\"a\",\" a\"]}}", out LunState spaced, out _))
+            {
+                Check("A-17 对照：Ordinal 精确比较，\"a\" 与 \" a\" 不算重复", 2, spaced.Visit.ReductionItemIds.Count);
+            }
+            else
+            {
+                Check("A-17 对照：\"a\" 与 \" a\" 不算重复（应成功）", "成功", "失败");
+            }
+
+            ExpectJsonOk("A-17 对照：stashDeliveries 两批允许（不查重）",
+                "{\"stashDeliveries\":[{\"kind\":\"L3\",\"deliverDay\":27,\"poolVersion\":1,\"seed\":1},{\"kind\":\"L3\",\"deliverDay\":27,\"poolVersion\":1,\"seed\":1}]}");
+        }
+
+        private static void TestCodecMiscBoundaries()
+        {
+            Section("A-19 解析失败保护（本批仅 codec 层：输入原文不变、state=null、error 非空）");
+
+            const string badJson = "{\"favor\":1,\"favor\":2}";
+            string original = badJson;
+            bool ok = LunStateCodec.TryDeserialize(badJson, out LunState state, out string error);
+            Check("A-19 坏 JSON 解析失败", "失败", ok ? "成功" : "失败");
+            Check("A-19 失败时 state=null", "null", state == null ? "null" : "非 null");
+            Check("A-19 失败时 error 非空", "非空", string.IsNullOrEmpty(error) ? "空" : "非空");
+            Check("A-19 输入字符串引用与内容完全不变", "True|True",
+                ReferenceEquals(badJson, original) + "|" + (badJson == "{\"favor\":1,\"favor\":2}"));
+
+            ExpectJsonFail("A-19 尾随逗号坏串同样失败且不改输入", "{\"favor\":1,}");
+            ExpectJsonFail("A-19 未知字段坏串同样失败", "{\"unknown\":1}");
+        }
+
+        private static void TestCodecSerializeValidation()
+        {
+            Section("A-21 TrySerialize 状态校验与失败不改原值");
+
+            bool nullOk = LunStateCodec.TrySerialize(null, out string nullJson, out string nullErr);
+            Check("A-21 TrySerialize(null) 失败且 json=null", "False|null|非空",
+                nullOk + "|" + (nullJson == null ? "null" : "非 null") + "|" + (string.IsNullOrEmpty(nullErr) ? "空" : "非空"));
+
+            var badFavor = new LunState { Favor = 101 };
+            bool fok = LunStateCodec.TrySerialize(badFavor, out string fj, out string ferr);
+            Check("A-21 favor=101 序列化失败、json=null、原值不变", "False|null|101|非空",
+                fok + "|" + (fj == null ? "null" : "非 null") + "|" + badFavor.Favor + "|" + (string.IsNullOrEmpty(ferr) ? "空" : "非空"));
+
+            var badExposure = new LunState { Exposure = 0.3 };
+            bool eok = LunStateCodec.TrySerialize(badExposure, out string ej, out string eerr);
+            Check("A-21 exposure=0.3 序列化失败、原值不变", "False|null|0.3|非空",
+                eok + "|" + (ej == null ? "null" : "非 null") + "|" + badExposure.Exposure + "|" + (string.IsNullOrEmpty(eerr) ? "空" : "非空"));
+
+            var badOpps = new LunState { Opps = new Opportunity[5] };
+            Check("A-21 opps 长度 5 序列化失败", false, LunStateCodec.TrySerialize(badOpps, out string oj, out _) || oj != null);
+            Check("A-21 opps 长度 5 原值不变", 5, badOpps.Opps.Length);
+
+            var badDup = CreateFullState();
+            badDup.Visit.ReductionItemIds = new List<string> { "black_injector", "black_injector" };
+            Check("A-21 reductionItemIds 重复序列化失败", false, LunStateCodec.TrySerialize(badDup, out string dj, out _) || dj != null);
+            Check("A-21 重复列表原值未被自动去重", 2, badDup.Visit.ReductionItemIds.Count);
+
+            var badNullList = CreateFullState();
+            badNullList.Visit.ReductionItemIds = null;
+            Check("A-21 visit.reductionItemIds=null 序列化失败", false, LunStateCodec.TrySerialize(badNullList, out string nj, out _) || nj != null);
+
+            var badSchema = new LunState { Schema = 2 };
+            Check("A-21 schema=2 序列化失败", false, LunStateCodec.TrySerialize(badSchema, out string sj, out _) || sj != null);
+            Check("A-21 schema 原值不变", 2, badSchema.Schema);
+
+            var badPhase = new LunState { Phase = "POST" };
+            Check("A-21 phase=POST 序列化失败", false, LunStateCodec.TrySerialize(badPhase, out string pj, out _) || pj != null);
+
+            var badPatrol = new LunState { PatrolOpp7 = "enabled" };
+            Check("A-21 patrolOpp7=enabled 序列化失败", false, LunStateCodec.TrySerialize(badPatrol, out string patj, out _) || patj != null);
+            Check("A-21 patrolOpp7 原值不变", "enabled", badPatrol.PatrolOpp7);
+        }
+
+        private static void TestCodecPendingAddictionDeltaThreeSources()
+        {
+            Section("A-20 pendingAddictionDelta 三源独立（临时记录 3 不截断为 2）");
+
+            var s = CreateFullState();
+            s.PendingAddictionDelta = 3;
+            s.PendingAddictionReduction = 1;
+            s.Visit.PurchaseAddiction = true;
+            s.Visit.ContrabandAddiction = true;
+            s.Visit.OverturnAddiction = true;
+
+            bool ok = LunStateCodec.TrySerialize(s, out string json, out string err);
+            Check("A-20 三源全真 + pendingAddictionDelta=3 + reduction=1 序列化", "成功", ok ? "成功" : "失败: " + err);
+            if (!ok)
+            {
+                return;
+            }
+
+            Check("A-20 序列化后的 JSON 不把 3 改写为 2", true, json.Contains("\"pendingAddictionDelta\":3"));
+            bool dok = LunStateCodec.TryDeserialize(json, out LunState back, out string derr);
+            Check("A-20 反序列化成功", "成功", dok ? "成功" : "失败: " + derr);
+            if (!dok)
+            {
+                return;
+            }
+
+            Check("A-20 pendingAddictionDelta 往返保持 3", 3, back.PendingAddictionDelta);
+            Check("A-20 pendingAddictionReduction 往返保持 1（不合并、不抵消）", 1, back.PendingAddictionReduction);
+            Check("A-20 三源标记往返保持",
+                "True|True|True",
+                back.Visit.PurchaseAddiction + "|" + back.Visit.ContrabandAddiction + "|" + back.Visit.OverturnAddiction);
+
+            ExpectJsonFail("A-20 delta=4 仍被拒绝（上限 3）", "{\"visit\":{\"purchaseAddiction\":true,\"contrabandAddiction\":true,\"overturnAddiction\":true},\"pendingAddictionDelta\":4}");
+            ExpectJsonFail("A-20 delta=99 仍被拒绝", "{\"pendingAddictionDelta\":99}");
+        }
+
+        private static void ExpectJsonOk(string label, string json)
+        {
+            bool ok = LunStateCodec.TryDeserialize(json, out LunState state, out string error);
+            string actual;
+            if (!ok)
+            {
+                actual = "失败: " + error;
+            }
+            else if (state == null)
+            {
+                actual = "成功但 state=null";
+            }
+            else
+            {
+                actual = "成功";
+            }
+
+            Check(label, "成功", actual);
+        }
+
+        private static void ExpectJsonFail(string label, string json)
+        {
+            bool ok = LunStateCodec.TryDeserialize(json, out LunState state, out string error);
+            string actual;
+            if (ok)
+            {
+                actual = "成功（不应成功）";
+            }
+            else if (state != null)
+            {
+                actual = "失败但 state 非 null";
+            }
+            else if (string.IsNullOrEmpty(error))
+            {
+                actual = "失败但 error 为空";
+            }
+            else
+            {
+                actual = "失败";
+            }
+
+            Check(label, "失败", actual);
+            if (!ok && !string.IsNullOrEmpty(error))
+            {
+                Console.WriteLine("       错误信息：" + error);
+            }
+        }
+
+        private static void CheckTypeJsonProperty(Type type, int expectedCount, string expectedNames)
+        {
+            PropertyInfo[] props = type.GetProperties(BindingFlags.Public | BindingFlags.Instance);
+            var actualNames = new List<string>();
+            int withAttribute = 0;
+            foreach (PropertyInfo p in props)
+            {
+                var attr = (JsonPropertyAttribute)Attribute.GetCustomAttribute(p, typeof(JsonPropertyAttribute));
+                if (attr != null && attr.PropertyName != null)
+                {
+                    withAttribute++;
+                    actualNames.Add(attr.PropertyName);
+                }
+                else
+                {
+                    actualNames.Add("<missing:" + p.Name + ">");
+                }
+            }
+
+            string[] expected = expectedNames.Split(',');
+            string[] actualSorted = actualNames.ToArray();
+            Array.Sort(expected, StringComparer.Ordinal);
+            Array.Sort(actualSorted, StringComparer.Ordinal);
+            Check("A-03 " + type.Name + " 公共可写/可读属性数", expectedCount, props.Length);
+            Check("A-03 " + type.Name + " JsonProperty 覆盖数", expectedCount, withAttribute);
+            Check("A-03 " + type.Name + " JSON 名称集合", string.Join("|", expected), string.Join("|", actualSorted));
+        }
+
+        private static string SerializeDefaultState()
+        {
+            return LunStateCodec.TrySerialize(new LunState(), out string json, out _) ? json : "<失败>";
+        }
+
+        private static IEnumerable<string> FormatDeliveries(List<StashDelivery> list)
+        {
+            foreach (StashDelivery d in list)
+            {
+                yield return d.Kind + "/" + d.DeliverDay + "/" + d.PoolVersion + "/" + d.Seed;
+            }
+        }
+
+        private static LunState CreateFullState()
+        {
+            return new LunState
+            {
+                Schema = 1,
+                Phase = LunPhases.Post,
+                Line = LunLines.Grey,
+                Favor = 37,
+                Addiction = 9,
+                Exposure = 21.5,
+                FrozenUntilDay = 12,
+                LastExposureTickDay = 23,
+                Rank = 3,
+                Opps = new[]
+                {
+                    new Opportunity { State = OpportunityStates.Done, Day = 4 },
+                    new Opportunity { State = OpportunityStates.Open, Day = 0 },
+                    new Opportunity { State = OpportunityStates.Missed, Day = 15 },
+                    new Opportunity { State = OpportunityStates.Locked, Day = 0 },
+                    new Opportunity { State = OpportunityStates.Open, Day = 0 },
+                    new Opportunity { State = OpportunityStates.Done, Day = 30 }
+                },
+                PendingReport = new PendingReport { OppId = 4, Weekday = 3 },
+                LastVisitDay = 19,
+                Visit = new VisitSnapshot
+                {
+                    Day = 20,
+                    Kind = "d20",
+                    Phase = "nearness",
+                    RankAtArrival = 2,
+                    TierAtArrival = 2,
+                    FavorAtArrival = 30,
+                    ServiceUsed = true,
+                    ContrabandUsed = true,
+                    PurchaseAddiction = true,
+                    ContrabandAddiction = false,
+                    OverturnAddiction = true,
+                    ReductionItemIds = new List<string> { "black_injector", "pink_alt_injector" },
+                    WeeklyFavorGained = 15
+                },
+                PendingAddictionDelta = 3,
+                PendingAddictionReduction = 11,
+                ThanksPending = true,
+                LowPotencyFeedbackPending = true,
+                InspectionReplaceArmed = true,
+                EvidenceRemoveDay = 25,
+                StashDeliveries = new List<StashDelivery>
+                {
+                    new StashDelivery { Kind = "L3", DeliverDay = 27, PoolVersion = 2, Seed = 12345 },
+                    new StashDelivery { Kind = "L5", DeliverDay = 34, PoolVersion = 1, Seed = -7 }
+                },
+                ContrabandTotal = 42,
+                Inspection = new InspectionState
+                {
+                    TriggeredDay = 10,
+                    PaperDay = 11,
+                    AuditorDay = 13,
+                    Status = "auditor",
+                    Result = "barely",
+                    BountyPaid = true
+                },
+                RoutineReview = new RoutineReviewState
+                {
+                    ScheduledDay = 14,
+                    Done = true,
+                    Result = "neutral",
+                    Applied = true
+                },
+                ReviewFlags = new ReviewFlags
+                {
+                    LunReviewGood = true,
+                    LunReviewWarn = false,
+                    LunReviewedAtRank = 3
+                },
+                PatrolOpp7 = LunState.DefaultPatrolOpp7,
+                DeathPending = true,
+                LunDead = true
+            };
         }
 
         // ───────────────────────── 工具 ─────────────────────────

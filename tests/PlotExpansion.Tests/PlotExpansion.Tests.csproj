@@ -1,11 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Plot Expansion · 离线单元测试（M1-A）
-    不依赖游戏运行、不引用游戏 DLL、不写任何存档。
+    Plot Expansion · 离线单元测试（M1-A + M1-B-1）
+    不依赖游戏运行、不写任何存档。
     直接链接 src/PlotExpansion/Core 下的纯 C# 源码进行编译测试。
+    Newtonsoft.Json.dll 取自游戏 Managed 目录（local.props 的 GameDir），
+    仅复制到被 .gitignore 忽略的测试 bin/，不入库、不上传 GitHub。
     运行：在 tests/PlotExpansion.Tests 目录执行 dotnet run -c Release
   -->
+
+  <Import Project="..\..\src\PlotExpansion\local.props" Condition="Exists('..\..\src\PlotExpansion\local.props')" />
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -14,11 +19,27 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>PlotExpansion.Tests</AssemblyName>
     <RootNamespace>PlotExpansion.Tests</RootNamespace>
+    <GameDir Condition="'$(GameDir)' == '' and '$(GAME_DIR)' != ''">$(GAME_DIR)</GameDir>
+    <ManagedDir>$(GameDir)\Probably Stolen_Data\Managed</ManagedDir>
   </PropertyGroup>
+
+  <Target Name="CheckGameDirForTests" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(GameDir)' == ''" Text="未找到游戏安装目录：请复制 src/PlotExpansion/local.props.example 为 local.props 并填写 GameDir，或设置环境变量 GAME_DIR / 传 -p:GameDir=&quot;...&quot;。" />
+    <Error Condition="!Exists('$(ManagedDir)\Newtonsoft.Json.dll')" Text="未找到 $(ManagedDir)\Newtonsoft.Json.dll：请检查 GameDir 是否指向正确的《深空当铺》安装目录。" />
+  </Target>
 
   <ItemGroup>
     <Compile Include="..\..\src\PlotExpansion\Core\LunState.cs" Link="Core\LunState.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\LunRules.cs" Link="Core\LunRules.cs" />
+    <Compile Include="..\..\src\PlotExpansion\Core\LunStateCodec.cs" Link="Core\LunStateCodec.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(ManagedDir)\Newtonsoft.Json.dll</HintPath>
+      <!-- 仅复制到测试输出 bin/（已忽略），不随仓库/Mod 分发 -->
+      <Private>true</Private>
+    </Reference>
   </ItemGroup>
 
 </Project>

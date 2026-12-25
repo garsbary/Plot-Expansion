@@ -41,6 +41,11 @@
       <HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- 游戏自带 Newtonsoft.Json 13.0.0.0（Managed 目录）；Private=false 不复制、不打包进 Mods -->
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(ManagedDir)\Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <!-- 随模组一起安装的非 DLL 文件（manifest 必带；以后有新资源再加） -->

@@ -7,6 +7,17 @@
 
 ---
 
+## [0.1.0 · M1 · code · m1-b-1] · 2026-12-25 · M1-B-1 模型与 JSON 编解码（离线编译 + 测试通过；未部署、未实机；待审查验收）
+
+- **范围**：按已批准方案（`2fe9c91` / 方案基线 `6f84724`）实施 M1-B 第一批；代码基线 `0b6ad2c`。
+- **修改文件**：`src/PlotExpansion/Core/LunState.cs`（新增顶层 `LowPotencyFeedbackPending` ↔ `lowPotencyFeedbackPending`，全部属性 `[JsonProperty]` 显式冻结字段名，修正两处旧口径注释）；新增 `src/PlotExpansion/Core/LunStateCodec.cs`（三层严格解析 + 逐字段校验 + `TrySerialize` 往返校验）；`src/PlotExpansion/PlotExpansion.csproj`（引用游戏 `Managed\Newtonsoft.Json.dll`，`Private=false`，不打包）；`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`（导入 `local.props`、`GameDir`/DLL 缺失明确报错、链接 codec、测试侧 `Private=true` 仅复制到忽略的 bin）；`tests/PlotExpansion.Tests/Program.cs`（保留原 401 条，新增 A 组 286 条）；`tests/reports/m1-b-1/`（`report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt`）。
+- **严格 JSON 实现**：`StrictJsonText`（严格 RFC 8259 扫描：拒注释、尾随逗号、单引号/无引号属性名、`NaN/Infinity`、前导零/加号、转义等价重复键、根后任何非空白、深度上限 16）+ `JsonTextReader(SupportMultipleContent=false)` / `JsonLoadSettings{ CommentHandling=Load, DuplicatePropertyNameHandling=Error }` / `ContainsComment` / `reader.Read()` 复查 + 逐字段白名单/类型/范围/枚举/集合校验；`pendingAddictionDelta` 校验 `0–3`；`reductionItemIds` 重复 ID 直接拒绝（Ordinal，不自动去重）；缺失字段取 §5.1 默认，显式 `null` 除 5 个可空对象外拒绝；未知字段与未知 schema fail-closed。
+- **验证结果**：MOD 工程 `dotnet build -c Release -p:SkipModInstall=true` **0 警告 0 错误**（未安装）；测试工程编译 **0 警告 0 错误**；离线测试 **PASS 687 / FAIL 0**（原 401 + 新 286），其中 A-09a–A-09e、A-14、A-17、A-20 均有独立可核对断言；`Newtonsoft.Json.dll` 未入库、未进 MOD 产物。
+- **明确未做 / 未验证**：未改 `LunRules.cs`、`Main.cs`、`DebugPanel.cs`、`manifest.xml`；未实现 D-61 结算、购买检测、欣快度、毒性、M4 低药效反馈；未接生命周期钩子；未部署、未启动游戏、未接触存档；**无任何真实存档/落盘验证**（`TrySave`/`LunStateService`/`SaveSessionGuard` 尚未实现，属 M1-B-2/3）；M1-C 实机门禁不变。
+- **风险/后续**：待 ChatGPT 代码审查与创作者验收后，再决定是否进入 M1-B-2。
+
+---
+
 ## [0.1.0 · M1 · docs · m1-b-review-rev4] · 2026-12-25 · M1-B 方案第四轮文档澄清（基线更新 + TrySave 持久化语义；仅文档，待审查；代码未修改）
 
 - **修订原因**：创作者/ChatGPT 审查 `6f84724` 后要求仅做两项文档澄清，不重写方案、不改已通过的 R1–R3。

@@ -7,6 +7,17 @@
 
 ---
 
+## [0.1.0 · M1 · docs · m1-b-review-rev2] · 2026-12-25 · M1-B 实施前方案第二轮修订（Q1–Q7 审查意见 + MOD 存档隔离/ES3 读档取证；仅文档，待审查；代码未修改）
+
+- **修订原因**：创作者/ChatGPT 审查 `a648958` 后给出 Q1–Q7 结论及额外存档安全要求（未知字段 fail-closed、字段校验逐项分类、MOD 间 modData 隔离、生命周期读档时点、事务式 `TryMutate`、测试工程引用等）。
+- **修订文件**：重写 `docs/plans/m1-b-pre-implementation-review.md`（rev2）；同步本 `CHANGELOG.md`、`docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md`。**仅文档**。
+- **Q1–Q7 落实**：未知字段/未知 schema fail-closed；`pendingAddictionDelta` 只判 ≥0 不设 2、`contrabandTotal` 无上限；`[JsonProperty]` 显式映射；允许 M1-B-1 仅修正 `LunState.cs` 两处旧注释（不动 `LunRules.cs`）；纯逻辑服务 + 存档适配器分层；事务式 `TryMutate(token, ...)`（克隆→副本修改→完整校验→成功才替换）；测试工程引用本机 `Newtonsoft.Json.dll`（不入库，仅测试 bin）。
+- **新增核查证据**：`ModHelper` 按 `modId + ":" + key` 在共享 `PlayerStore.modData` 字典做前缀隔离（`GetModDataKeys`/`ClearModData` 按前缀过滤；无访问控制；另有按 MOD 分目录的文件 API，不用作本状态）；`PlayerStore.WriteSlotFile` 用 ES3 保存 `"playerStore"` 整对象（`modData`/`runID`/`saveSlotId` 为 public 非 `[NonSerialized]` 字段）；`LoadGame`：`FireOnGameLoadedInit` 在 ES3 `LoadInto("playerStore")` 之前，`Early`/`Normal` 在 ES3 恢复之后；`OnNewGameStarted` 仍早于 `InitialSave`（`runID` 为空）；结论：M1-B 不订阅 Init、采用 `OnGameLoadedNormal`（Late 备选不双订阅），不得以 `HasModData==false` 判新档，不启用自动保存，不订阅夜切。
+- **新增结论/待定**：不新增 JSON `modId` 字段（隔离已由存储键前缀提供，列入待审查确认）；`weekday`/`visit.kind`/`visit.phase`/`poolVersion`/`seed`/重复 `reductionItemIds` 等按 A/B/C 分类并留下待确认项；`visit.phase` 证据为 U-05 的 `buy`/`nearness` + 默认空串；`visit.kind` 为开放集合仅判非 null 字符串；`pendingReport.weekday` 仅判整数待明确编号基准。
+- **纪律**：未修改任何 `.cs`、测试程序、工程配置、`manifest.xml`；未编译、未测试、未部署、未启动游戏、未接触存档；M1-B 尚未开始、未获编码批准。
+
+---
+
 ## [0.1.0 · M1 · docs · m1-b-review] · 2026-12-25 · M1-B 实施前技术核查与详细实施方案（仅文档，待审查；代码未修改）
 
 - **本次产出**：`docs/plans/m1-b-pre-implementation-review.md`（M1-B 实施前技术核查与详细实施方案，待创作者审查批准；仅调研/设计，不构成已确认规则）。

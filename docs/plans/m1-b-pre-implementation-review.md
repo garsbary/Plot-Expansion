@@ -1,358 +1,493 @@
-# M1-B 实施前技术核查与详细实施方案（待创作者审查）
+# M1-B 实施前技术核查与详细实施方案（修订版 · 待审查）
 
-> 生成日期：2026-12-25（Asia/Shanghai）
-> 仓库基线：`main` @ `317d878`（`docs: clarify lowPotencyFeedbackPending ownership for M1-B`）；M1-A rev2 代码基线仍为 `0b6ad2c`
-> 状态：**仅调研、设计与方案汇报；未批准、未开始编码**。本文档中的实现方案、字段校验边界、接口命名、分批建议均为**小D的技术建议**，不是创作者已确认规则；需创作者逐项审查批准后才可编码。
-> 本文档不改变任何已定稿剧情规则、数值、公式；不改变 M1-A rev2 已验收结论。
-> 本轮未修改任何 `.cs`、测试程序、工程配置或 `manifest.xml`；未编译、未运行测试、未部署、未启动游戏、未接触存档。游戏内部署仍是 M0 版 DLL（7,680 字节，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`）。
-
----
-
-## 0. 本次任务与资料读取范围
-
-- 任务：M1-B（状态持久化、JSON 编解码、坏档保护、会话防串档）实施前技术核查与详细实施方案；只做调查、设计和方案汇报，不改代码。
-- 已读文档（以当前 GitHub `main` 为准）：
-  - `docs/PROJECT-HANDOFF.md`
-  - `docs/HANDOFF-小D.md`
-  - `docs/plans/m1-implementation-plan.md`
-  - `docs/specs/len-v0.1-implementation-spec.md`（§4.1、§5.1、§6.2、§7–§11、U-01 等）
-  - `docs/systems/variables.md`
-  - `docs/decisions/decisions.md`（D-01–D-61、O 列表、撤回表）
-- 已读代码与工程：`Core/LunState.cs`（216 行）、`Core/LunRules.cs`（635 行）、`Main.cs`（63 行）、`DebugPanel.cs`（84 行）、`PlotExpansion.csproj`、`manifest.xml`、`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`、`tests/PlotExpansion.Tests/Program.cs`（1067 行，10 组测试）、`.gitignore`。
-- 技术核查方式（只读，未启动游戏）：
-  - 用 `dnfile` 读取 `Assembly-CSharp.dll`、`Newtonsoft.Json.dll` 元数据并反汇编目标方法（`ModHelper.*ModData*`、`PlayerStore.*`、`ModHook.*`、`EmporiumEntry.Start`、`NewGameData.*` 等）；
-  - 哈希核对游戏内已部署 DLL 与 `Newtonsoft.Json.dll`；
-  - 未重新编译或运行现有 401 条离线测试（按本次任务约束）。
+> 修订日期：2026-12-25（第二轮修订，按创作者/ChatGPT 对 `a648958` 的审查意见 Q1–Q7 与额外存档安全要求修订）
+> 仓库基线：`main` @ `a648958cd5bea8600aaafb8d431203c249e98f5d`；代码基线仍为 `0b6ad2c`（M1-A rev2）
+> 状态：**仅技术调查、方案修订与文档同步；M1-B 未获编码批准、尚未开始；本文所有实现方案/校验边界/接口命名/分批建议均为小D的技术建议，不构成创作者已确认规则，也不得当作剧情/数值规则。**
+> 本轮未修改任何 `.cs`、测试程序、工程配置或 `manifest.xml`；未编译、未运行测试、未部署、未启动游戏、未接触存档。
 
 ---
 
-## 1. 环境与当前代码基线核查
+## 0. 基线与环境核查
 
-| 项 | 核查结果 | 证据 |
-|---|---|---|
-| 分支 / HEAD | `main` @ `317d878` | `git log --oneline -1` |
-| 与远端关系 | 与 `origin/main` 一致；工作区干净（无已跟踪改动；3 份设定/规格工作副本按既有约定不入库） | `git status -sb`、`git fetch origin` |
-| 本地工作仓库 | 新工作区 `Plot-Expansion/`（用户复制自旧窗口工作区） | 目录实存 |
-| .NET SDK | `10.0.405`（`C:/Users/garsbary/.dotnet`） | `dotnet --version` |
-| `local.props` | 存在（`src/PlotExpansion/local.props`，`GameDir` 指向本机游戏目录；不入库） | 文件实存 |
-| 游戏版本记录 | 1.0.1.5（Steam buildid 27316719；以 `tests/test-log.md` M0 记录为准） | 文档既有记录；本轮未启动游戏 |
-| 当前部署 | 游戏 `Mods/PlotExpansion/PlotExpansion.dll` 7,680 字节，SHA256 `81e6524e…60c46` = **M0 版 DLL** | 哈希核对 |
-| `Newtonsoft.Json.dll` | 游戏 `Managed` 目录内存在，691,712 字节，程序集版本 `13.0.0.0` | 元数据读取 |
-| 工程引用现状 | MOD 工程只引用 `Assembly-CSharp` / `UnityEngine` / `UnityEngine.CoreModule`（均 `Private=false`）；**未引用 Newtonsoft.Json** | `PlotExpansion.csproj` |
-| 测试工程现状 | `net10.0` 控制台；只链接 `Core/LunState.cs`、`Core/LunRules.cs`；不引用任何游戏 DLL / Newtonsoft | `PlotExpansion.Tests.csproj` |
-| M1-A rev2 状态 | 代码基线 `0b6ad2c`：ChatGPT 独立代码审查通过、创作者正式验收通过（离线 401 PASS / 0 FAIL、编译 0 警告 0 错误，为既有报告记录；本轮未重跑）；**未接入 `Main.cs`、未部署、未实机验证** | 交接文档与既有报告 |
-| M1-B | **尚未开始**；`LunStateCodec` / `SaveSessionGuard` / `LunStateService` 均不存在 | 文件系统 + `git ls-files` |
-
-### 1.1 M1-A rev2 当前代码实际包含什么
-
-- `Core/LunState.cs`：纯数据模型与常量（`CurrentSchema=1`、`OpportunityCount=6`、`DefaultPatrolOpp7="disabled"`），不含 JSON 映射特性、不访问游戏对象。
-- `Core/LunRules.cs`：纯函数规则层（成瘾档/每日增量、越界与触发、每日 tick 去重、好感、成瘾增减与结算、警衔/机会、服务/越权查表）。**仍是旧口径**：`MaxAddictionGainPerVisit = 3`、治疗常量 `item_black_injector` / `item_pink_alt_injector`；不含 D-61 每周 +2、真实裸 ID 修正、2026-12-25 购买/检测/低药效反馈/毒性死亡逻辑。
-- `Main.cs` / `DebugPanel.cs`：仅 M0 日志 + F9 面板 3 个按钮；**未订阅任何 `ModHook` 生命周期钩子**；无存档读写。
-- `tests/PlotExpansion.Tests/Program.cs`：10 组离线测试（旧口径规则），既有报告 401 PASS。**不含任何 JSON / 会话守卫 / 服务测试**。
-
-### 1.2 当前状态模型与正式规格 §5.1 的差异
-
-| 项目 | 规格 §5.1 | `LunState.cs` 现状 | 差异 |
-|---|---|---|---|
-| 顶层字段（27 个） | schema、phase、line、favor、addiction、exposure、frozenUntilDay、lastExposureTickDay、rank、opps、pendingReport、lastVisitDay、visit、pendingAddictionDelta、pendingAddictionReduction、thanksPending、**lowPotencyFeedbackPending**、inspectionReplaceArmed、evidenceRemoveDay、stashDeliveries、contrabandTotal、inspection、routineReview、reviewFlags、patrolOpp7、deathPending、lunDead | 26 个；默认值（`schema=1`、`phase="pre"`、`line=""`、数值 0 / 0.0、`pendingReport/visit/inspection/routineReview/reviewFlags=null`、`stashDeliveries=[]`、`opps`=6×`locked/0`、`patrolOpp7="disabled"`、bool=false）全部一致 | **缺顶层 `lowPotencyFeedbackPending`（bool，默认 false）**；M1-B 必须补入模型与编解码 |
-| `visit` 子对象（13 字段） | day、kind、phase、rankAtArrival、tierAtArrival、favorAtArrival、serviceUsed、contrabandUsed、purchaseAddiction、contrabandAddiction、overturnAddiction、reductionItemIds、weeklyFavorGained | 全部存在，默认一致（`reductionItemIds=[]`） | 无缺失 |
-| `stashDeliveries` 元素 | kind、deliverDay、poolVersion、seed | 存在 | 无缺失 |
-| `inspection` 对象 | triggeredDay、paperDay、auditorDay、status、result、bountyPaid | 存在；默认 `"none"` / `""` / `false` | 无缺失 |
-| `routineReview` 对象 | scheduledDay、done、result、applied | 存在 | 无缺失 |
-| `reviewFlags` 对象 | lunReviewGood、lunReviewWarn、lunReviewedAtRank | 存在 | 无缺失 |
-| JSON 字段名映射 | 字段名与 §5.1 一致 | 完全没有 | M1-B 补 `[JsonProperty]` 或 codec 手写映射（待定 Q3） |
-| 过时注释 | 现行规则为裸 ID 与 D-61 每周 +2 | `LunState.cs:65` 注释“合计最多 +3”；`:71` 注释 `item_pink_alt_injector` | 仅注释文字、无行为影响；是否顺手修正待定 Q4 |
-| 规则层旧常量 | 属后续批次（M4 前修 ID；D-61 另行获准） | `LunRules.cs` 仍旧 `+3` 与 `item_*` | **不属 M1-B 范围，本次不动**，仅登记 |
-| `.gitignore` | 原计划要求补 `tests/**/bin/`、`tests/**/obj/` | 已存在（第 14–17 行） | 原计划该项已过期，M1-B 无需再改 |
+- 分支：`main`；HEAD：`a648958`（`docs(M1-B): add pre-implementation technical review and proposal`）；与 `origin/main` 一致；工作区仅剩 3 份未跟踪的中文设定/规格工作副本（按既有约定不入库），无未提交的已跟踪改动。
+- 环境：.NET SDK `10.0.405`；`src/PlotExpansion/local.props` 存在（`GameDir` 指向本机游戏目录，不入库）。
+- 游戏内已部署 DLL 仍为 M0 版（7,680 字节，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`）；`Managed` 目录内 `Newtonsoft.Json.dll` 为程序集 `Newtonsoft.Json` 版本 `13.0.0.0`（691,712 字节）。
+- 已按当前 GitHub `main` 重新读取：`docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md`、`docs/plans/m1-implementation-plan.md`、`docs/plans/m1-b-pre-implementation-review.md`、`docs/specs/len-v0.1-implementation-spec.md`、`docs/systems/variables.md`、`docs/decisions/decisions.md`；当前 `LunState.cs`、`LunRules.cs`、`Main.cs`、`DebugPanel.cs`、两个 `.csproj`、`Program.cs`（结构与既有 10 组测试）。
+- 本轮新增反汇编取证：`ModHelper.GetModDataKeys` / `ClearModData` / `GetModDataFolder`；`PlayerStore.WriteSlotFile` / `SaveGame` / `LoadGame` 及编译器生成 lambda（ES3 存档）；`PlayerStore` 字段元数据标志。
 
 ---
 
-## 2. API 与生命周期核查证据（反编译 `Assembly-CSharp.dll`）
+## 1. Q1–Q7 审查结论与落实方式
 
-> 以下均为只读反汇编结论；游戏内实际触发时机仍需 M1-C 实机日志确认。
-
-### 2.1 存档接口（`ModHelper`）
-
-| 成员 | 反汇编行为 | 结论 |
+| 编号 | 审查结论 | 本方案落实 |
 |---|---|---|
-| `ModHelper.SetModData(string modId, string key, string value)`（public static） | 调 `ModDataStore(true)`；返回 null 直接返回；否则写 `PlayerStore.ModData()[modId + ":" + key] = value ?? ""` | 无局时只 `Debug.LogWarning`，**不写入**；键最终为 `plot_expansion_lun:lun_state_v1` |
-| `ModHelper.GetModData(string modId, string key, string fallback)` | `ModDataStore(false)`；null 或键不存在 → 返回 `fallback` | 无局返回 fallback，不警告 |
-| `ModHelper.HasModData(string modId, string key)` | 无 store → `false`；否则 `ContainsKey(modId + ":" + key)` | 无局返回 false |
-| `ModHelper.RemoveModData(...)` | 无 store → `false`；否则 `Remove` | 无局 no-op |
-| `ModHelper.ModDataStore(bool warnIfUnavailable)` | `PlayerStore.Instance?.ModData()`；为 null 且 `warn=true` → `Debug.LogWarning("[ModHelper] Mod data is only available while a run is loaded")` | 主菜单调用 `SetModData` 只告警不写 |
-| `ModHelper.ModDataKey(modId, key)` | `modId + ":" + key` | 命名空间与键以冒号拼接 |
-
-### 2.2 `PlayerStore` 会话与字段
-
-| 项 | 反汇编事实 | 设计含义 |
-|---|---|---|
-| `PlayerStore.Instance`（public static 属性） | `get_Instance` 在静态字段为 null 时**会 `new PlayerStore()`** 并 `Debug.Log("A new PlayerStore has been created")` | **禁止用 `PlayerStore.Instance == null` 探测是否在局内** |
-| `PlayerStore.HasInstance` / `IsInstanceExist()`（均 public static） | 只判断静态字段是否为 null，不创建 | 服务取当前 store 应使用 `HasInstance ? Instance : null` |
-| `PlayerStore.ResetData()`（public static） | 仅 `instance = null`；调用点：`<MainMenuWithAnalytics>d__28.MoveNext`（同处还调 `EmporiumEntry.ResetData`、`StoreStation.ResetData`） | 回主菜单后旧实例清空，旧令牌引用校验失效 |
-| `runID`（public 实例字段，string） | 构造函数初始化为 `""`；仅在 `PlayerStore.InitialSave` 中由 `Guid.NewGuid().ToString()` 赋值 | **新游戏 `OnNewGameStarted` 时 runID 仍为空**；生成 GUID 在 `InitialSave` |
-| `saveSlotId`（public 实例字段，int） | `InitialSave` 中由 `SaveFiles.NextFreeSlotId` 赋值 | 同样晚于 `OnNewGameStarted` |
-| `modData`（public 实例字段，`Dictionary<string,string>`） | 构造函数新建；`ModData()` 为 null 时懒建；仅 `ModData()` 与 `.ctor` 直接引用该字段 | 存档数据挂在本局 `PlayerStore` 上 |
-
-### 2.3 钩子调用点与顺序
-
-| 事件 | 触发位置（IL 偏移） | 顺序结论 |
-|---|---|---|
-| `ModHook.OnNewGameStarted`（`Action<string>`） | `NewGameData.GivePerkStartingItems +0x00C2`；后者由 `NewGameData.HandleInitialItem` 调用；`HandleInitialItem` 由 `EmporiumEntry.AddStartingItem` 调用 | `EmporiumEntry.Start`：`0C6C StartNewGame` → `0C71 HandleNewGamePerkBeforeItems` → `0C77 AddStartingItem`（内触发 `OnNewGameStarted`）→ `0C86 HandleNewGamePerk` → `0C90 InitialSave`（才生成 runID） |
-| `OnGameLoadedInit` | `PlayerStore.LoadGame +0x0083`（文件存在性检查后、读档前） | LoadGame 第 1 个模组钩子 |
-| `OnGameLoadedEarly` | `PlayerStore.LoadGame +0x0128` | 第 2 个 |
-| `OnGameLoadedNormal` | `PlayerStore.LoadGame +0x0215` | 第 3 个；随后仍继续 Decode 库存等步骤 |
-| `OnGameLoadedLate` | `PlayerStore.LoadGame +0x0624`（`AutosaveHelper.OnGameLoaded` 之后） | 最后一个 |
-| `OnHandlingNightlyServicesLate` | `PlayerStore.EndNight +0x020B`（`Early +0x018D` → 各 `Handle*` 之后） | 日切末尾 |
-| `OnWakingUpEarly` | `StartOfDayUIManager.OpenUI +0x0000` | 仅记录，M1-B 不订阅 |
-| 调用入口顺序 | `EmporiumEntry.Start`：`0C1A/0C1F` 取实例并 `LoadGame`；`0C67/0C6C` 走新游戏 `StartNewGame`；`0C90 InitialSave` | 读档/新游戏由 `EmporiumEntry.Start` 分流 |
-| 事件派发 | `Fire*` 均调 `ModHook.SafeInvoke(name, delegate)`：遍历 `GetInvocationList()` 逐个 `Invoke`，每个处理器各自 `catch` 后 `ModHook.LogHandlerError(name, handler, ex)` | 单个处理器异常不打断其他处理器与读档流程；本模组仍要求处理器自行 try/catch 不抛 |
-| 订阅/退订 | 标准静态事件（`add_*`/`remove_*` 做 `Delegate.Combine`/`Remove`） | 必须成对 `+=`/`-=`；`OnEnable` 重复调用需防重复订阅 |
-
-**尚不能从 IL 完全确认的事项**：`runID` / `saveSlotId` / `modData` 的恢复相对 `OnGameLoadedNormal` 的精确时点（`LoadGame` 内部还原步骤未能完全映射到字段写入），列为 M1-C 实机核实风险（若 Normal 时不可用，退到 `OnGameLoadedLate`，不双订阅）。
+| Q1 未知字段 | 创作者原则确认：**fail-closed**；未知字段拒绝读取；未知 schema 拒绝读取；不得静默忽略；未来升级必须显式迁移；读取失败保留原文、禁止自动覆盖 | 见 §4.1：根对象白名单 + 嵌套对象白名单逐层校验；未知 JSON 字段一律失败；`schema != 1` 失败；不依赖 Newtonsoft 的宽松设置 |
+| Q2 校验边界 | 重新制作完整字段表，按 A（正式规格明确）/ B（可由已确认规则推导）/ C（依据不足、保守或待定）分类；不得擅自增加上限/跨字段约束；`pendingAddictionDelta` 不得限 2；`contrabandTotal` 不得设上限；`weekday`/`visit.kind`/`visit.phase` 先核实 | 见 §4.2–§4.4（逐字段表与依据）；`pendingAddictionDelta` 只判 `≥0`；`contrabandTotal` 只判 `≥0` 无上限；`visit.phase` 证据为 `buy`/`nearness`（U-05）；`visit.kind` 为开放集合；`pendingReport.weekday` 仅校验整数（C） |
+| Q3 字段映射 | 采纳 `[JsonProperty]` 显式指定 JSON 字段名；核实覆盖、重命名风险、防遗漏、依赖影响 | 见 §5.1：全部属性加 `[JsonProperty("camelCase")]`；字段名冻结规则；全字段键集合往返测试；`LunState.cs` 引入 Newtonsoft.Json 依赖说明 |
+| Q4 过时注释 | 允许 M1-B-1 修改 `LunState.cs` 时顺便修正旧 +3 与 `item_*` 前缀注释；只改注释，不改 `LunRules.cs` 旧逻辑、不提前实现 D-61 | 见 §7：仅在 `LunState.cs` 两处注释文字；不动常量/逻辑/`LunRules.cs` |
+| Q5 服务分层 | 采纳纯逻辑服务 + 存档适配器 + `FakeSaveBackend` | 见 §5.3：`ISaveBackend` 接口、`ModHelperSaveBackend`（Main 内）、`LunStateService` 职责/依赖/调用顺序/错误处理；`FakeSaveBackend` 仅在测试工程 |
+| Q6 会话防串档与事务式修改 | 采纳代次 + `runID` + `PlayerStore` 引用令牌；提供 `IsTokenCurrent`；预留事务式 `TryMutate` | 见 §5.2/§5.3：`TryMutate(token, mutate, out error)` 先克隆→副本修改→完整校验→成功才替换；`TrySave(token, out error)` 同样要求传入捕获的令牌；旧回调令牌必然被拒 |
+| Q7 测试工程引用 | 接受测试工程引用本机 `Managed` 的 `Newtonsoft.Json.dll`；不入库、只复制到测试 bin、用 `GameDir` 定位、MOD 工程 `Private=false`、缺失时明确报错 | 见 §5.5：csproj 拟改片段（本轮不改工程）；`.gitignore` 已含 `tests/**/bin/`、`tests/**/obj/` |
 
 ---
 
-## 3. 需要创作者决定的问题（未确认前按保守“建议”处理）
+## 2. 新增技术核查：MOD 之间的存档数据隔离
 
-| 编号 | 待确认问题 | 小D建议（非已确认） |
+### 2.1 概念区分（不得混为一谈）
+
+| 概念 | 本项目中是什么 | 作用域 / 冲突域 |
 |---|---|---|
-| Q1 | JSON 未知字段处理 | **拒绝为失败**（fail-closed，避免拼写错误静默丢字段；版本演进靠 `schema` 升级/迁移）；若希望未来新档旧读则改为忽略 |
-| Q2 | 规格未写明的校验边界 | `pendingReport.weekday` ≥0（或 0–6？）；`visit.phase` 仅允许 `""/"pre"/"post"`；`visit.kind` 仅要求非 null 字符串；`stashDeliveries.kind` 仅 `"L3"/"L5"`；`patrolOpp7` 仅 `"disabled"`；`reviewFlags.lunReviewedAtRank` 0–5；`weeklyFavorGained` 0–20；`pendingAddictionDelta` 只判 ≥0 不设上限；不校验跨字段不变量（`rank` 与机会数、`line=white` 与 `addiction` 等） |
-| Q3 | 映射方式 | `LunState` 属性加 `[JsonProperty]`（字段名集中）；codec 反序列化仍手写 JToken 严格校验。备选：模型零依赖、codec 内全手写映射 |
-| Q4 | 是否顺手修正 `LunState.cs` 两处过时注释（“合计最多 +3”、`item_pink_alt_injector`） | 仅改注释文字、不动任何逻辑/常量；若要求严格零触碰可保持原样 |
-| Q5 | 服务分层 | `LunStateService` 做成纯逻辑类（注入 `ISaveBackend`、store/runID/slotId 访问器与日志回调），`Main.cs` 提供 `ModHelper`/`PlayerStore` 适配器与钩子订阅；便于离线测试覆盖坏档/令牌/Disable/重复事件 |
-| Q6 | M1-B 是否预先提供 `TryMutate` / `IsTokenCurrent` 两个服务入口（不接 F9 界面） | 提供；仅供 M1-C 与离线单测调用 |
-| Q7 | 测试工程引用本机游戏 `Managed` 目录的 `Newtonsoft.Json.dll`（仅复制到被忽略的测试 `bin/`） | 接受；DLL 不入库，换机需 `local.props`/`GameDir` |
+| C# 属性名 | `LunState.LowPotencyFeedbackPending` 等（PascalCase） | 仅 C# 代码内部；不直接决定 JSON |
+| JSON 字段名 | `lowPotencyFeedbackPending` 等（camelCase，`[JsonProperty]` 指定） | 单个 JSON 对象内部；不同 MOD 的 JSON 字符串互相独立 |
+| JSON 内部 `schema` 字段 | 我们的 JSON 字符串里的 `"schema": 1` | 仅在我们自己 `lun_state_v1` 这个字符串值内部生效，不会与其他 MOD 的 `schema` 相遇 |
+| 游戏 `modData` 存储键名 | `ModHelper.SetModData(modId, key, value)` 实际写入字典键 `modId + ":" + key`；计划为 `plot_expansion_lun:lun_state_v1` | 一局 `PlayerStore.modData` 字典内的键名前缀 |
+| MOD 唯一身份标识 | 游戏清单 `manifest.xml` 的 `<ID>plot_expansion</ID>`；`ModHelper` 的 `modId` 参数是调用方传入的字符串 | 加载器身份与 `ModHelper` 参数不是同一层校验 |
+| C# 命名空间 / 程序集 | `PlotExpansion` / `PlotExpansion.dll`，另含 `PlotExpansion.Core` 命名空间 | .NET 编译期；与存档键无关 |
+
+### 2.2 反汇编证据
+
+| 证据 | IL 行为 | 结论 |
+|---|---|---|
+| `ModHelper.ModDataKey(modId, key)` | `return modId + ":" + key;` | 存储键由调用方传入的 `modId` 和 `key` 拼成，前缀即命名空间隔离层 |
+| `ModHelper.SetModData(modId, key, value)` | `ModDataStore(true)`；null 直接返回；写 `store[ModDataKey(modId,key)] = value ?? ""` | 只有一个共享字典 `PlayerStore.modData`（`Dictionary<string,string>`），没有按 MOD 分开的字典 |
+| `ModHelper.GetModData(modId, key, fallback)` / `HasModData` / `RemoveModData` | 都用 `ModDataKey(modId,key)` 访问同一个 `PlayerStore.ModData()` 字典 | 读写按 `modId + ":"` 前缀隔离 |
+| `ModHelper.GetModDataKeys(modId)` | 取字典所有键，用 `key.StartsWith(modId + ":")` 过滤后返回 | 官方也按前缀枚举某 MOD 的键 |
+| `ModHelper.ClearModData(modId)` | 取所有键，删除 `StartsWith(modId + ":")` 的项 | 清理只影响同一前缀；不会清别的 MOD |
+| `ModHelper.GetModDataFolder(modId)` | `Path.Combine(Application.persistentDataPath, "ModData", SafeFolderName(modId))`（并创建目录） | 另有**按 MOD 分文件夹**的文件存储 API（`ModDataFile*` 系列）；这是文件级隔离，与按局存档的 `modData` 字典是两套机制。本 MOD 的伦警官状态按规格走 `SetModData`（随存档槽走），不使用文件目录 |
+| `SetModData/GetModData/HasModData/RemoveModData` 方法体 | 均未校验 `modId` 是否属于当前调用模组；无调用方身份检查 | 隔离是**命名约定**，不是访问控制；任意 MOD 代码可主动传入别人的 `modId` 读写。MOD 都是本机可信代码，这不构成防御边界 |
+
+### 2.3 回答核查问题
+
+1. 游戏是否为每个 MOD 提供独立 `modData` 存储区域？——**否**。一局一个 `PlayerStore.modData` 共享字典；但所有官方接口都以 `modId + ":"` 前缀做逻辑隔离。
+2. 是所有 MOD 共用同一个字典吗？——**是**（`PlayerStore.modData`）。
+3. 通过什么方式取得自己的存档数据？——调用 `ModHelper.GetModData(modId, key, fallback)`，传自己的 `modId` 与 `key`。
+4. 访问时是否需要提供 MOD ID、键名？——**需要**：`modId` 为第一参数，`key` 为第二参数；底层拼成 `modId:key`。
+5. 两个 MOD 使用相同 JSON 字段名 `schema` 是否覆盖？——**不会**。各自 JSON 是不同键值字符串；`schema` 只在各自字符串内部。
+6. 两个 MOD 使用相同存档键名是否可能覆盖？——若 `modId` 不同，键分别是 `A:key` 与 `B:key`，**不会**；只有两者使用**相同 `modId` 字符串**（或恶意传入对方 `modId`）才会落在同一键。理论拼接碰撞：`modId1 + ":" + key1 == modId2 + ":" + key2`，需要一方 `modId`/`key` 含冒号等特殊构造，正常 MOD ID 不会如此，但 `SetModData` 本身不校验参数格式。
+7. 游戏是否按 MOD 身份自动隔离？——**按调用方传入的 `modId` 字符串做前缀隔离**，不是按加载器身份强制鉴权。
+8. 计划键名是否足够独特？——`plot_expansion_lun` 作为 `modId` 参数 + `lun_state_v1` 实际键 `plot_expansion_lun:lun_state_v1`；该命名空间是规格 §5.1 明文规定（规格第 200 行），且与我们的 manifest ID `plot_expansion` 有区分，足够独特。小D建议保持规格原值不改；若未来要绑定 manifest ID，应走规格修订。
+9. 若没有隔离机制，如何设计命名空间？——实际官方**有前缀隔离**；无需额外设计。仍建议：所有读写只通过同一个 `ModHelperSaveBackend`，把命名空间/键名收敛为常量，避免散落硬编码；不直接碰 `PlayerStore.modData` 字典。
+
+### 2.4 是否需要新增 JSON 字段 `modId`
+
+**小D建议：不新增，也不应在本阶段修改 §5.1 的 27 字段结构。** 依据：
+- 两个 MOD 即使都在 JSON 内部用 `schema`，其 JSON 字符串也在不同 `modData` 键下；`modId` 字段对隔离没有增益，属于冗余。
+- 新增字段会改变正式规格 §5.1 / 编解码白名单与既有“缺字段默认”的约定，收益不足。
+- 仅当游戏没有前缀隔离时才有必要；现已由 `ModDataKey = modId + ":" + key` 证明存在。
+- 结论由 ChatGPT 审查技术依据后最终决定；本方案不把它加入 JSON。
+
+### 2.5 离线模拟测试（D 组）
+
+离线测试无法加载 `Assembly-CSharp.dll` 运行真实 `ModHelper`，但可以让 `FakeSaveBackend` 完全复刻 `modId + ":" + key` 拼接，测试：
+- MOD A 与 MOD B 各存一份含 `"schema":1` 的状态 JSON 到自己的命名空间/键 → 两串互不覆盖、读回各自内容。
+- MOD A 与 MOD B 使用相同 key 名但不同 namespace → 两个不同字典项。
+- 我们的 `LunState` 与另一 MOD 同名字段（例如另一份 JSON 也含 `schema`、`visit` 等）各自解析互不影响。
+- 说明：这是对反汇编行为的模拟，不等于真实 ModHelper 运行验证；真实隔离需 M1-C 或独立测试 MOD 验证（列为待验证）。
 
 ---
 
-## 4. 建议的模块设计与调用关系
+## 3. 读档生命周期与存档安全核查（含 ES3 发现）
 
-> 以下均为草案设计，待批准后实施；不改变已定稿规则数值。
+### 3.1 关键发现：游戏用 ES3 整体保存/恢复 `PlayerStore`
 
-### A. `LunState` 与 `LunStateCodec`
+| 位置 | 反汇编事实 |
+|---|---|
+| `PlayerStore.WriteSlotFile` | `SaveFiles.Slot(saveSlotId)` → `ES3.Create(path, null)`（`ES3Writer.Create`）→ `writer.Save("playerStore", this)`、`writer.Save("storeStation", StoreStation.Instance)` → `writer.Save()` + `Dispose()` |
+| `PlayerStore.InitialSave` | 分配 `saveSlotId = SaveFiles.NextFreeSlotId()`；`runID = Guid.NewGuid().ToString()`；写 `runNumber`/索引；随后 `PlayerStore.SaveGame()`（内部最终 `WriteSlotFile`） |
+| `PlayerStore.SaveGame` | 先 `FireOnGameSaving`，再收集各保存项与 `EncodeSaveItem` 字符串；结尾 `WriteSlotFile`、`AutosaveHelper.OnGameSaved`、`FireOnGameSaved` |
+| `PlayerStore.LoadGame` 内 `<LoadGame>b__0` lambda | `ES3.LoadInto("playerStore", path, this)`（`MemberRef ES3.LoadInto`，目标实例为 `PlayerStore` 本身） |
+| `<LoadGame>b__1` | `ES3.LoadInto("storeStation", path, StoreStation.Instance)` |
+| `PlayerStore` 字段元数据 | `modData`、`runID`、`saveSlotId` 均为 **public 实例字段**，`fdNotSerialized = false`（均无 `[NonSerialized]`）；`modData` 为 `Dictionary<string,string>` |
 
-**模型改动**：
-- `LunState` 新增顶层 `public bool LowPotencyFeedbackPending { get; set; }`（默认 `false`）。
-- **只做模型与编解码**；不实现购买触发、下次来访台词反馈与清理（M4）；不放进 `visit`。
-- 建议给全部属性加 `[JsonProperty("...")]` 固定 JSON 字段名（或按 Q3 备选做 codec 手写映射）。
-- `LunState.cs` 内两处旧口径注释按 Q4 决定是否修正。
+因此 `modData` 不是单独读写的，它作为 `PlayerStore` 的 public 字段随 `playerStore` 键由 ES3 一起保存与 `LoadInto` 恢复；`runID`、`saveSlotId` 同理。
 
-**`TrySerialize(LunState state, out string json, out string error)`**：
-1. `state == null` → 失败。
-2. 先用与反序列化共用的字段校验器校验内存状态（范围、枚举、步长、集合）；非法状态拒绝序列化，避免写坏档。
-3. `JsonConvert.SerializeObject`：`Formatting.None`、`NullValueHandling.Include`（`null` 对象字段也写出，便于往返与差异核对）；固定字段名。
-4. 失败时 `json=null`，不改变任何存储内容，不修改 `state`。
+### 3.2 `PlayerStore.LoadGame` 调用顺序（IL 偏移）
 
-**`TryDeserialize(string json, out LunState state, out string error)`**：
-1. `null` / 空串 / 纯空白 → 失败。
-2. 用 `JsonTextReader`（`DateParseHandling.None`、`FloatParseHandling.Double`、设置合理 `MaxDepth`）+ `JObject.Load`（`DuplicatePropertyNameHandling.Error` 拒绝重复键）；拒绝注释、尾随逗号、根对象之后多余内容。
-3. 根必须是对象；按白名单逐字段处理：**未知字段失败**（待 Q1）；缺失字段取 §5.1 默认值（旧档兼容）。
-4. 严格类型检查（不接受 Newtonsoft 宽松转换：`"5"` 不算 int、`5.0` / `1.5` 不算 int、字符串不算 bool）。
-5. 逐字段规则（建议）：
+1. `002A` `SaveFiles.ResolveLoadFile`；`0041` Slot；`0056` `ES3.FileExists`（缺失则清索引并返回）
+2. `0083` **`ModHook.FireOnGameLoadedInit`** —— **此时 ES3 数据尚未读取，`modData`/`runID`/`saveSlotId` 尚未恢复**
+3. `0094` `SaveFiles.WithIORetry(...)` → 第一个 lambda：`ES3.LoadInto("playerStore", path, this)`；`00A5` 第二个 `WithIORetry` → `ES3.LoadInto("storeStation", ...)`
+4. `00AA–0113` 自定义难度、`HealIntroducedAfterLoad`、`NetworkUpgrade.AddMissingAfterLoad`、`StoreReputation.AddMissingPerksAfterLoad`、`Difficulty.ResolveId`、`FireOnDifficultyApplied`
+5. `0118–0123` 从 `NewGameData` 取 `saveSlot`
+6. `0128` **`ModHook.FireOnGameLoadedEarly`**
+7. `0138` `SaveFiles.IndexLoad`、`totalPlayTimeSeconds` 等读取；`0190/01A6/01BC/01D2/0210` `PlayerStore.GuardedLoadStep`（`power`、`store poster`、`store decorations`、`shotgun`、PC 等相关步骤）
+8. `0215` **`ModHook.FireOnGameLoadedNormal`**
+9. `021A–059x` `DecodeSavedInventory`（多组背包）等
+10. `061F` `AutosaveHelper.OnGameLoaded`
+11. `0624` **`ModHook.FireOnGameLoadedLate`**
 
-| 字段 | 校验 | 缺失时 |
-|---|---|---|
-| `schema` | 整数且 `== 1` | `1` |
-| `phase` | `"pre"` / `"post"` | `"pre"` |
-| `line` | `""` / `"white"` / `"grey"` | `""` |
-| `favor` / `addiction` / `rank` | 整数 `0–100` / `0–12` / `0–5` | `0` |
-| `exposure` | 数值（非 NaN/∞），`0–30`，且为 `0.5` 整数倍（`v*2` 为整数，容差 1e-9） | `0.0` |
-| `frozenUntilDay` / `lastExposureTickDay` / `lastVisitDay` / `evidenceRemoveDay` / `contrabandTotal` / `pendingAddictionDelta` / `pendingAddictionReduction` | 整数且 `≥ 0` | `0` |
-| `thanksPending` / `inspectionReplaceArmed` / `deathPending` / `lunDead` / `lowPotencyFeedbackPending` | 布尔；显式 `null` 失败 | `false` |
-| `opps` | 数组且长度**恰为 6**；每项为非 null 对象：`state ∈ {locked,open,done,missed}`、`day` 整数 `≥ 0` | 6×`{locked,0}` |
-| `pendingReport` | 允许 `null`；对象：`oppId` 整数 `1–6`、`weekday` 整数 `≥ 0` | `null` |
-| `visit` | 允许 `null`；对象：`day ≥ 0`、`kind` 非 null 字符串、`phase` 字符串（Q2）、`rankAtArrival 0–5`、`tierAtArrival 0–3`、`favorAtArrival 0–100`、布尔字段、`reductionItemIds` 非 null 数组且元素为非空字符串、`weeklyFavorGained 0–20` | `null` |
-| `stashDeliveries` | 非 null 数组；元素非 null 对象：`kind ∈ {"L3","L5"}`、`deliverDay ≥ 0`、`poolVersion ≥ 0`、`seed` 整数 | `[]` |
-| `inspection` | 允许 `null`；对象：三 day `≥ 0`、`status ∈ {none,paper,auditor,done}`、`result ∈ {"",pretty,barely,fail,betray}`、`bountyPaid` 布尔 | `null` |
-| `routineReview` | 允许 `null`；对象：`scheduledDay ≥ 0`、`done` 布尔、`result ∈ {"",good,neutral,warn}`、`applied` 布尔 | `null` |
-| `reviewFlags` | 允许 `null`；对象：两布尔、`lunReviewedAtRank 0–5` | `null` |
-| `patrolOpp7` | 仅允许 `"disabled"`（Q2） | `"disabled"` |
+结论（基于 IL，非实机）：`OnGameLoadedInit` 触发过早（数据未恢复，**不可用于读 modData**）；`OnGameLoadedEarly` 在 ES3 恢复之后、其余加载步骤之前；`OnGameLoadedNormal` 在核心 `PlayerStore`（含 `modData`、`runID`、`saveSlotId`）恢复之后、库存解码之前；`OnGameLoadedLate` 最晚。**M1-B 采用 `OnGameLoadedNormal` 读取，`OnGameLoadedLate` 仅作为 M1-C 若发现异常时的备选（不双订阅）。**
 
-6. 嵌套对象内部缺失字段取该子对象默认值；显式 `null` 只允许在规格标注“对象/空”的 5 个顶层对象（`pendingReport`、`visit`、`inspection`、`routineReview`、`reviewFlags`）；`opps` / `stashDeliveries` / `reductionItemIds` 的 `null` 失败（默认是空数组/固定数组而非 null）。
-7. 全部校验通过后**新建** `LunState` 填充返回；任何一步失败：`state=null`、返回 `false`、`error` 带字段路径（如 `visit.reductionItemIds[2]: 元素必须是非空字符串`）。
-8. **不修改输入文本**：codec 不接触存储；service 失败时原样保留 `rawText`。
-9. 不做跨字段不变量校验（`rank` 与已完成机会数、`line=white` 且 `addiction=0` 等），避免误锁 F9 可构造的中间态（待 Q2）。
-10. `lowPotencyFeedbackPending`：缺失 → `false`；`true` / `false` 往返保留；`null` / 非布尔 → 失败。
+仍存的不确定性（标记）：ES3 的全局序列化设置（Easy Save 3 默认序列化 public 字段/属性）未逐项反编译确认；`modData` 等确实为 public 且未标 `[NonSerialized]`，故按默认行为应随 `playerStore` 恢复。该点仍需 **M1-C 实机日志核实**（在 `OnGameLoadedNormal` 打印 `runID` 非空与 `HasModData/GetModData` 结果），不得写成已实机验证。
 
-### B. `SaveSessionGuard`
+### 3.3 新游戏流程（IL 偏移）
 
-建议接口（纯 C#，可离线单测）：
+`EmporiumEntry.Start`：
+- `0C67` `PlayerStore.Instance` → `0C6C` `StartNewGame()`（`.ctor` 刚创建的新实例：`runID=""`、`saveSlotId` 默认 0、`modData` 为空字典）
+- `0C71` `StartingPerkContent.HandleNewGamePerkBeforeItems`
+- `0C77` `EmporiumEntry.AddStartingItem` → `NewGameData.HandleInitialItem` → `GivePerkStartingItems` → `+0x00C2` **`FireOnNewGameStarted`**
+- `0C86` `StartingPerkContent.HandleNewGamePerk`
+- `0C8B` `PlayerStore.Instance` → `0C90` `InitialSave()`（此处才生成 `runID` GUID、分配 `saveSlotId` 并 `SaveGame`）
+
+结论：`OnNewGameStarted` 触发时 `runID` 仍为 `""`、`saveSlotId` 尚未分配、`modData` 为空。方案用“空 runID 令牌 + 首次保存前刷新令牌”处理（§5.2）。
+
+### 3.4 钩子安全性与“不得用 `HasModData == false` 判新档”
+
+- 所有 `Fire*` 经 `ModHook.SafeInvoke` 逐处理器 `try/catch`，异常记 `ModHook.LogHandlerError`；不会因单个处理器异常中断游戏读档。但本模组处理器仍各自 try/catch，不抛异常。
+- **禁止错误流程**：`OnGameLoadedNormal` 时若 `HasModData == false`，只表示“本局没有本模组的键”（旧档未装模组 / 新开档 / 被移除），**不等于“这是新游戏”**。方案把它当作“当前局使用默认状态（仅内存）”，**不写回、不自动保存**；只有 `OnNewGameStarted` 才明确进入新游戏重置流程（它本身不需要读旧键，也不会写）。
+- M1-B 不订阅 `OnHandlingNightlyServicesLate`，不启用任何自动保存；只有显式 `TrySave(token, ...)` 才写。自动保存是否/何时启用留到 M1-C 验证日切与保存时机后由创作者决定；若日切不可靠则保持手动保存。
+- `OnDisable` 只做退订与 `Shutdown`（令牌失效、清内存），不写档。
+- 重复生命周期：每次 `OnGameLoadedNormal`/`OnNewGameStarted` 都 `BeginSession`（代次 +1、旧令牌全部失效）并重置/重读；不会重复初始化叠加状态。
+- 延迟旧回调：执行 `TryMutate`/`TrySave` 时必须传入捕获时令牌，服务内部先验令牌，再操作；换档/新游戏/停用后必然拒绝。
+- 主菜单/未进档：`getStoreOrNull` 用 `PlayerStore.HasInstance ? PlayerStore.Instance : null`（避免 `Instance` 懒创建）；为 null 时服务所有操作安全拒绝，不访问 backend。
+
+---
+
+## 4. 字段校验规格
+
+### 4.1 总则（Q1 fail-closed）
+
+1. **根与 JSON 文本**：空串/空白/非法 JSON/截断/尾随内容/注释/尾随逗号/重复键 → 失败；根不是 JSON 对象（数组、字符串、数字、布尔、`null`）→ 失败；`state=null`、`error` 带原因。
+2. **未知字段（fail-closed）**：每一层对象（顶层及 `opps[i]`、`pendingReport`、`visit`、`stashDeliveries[i]`、`inspection`、`routineReview`、`reviewFlags`）都使用**显式白名单**：出现任何白名单外的属性 → 失败。实现方式：用 `JObject.Load` 后枚举 `Properties()` 自行比对白名单（不依赖序列化器的忽略策略）。若使用直接反序列化路线则需 `MissingMemberHandling = MissingMemberHandling.Error` 且 `MemberSerialization.OptIn`；本方案采用手动 JToken 校验，因此**无论 Newtonsoft 默认设置如何，未知字段都会被拒绝**。
+3. **缺失 vs `null` 严格区分**：
+   - 属性**缺失** → 使用该字段默认值（§4.2 表；旧档兼容依据：规格 §5.1 第 200 行“字段可增，旧档缺失字段取默认值”与 M1 计划 §4）。
+   - 属性**显式 `null`** → 除规格标为“对象/空”的 5 个顶层字段（`pendingReport`、`visit`、`inspection`、`routineReview`、`reviewFlags`）外，**一律失败**；标量、布尔、字符串、数组（`opps`、`stashDeliveries`、`visit.reductionItemIds`）、枚举均不接受 `null`（数组默认是 `[]`/固定 6 项，不是 null；这是统一严格类型原则，非新增剧情规则）。
+   - 数组元素 `null` 或缺失 → 失败；对象字段存在但缺少内部键 → 取该键默认，再按该字段规则校验（可能因默认值不合法而失败，例如 `pendingReport:{}` 的 `oppId` 默认 0 不在 1–6；`stashDeliveries:[{}]` 的 `kind` 默认 `""` 不在 L3/L5；见各表）。
+4. **类型严格**：`int` 只接受 JSON 整数（不接受 `5.0`、`"5"`、`true`）；数值只接受 JSON number 且有限（拒绝 NaN/Infinity 字面量或溢出）；`bool` 只接受 `true/false`；`string` 只接受 JSON string；对象只接受 object；数组只接受 array。
+5. **`schema`**：缺失 → 默认 `1`（按缺失取默认）；类型错误/`null` → 失败；值不是 `1`（含 0、2、更高版本、负数、`1.5`、`"1"`）→ 失败（Q1：未知 schema 拒绝读取）。将来升级必须升 `schema` 并显式设计迁移函数；M1-B 不含任何迁移。
+6. **跨字段不变量**：M1-B **不**校验 `rank` 与已完成机会数一致、`line=white` 时 `addiction=0`、`visit.tierAtArrival` 与 `addictionTier` 一致等语义关系（正式规格与 M1 计划均未将其列为 JSON 校验项；且 M1-C 调试修改可能产生中间态）。仅单字段校验；测试中“非法跨字段状态”仅在有正式规格明文要求时增加，目前没有这样的 JSON 校验条文（列入 §8 待确认事项）。
+7. **解析失败原文不变**：`LunStateCodec` 不接触存储；`LunStateService` 在任何解析/校验失败时保留原始字符串、置坏档锁定、禁止保存与修改，不调用 backend 写入。
+
+### 4.2 顶层字段校验表（27 项；JSON 名 = camelCase，C# 属性为 PascalCase）
+
+分类：**A** = 正式规格已明确；**B** = 可由已确认规则/已批准计划推导；**C** = 依据不足，保守处理或待创作者/ChatGPT 判定。当前代码状态：模型均已有（除新增字段外），**JSON 编解码均未实现（M1-B 实现）**。
+
+| JSON 字段 | C# 属性 / 类型 | 缺失时默认 | 允许 `null`？ | 合法范围 / 枚举 / 集合 | 依据 | 分类 |
+|---|---|---|---|---|---|---|
+| `schema` | `Schema` int | `1` | 否 | 整数且 `== 1`；其他值拒绝（Q1） | 规格 §5.1 第 204 行；M1 计划第 111 行；Q1 结论 | A |
+| `phase` | `Phase` string | `"pre"` | 否 | `"pre"` / `"post"` | 规格 §5.1 第 205 行；`LunPhases` | A |
+| `line` | `Line` string | `""` | 否 | `""` / `"white"` / `"grey"` | 规格 §5.1 第 206 行；`LunLines` | A |
+| `favor` | `Favor` int | `0` | 否 | `0–100` | 规格 §5.1 第 207 行；`LunRules.FavorMin/Max` | A |
+| `addiction` | `Addiction` int | `0` | 否 | `0–12` | 规格 §5.1 第 208 行；`AddictionMin/Max` | A |
+| `exposure` | `Exposure` double | `0.0` | 否 | 数值，`0–30`，`0.5` 整数倍（容差 1e-9） | 规格 §5.1 第 209 行；D-21/D-24/D-25；`ExposureStep=0.5` | A |
+| `frozenUntilDay` | `FrozenUntilDay` int | `0` | 否 | 整数 `≥0` | 规格 §5.1 第 210 行；M1 计划第 111 行“非负天数” | B |
+| `lastExposureTickDay` | `LastExposureTickDay` int | `0` | 否 | 整数 `≥0` | 规格 §5.1 第 211 行；D-54；M1 计划第 111 行 | B |
+| `rank` | `Rank` int | `0` | 否 | `0–5` | 规格 §5.1 第 212 行；Q-04 | A |
+| `opps` | `Opps` `Opportunity[]` | 6×`{locked,0}` | 否（数组本身） | 数组长度**恰为 6**；元素为非 null 对象，规则见 §4.3 | 规格 §5.1 第 213 行 `opps[1..6]`；M1 计划“opps 1..6” | A |
+| `pendingReport` | `PendingReport` `PendingReport?` | `null` | **是** | 对象，子字段见 §4.3 | 规格 §5.1 第 214 行“对象/空” | A |
+| `lastVisitDay` | `LastVisitDay` int | `0` | 否 | 整数 `≥0` | M1 计划第 111 行“非负天数”；规格第 215 行 | B |
+| `visit` | `Visit` `VisitSnapshot?` | `null` | **是** | 对象，子字段见 §4.4 | 规格 §5.1 第 216 行“对象/空” | A |
+| `pendingAddictionDelta` | `PendingAddictionDelta` int | `0` | 否 | 整数 `≥0`；**不设 `≤2` 上限，也不因 D-61 截断**；三源各自独立各 +1，单次来访临时记录可达 **3**（第三个有效来源即使周额度已满也必须保留其有效记录，以便增加优先判定）；结算时才 `min(pending, 2)` | 规格 §5.1 第 217 行“≥0”；第 281、289、295 行；D-51/D-53/D-61 | A（`≥0`）；B（可到 3 的含义推导） |
+| `pendingAddictionReduction` | `PendingAddictionReduction` int | `0` | 否 | 整数 `≥0`（正数表示减多少）；不设上限 | 规格 §5.1 第 218 行；D-52/D-55 | B（类型/正负）；范围 C（无上限依据） |
+| `thanksPending` | `ThanksPending` bool | `false` | 否 | 布尔 | 规格 §5.1 第 219 行 | A |
+| `lowPotencyFeedbackPending` | `LowPotencyFeedbackPending` bool（**M1-B 新增**） | `false` | 否 | 布尔；旧档缺字段→false；M1-B 仅字段与编解码，不含购买触发/反馈台词/清理（M4） | 规格 §5.1 第 220、302、436、511 行；交接文档归属说明 | A |
+| `inspectionReplaceArmed` | `InspectionReplaceArmed` bool | `false` | 否 | 布尔 | 规格 §5.1 第 221 行 | A |
+| `evidenceRemoveDay` | `EvidenceRemoveDay` int | `0` | 否 | 整数 `≥0` | 规格 §5.1 第 222 行；M1 计划“非负天数” | B |
+| `stashDeliveries` | `StashDeliveries` `List<StashDelivery>` | `[]` | 否（数组本身） | 数组可为空；元素为非 null 对象，规则见 §4.5；无去重/唯一性要求（R-07 默认允许叠加多批投递） | 规格 §5.1 第 223、472 行；`LunState.cs` 默认 `new List` | A（空数组允许）；B（不查重） |
+| `contrabandTotal` | `ContrabandTotal` int | `0` | 否 | 整数 `≥0`；**不设任何上限**（只增不减、不过期、不设上限） | 规格 §5.1 第 224 行（Q-08）；D-36 | A（无上限）；B（非负） |
+| `inspection` | `Inspection` `InspectionState?` | `null` | **是** | 对象，子字段见 §4.6 | 规格 §5.1 第 225 行“对象” | A |
+| `routineReview` | `RoutineReview` `RoutineReviewState?` | `null` | **是** | 对象，子字段见 §4.6 | 规格 §5.1 第 226 行“对象” | A |
+| `reviewFlags` | `ReviewFlags` `ReviewFlags?` | `null` | **是** | 对象，子字段见 §4.7 | 规格 §5.1 第 227 行“对象” | A |
+| `patrolOpp7` | `PatrolOpp7` string | `"disabled"` | 否 | 建议仅允许 `"disabled"`（v0.1 不读写、不加入、不计错过；将来接回需升 schema/迁移） | 规格 §5.1 第 228 行；Q-04；`LunState.DefaultPatrolOpp7` | B（由默认值+不读写推导；如审查认为过严可改 C 仅判字符串） |
+| `deathPending` | `DeathPending` bool | `false` | 否 | 布尔 | 规格 §5.1 第 229 行；Q-10 | A |
+| `lunDead` | `LunDead` bool | `false` | 否 | 布尔 | 规格 §5.1 第 229 行 | A |
+
+### 4.3 子对象字段表：`opps[i]`、`pendingReport`
+
+| 对象 / JSON 字段 | C# 属性 / 类型 | 缺失默认 | 允许 null | 范围 / 枚举 | 依据 | 分类 |
+|---|---|---|---|---|---|---|
+| `opps[i]`（元素） | `Opportunity` | — | 否（元素不能 null/非对象） | 对象；数组长度 6；位置 0..5 对应机会 ①..⑥ | 规格 §5.1 第 213 行 | A |
+| `opps[i].state` | `State` string | `"locked"` | 否 | `locked` / `open` / `done` / `missed` | 规格 §5.1 第 213 行；`OpportunityStates` | A |
+| `opps[i].day` | `Day` int | `0` | 否 | 整数 `≥0`（完成日；0=未完成/默认；不强制 `done` 时 `day>0`，规格未写该跨字段约束） | M1 计划“非负天数”；`LunState.cs` 默认 0 | B |
+| `pendingReport.oppId` | `OppId` int | `0` | 否 | 整数 `1–6`；因结构体默认 0 不在范围内，`pendingReport:{}` 缺 `oppId` 会失败（须显式给出 1–6） | 规格 §5.1 第 214 行；机会 1–6 | A（对象内缺失时的处理为 B） |
+| `pendingReport.weekday` | `Weekday` int | `0` | 否 | **仅校验整数；暂不限定 0–6 或 1–7（C）**。证据：规格第 214 行仅称“完成的星期序号”；U-02 第 342 行定义游戏内星期 `(day-1)%7`（0..6），但当前无任何代码/规格明确写出 `pendingReport.weekday` 的编号基准与写入公式；命名、默认 0 与读取场景不构成足够依据 | 规格 §5.1 第 214 行；U-02 第 342 行；待创作者/ChatGPT 明确 | C（待定） |
+
+### 4.4 子对象字段表：`visit`（13 字段）
+
+| JSON 字段 | C# 属性 / 类型 | 缺失默认 | 允许 null | 范围 / 枚举 / 集合 | 依据 | 分类 |
+|---|---|---|---|---|---|---|
+| `visit.day` | `Day` int | `0` | 否 | 整数 `≥0` | M1 计划“非负天数” | B |
+| `visit.kind` | `Kind` string | `""` | 否 | **非 null 字符串；不设白名单/不限定枚举**。规格仅举例 `fri/d20/d30/d44/d23/...`（含省略号，为开放集合）；默认值 `""` 来自模型，缺失时可取 `""` | 规格 §5.1 第 216 行；`VisitSnapshot` 默认 `""`；U-03 第 353 行 | C（白名单不可建；仅类型约束） |
+| `visit.phase` | `Phase` string | `""` | 否 | 建议允许 `""` / `"buy"` / `"nearness"`。证据：U-05 第 373 行“读取数据：`visit.phase`（buy/nearness）”、第 425 行“`visit.phase=buy`”、第 443 行“修改数据：更新 `visit.phase=nearness`”；模型默认 `""`（快照刚建或字段缺失时） | 规格 U-05 第 370–446 行；`VisitSnapshot` 默认 `""` | B（枚举来自 U-05；`""` 来自默认值，建议保留） |
+| `visit.rankAtArrival` | `RankAtArrival` int | `0` | 否 | `0–5` | 规格 §5.1 第 212 行 rank 范围；“到店快照”语义 | B |
+| `visit.tierAtArrival` | `TierAtArrival` int | `0` | 否 | `0–3` | 规格 §5.1 派生值 `addictionTier` 定义（0–3）；第 231–233 行 | B |
+| `visit.favorAtArrival` | `FavorAtArrival` int | `0` | 否 | `0–100` | 规格 §5.1 第 207 行 favor 范围 | B |
+| `visit.serviceUsed` | `ServiceUsed` bool | `false` | 否 | 布尔 | 规格 §5.1 第 216 行；D-08 | A |
+| `visit.contrabandUsed` | `ContrabandUsed` bool | `false` | 否 | 布尔 | 同上；D-08/D-34 | A |
+| `visit.purchaseAddiction` | `PurchaseAddiction` bool | `false` | 否 | 布尔 | 规格 §5.1 第 216 行；D-51/D-56 | A |
+| `visit.contrabandAddiction` | `ContrabandAddiction` bool | `false` | 否 | 布尔 | 同上 | A |
+| `visit.overturnAddiction` | `OverturnAddiction` bool | `false` | 否 | 布尔 | 同上；D-53 | A |
+| `visit.reductionItemIds` | `ReductionItemIds` `List<string>` | `[]` | 否（数组本身）；元素也不得 null | 数组可为空；元素必须为非空字符串（`string.IsNullOrWhiteSpace` 拒绝）；**不按物品 ID 白名单校验**（物品表会随里程碑扩充）；**建议拒绝同一数组内 Ordinal 重复成员**（去重规则见 D-52/D-55 与 `TryAddAddictionReduction` 的实现；若审查认为属语义不变量可放宽为不查重，见 §8 第 4 项） | 规格 §5.1 第 216、286 行；D-52/D-55；`LunRules.cs:394–405` | B（非空字符串/去重）；C（是否 codec 强制查重） |
+| `visit.weeklyFavorGained` | `WeeklyFavorGained` int | `0` | 否 | `0–20` | D-09/variables §1.1 每周好感上限 +20；`LunRules.WeeklyFavorGainCap=20` 与 `GainWeeklyFavor` 夹取；`visit` 只记“每周已累计获得好感” | B |
+
+### 4.5 子对象字段表：`stashDeliveries[i]`
+
+| JSON 字段 | C# 属性 / 类型 | 缺失默认 | 允许 null | 范围 / 枚举 | 依据 | 分类 |
+|---|---|---|---|---|---|---|
+| 元素本身 | `StashDelivery` | — | 否（元素不能 null/非对象） | 对象 | 规格 §5.1 第 223 行 | A |
+| `stashDeliveries[i].kind` | `Kind` string | `""`（模型默认） | 否 | 仅 `"L3"` / `"L5"`；缺失得 `""` 因而失败 | 规格 §5.1 第 223 行明文 `{kind: "L3"/"L5", ...}`；U-18/U-19 | A |
+| `stashDeliveries[i].deliverDay` | `DeliverDay` int | `0` | 否 | 整数 `≥0` | 规格 §5.1 第 223、473 行（下周一日期）；M1 计划“非负天数” | B |
+| `stashDeliveries[i].poolVersion` | `PoolVersion` int | `0` | 否 | **仅整数；不设范围/上限**（规格未定义其含义与取值域） | 规格 §5.1 第 223 行仅列字段名；模型默认 0 | C（待后续里程碑确认） |
+| `stashDeliveries[i].seed` | `Seed` int | `0` | 否 | **仅整数；不设范围**（可为负整数；规格未定义） | 同上 | C |
+
+### 4.6 子对象字段表：`inspection`、`routineReview`
+
+| JSON 字段 | C# 属性 / 类型 | 缺失默认 | 允许 null | 范围 / 枚举 | 依据 | 分类 |
+|---|---|---|---|---|---|---|
+| `inspection.triggeredDay` / `paperDay` / `auditorDay` | `int` | `0` | 否 | 整数 `≥0` | 规格 §5.1 第 225 行；M1 计划“非负天数” | B |
+| `inspection.status` | `Status` string | `"none"` | 否 | `none` / `paper` / `auditor` / `done` | 规格 §5.1 第 225 行明文；`InspectionState` 默认 `"none"` | A |
+| `inspection.result` | `Result` string | `""`（模型默认） | 否 | `""` / `"pretty"` / `"barely"` / `"fail"` / `"betray"`（四个结果值来自规格明文；`""` 为未出结果/字段缺失时的模型默认，须允许） | 规格 §5.1 第 225 行；`InspectionState.Result=""` | A（四值）；B（允许 `""`） |
+| `inspection.bountyPaid` | `BountyPaid` bool | `false` | 否 | 布尔 | 规格 §5.1 第 225 行 | A |
+| `routineReview.scheduledDay` | `ScheduledDay` int | `0` | 否 | 整数 `≥0` | 规格 §5.1 第 226 行；M1 计划“非负天数” | B |
+| `routineReview.done` | `Done` bool | `false` | 否 | 布尔 | 规格 §5.1 第 226 行 | A |
+| `routineReview.result` | `Result` string | `""`（模型默认） | 否 | `""` / `"good"` / `"neutral"` / `"warn"`（三值来自规格明文；`""` 为默认待出结果，须允许） | 规格 §5.1 第 226 行；`RoutineReviewState.Result=""` | A（三值）；B（允许 `""`） |
+| `routineReview.applied` | `Applied` bool | `false` | 否 | 布尔 | 规格 §5.1 第 226 行 | A |
+
+### 4.7 子对象字段表：`reviewFlags`
+
+| JSON 字段 | C# 属性 / 类型 | 缺失默认 | 允许 null | 范围 / 枚举 | 依据 | 分类 |
+|---|---|---|---|---|---|---|
+| `reviewFlags.lunReviewGood` | `LunReviewGood` bool | `false` | 否 | 布尔 | 规格 §5.1 第 227 行 | A |
+| `reviewFlags.lunReviewWarn` | `LunReviewWarn` bool | `false` | 否 | 布尔 | 同上 | A |
+| `reviewFlags.lunReviewedAtRank` | `LunReviewedAtRank` int | `0` | 否 | `0–5`（正式警衔范围） | 规格 §5.1 第 212 行 rank 0–5；第 227 行仅列字段名，按“评查时的警衔”取值 | B |
+
+### 4.8 汇总：不允许缺失或为 null 的字段
+
+- **缺失**：正式规格 §5.1 第 200 行“字段可增，旧档缺失字段取默认值”+ M1 计划第 111 行“缺失字段用默认值，不视为坏档”，故**所有已知字段都允许缺失并取默认值**，没有“必须出现”的顶层字段（含 `schema` 缺失默认 1）。但**数组元素与父对象存在时的子键缺失会按默认值继续校验**，从而可能因默认值不在合法域而失败（`pendingReport` 缺 `oppId`=0；`stashDeliveries[i]` 缺 `kind`=""）。
+- **`null`**：仅 §4.2 表中 5 个“对象/空”字段允许；其余所有字段（含 `schema`、字符串、枚举、布尔、数值、数组、数组元素）显式 `null` 均失败。
+
+---
+
+## 5. 模块设计与调用关系（Q3、Q5、Q6、Q7）
+
+### 5.1 `LunState` 与 `[JsonProperty]` 映射（Q3）
+
+- `LunState.cs` 全部属性（27 个顶层 + 所有嵌套类属性）加 `[JsonProperty("精确 camelCase 名")]`，与 §4 表及规格 §5.1 完全一致；新增 `LowPotencyFeedbackPending`（C#）↔ `"lowPotencyFeedbackPending"`。
+- 覆盖核对：27 个顶层键 + `opps[i]` 2 键 + `pendingReport` 2 键 + `visit` 13 键 + `stashDeliveries[i]` 4 键 + `inspection` 6 键 + `routineReview` 4 键 + `reviewFlags` 3 键全部显式标注。
+- 重命名风险：`[JsonProperty]` 让 JSON 名与 C# 属性名解耦，但也意味着若有人改动特性里的名称，旧档字段将被判未知/缺失。规则：**JSON 字段名视为冻结接口**，只允许随 `schema` 升级新增/迁移，不得重命名或删除；代码审查重点核对特性字符串。
+- 防手动映射遗漏：① 全部属性特性化，写单测反射检查 `LunState` 所有 public 可写属性的 `JsonPropertyAttribute.PropertyName` 集合与白名单常量表完全相等；② 序列化键集合测试断言 JSON 恰含 27 个顶层键且无多余；③ 全字段往返测试逐字段覆盖（见 §6）。
+- Newtonsoft 依赖影响：`LunState.cs` 编译需引用 `Newtonsoft.Json.dll`；`Core` 不再是“零外部依赖”，但仍在游戏自带 13.0.0.0 内、不需 NuGet；测试工程显式引用同一 DLL；MOD 工程 `Private=false` 不打包；游戏 `Managed` 已有该 DLL。若需要保持 Core 无 Newtonsoft 依赖，则退回 codec 内手写映射（不推荐，重复字段名易漂移）。
+- 手动 JToken 反序列化仍使用集中定义的字段名常量/白名单，避免“特性名正确但校验白名单拼错”。
+
+### 5.2 `SaveSessionGuard` 与事务式修改（Q6）
 
 ```csharp
 public sealed class SaveSessionToken
 {
-    public long Generation { get; }   // 代次
-    public string RunId { get; }      // 绑定时 store.runID（新游戏首次绑定可为空串）
-    public int SlotId { get; }        // 仅供日志
+    public long Generation { get; }   // 代次（单调递增）
+    public string RunId { get; }      // 绑定时 store.runID（新游戏首次绑定可为 ""）
+    public int SlotId { get; }        // 仅日志
     public object Store { get; }      // 游戏侧为 PlayerStore 引用
 }
 
 public sealed class SaveSessionGuard
 {
-    public SaveSessionToken BeginSession(object store, string runId, int slotId);
-    public void Invalidate();
+    public SaveSessionToken BeginSession(object store, string runId, int slotId); // store 非 null；代次+1；替换当前
+    public void Invalidate();          // 代次+1；清空当前
     public bool IsCurrent(SaveSessionToken token, object storeNow, string runIdNow);
     public SaveSessionToken Current { get; }
     public long Generation { get; }
 }
 ```
 
-- 令牌字段：**代次 + runID + store 引用**（另加 `slotId` 仅日志用途，不参与身份判定）。
-- `IsCurrent(token, storeNow, runIdNow)` 四个条件全部满足才为 true：
-  1. `token != null`；
-  2. `token.Generation == current.Generation`（内部代次与 `token` 生成时一致）；
-  3. `ReferenceEquals(token.Store, current.Store)` 且 `ReferenceEquals(token.Store, storeNow)`；
-  4. `string.Equals(token.RunId, runIdNow, StringComparison.Ordinal)`。
-- 失效时机：
-  - 每次 `OnGameLoadedNormal` → `BeginSession`（代次 +1、替换当前）；
-  - 每次 `OnNewGameStarted` → `BeginSession`（代次 +1、替换当前）；
-  - `Shutdown`（`OnDisable`）→ `Invalidate`（代次 +1、清空当前）；
-  - 回主菜单：`PlayerStore.ResetData()` 已清空实例；后续校验时用 `HasInstance ? Instance : null` 得到 `storeNow=null` → 引用校验失败；重进新档/读档再有新 `BeginSession`。
-- 旧回调拒绝机制：未来延迟动作/对话回调创建时捕获当时 `SaveSessionToken`；执行任何写状态或保存前调用 `service.IsTokenCurrent(token)`（内部调 guard）；返回 false 则只记日志、不改状态、不写存储。M1-B 只提供入口与测试，不安排真实回调。
-- 新游戏空 runID 规则：`OnNewGameStarted` 时 `store.runID==""` → `BeginSession(store, "", slotId)`；首次保存/校验前，若同一 store 引用的当前令牌 `RunId==""` 而 `store.runID` 已变为非空 GUID（`InitialSave` 已执行），service 以同一 store + 新 runID 重新 `BeginSession`（代次再 +1，旧空 runID 令牌作废），再继续。
+- `IsCurrent` 必须同时满足：`token != null`；无当前会话时 false；`token.Generation == guard.Generation`；`ReferenceEquals(token.Store, guard.Current.Store)`；`ReferenceEquals(token.Store, storeNow)`；`string.Equals(token.RunId, runIdNow, Ordinal)`。任一项失败即拒绝。
+- 失效来源：新游戏 `BeginSession` → 代次 +1；读档/换档 `OnGameLoadedNormal` → `BeginSession` → 代次 +1；`OnDisable`/`Shutdown` → `Invalidate` → 代次 +1 且清空；回主菜单 `PlayerStore.ResetData()` 把静态实例置空 → 后续 `storeNow=null` → 引用校验失败（另有下一次 `BeginSession` 递增）。即便旧令牌碰巧与旧 `runID` 相同，代次条件也保证其不等于新会话。
+- 新游戏空 runID：`OnNewGameStarted` 时 `BeginSession(store, "", slotId)`；之后任一 `TryMutate` / `TrySave` / `TryCopyState` 入口先调用内部 `RefreshRunIdIfPending(store)`：若当前令牌 `RunId == ""` 且 `store` 与当前令牌引用相同且 `getRunId(store)` 已非空（`InitialSave` 后生成 GUID），则以同一 store + 新 runID 重新 `BeginSession`（代次再 +1，旧空 runID 令牌作废）。因此新游戏首存前需要重新取一次 `CurrentToken`；旧令牌（含 `""` runID 的）都被拒绝。
+- **不使用“清空/重置当前状态”冒充隔离**：令牌本身带独立代次和引用，过期调用即使在新会话已建立后到达，也因代次/引用/runID 不匹配被服务拒绝。
 
-### C. `LunStateService`
+### 5.3 `LunStateService` 分层、接口与事务式 `TryMutate`（Q5、Q6）
 
-注入依赖（构造函数）：`ISaveBackend`（`Has(ns,key)` / `Get(ns,key)` / `Set(ns,key,value)`）、`Func<object> getStoreOrNull`、`Func<object,string> getRunId`、`Func<object,int> getSlotId`、日志回调（info/warning/error）。
-- `Main.cs` 内提供适配器：backend 调 `ModHelper.HasModData/GetModData/SetModData`；`getStoreOrNull = () => PlayerStore.HasInstance ? PlayerStore.Instance : null`；其余读取对应 public 字段。
+**依赖方向**：`Main.cs`（游戏胶水：钩子 + 后端适配器）→ `LunStateService` → `ISaveBackend` / `SaveSessionGuard` / `LunStateCodec` → `LunState`。Core 纯逻辑不引用 `ModHelper`/`PlayerStore`。
 
-常量：`ModDataNamespace = "plot_expansion_lun"`、`StateKey = "lun_state_v1"`。
+```csharp
+public interface ISaveBackend
+{
+    bool Has(string ns, string key);          // ModHelper.HasModData
+    string Get(string ns, string key);        // ModHelper.GetModData(ns,key,null)
+    void Set(string ns, string key, string value); // ModHelper.SetModData
+}
+```
 
-内部状态：`LoadStatus { NotLoaded, Loaded, BadLocked }`、`LunState State`、`bool IsDirty`、`string RawText`、`string LoadError`、`SaveSessionToken CurrentToken`。
+服务构造注入：`ISaveBackend backend`；`Func<object> getStoreOrNull`（Main 实现为 `() => PlayerStore.HasInstance ? PlayerStore.Instance : null`）；`Func<object,string> getRunId`；`Func<object,int> getSlotId`；日志回调（info/warning/error）。
 
-**`OnGameLoadedNormal()`（读档完成）**：
-1. `store = getStoreOrNull()`；为 null → 日志提示并返回，不读写 backend。
-2. `CurrentToken = guard.BeginSession(store, getRunId(store), getSlotId(store))`；清空旧内存状态。
-3. `backend.Has(ns,key) == false` → `State = new LunState()`、`Status=Loaded`、`IsDirty=false`、`RawText=null`；**不写回**。
-4. 存在 → `raw = backend.Get(ns,key)`；`LunStateCodec.TryDeserialize(raw, out state, out error)`：
-   - 成功：接管新状态，`RawText=raw`、`Status=Loaded`、`IsDirty=false`；
-   - 失败：`Status=BadLocked`、`LoadError=error`、`RawText=raw` 原样保留、`State=null`；**绝不调用 `Set`、不修改存储**。
+建议公开接口：
 
-**`OnNewGameStarted(string arg)`**：
-- 取 `store`（null 则记日志返回）；`CurrentToken = guard.BeginSession(store, getRunId(store) ?? "", getSlotId(store))`；
-- `State = new LunState()`、`Status=Loaded`、`IsDirty=false`、`RawText=null`；**不读取旧档数据、不写**；参数不用于身份判断。
+| 成员 | 行为 |
+|---|---|
+| `const string ModDataNamespace = "plot_expansion_lun"; const string StateKey = "lun_state_v1";` | 存储命名收敛；仅 `ModHelperSaveBackend` 使用 |
+| `void OnGameLoadedNormal()` | 读档完成：取 store（null 则 warn 返回）；`BeginSession`；`backend.Has` false → 内存默认 `LunState`、Loaded、不写回；true → `backend.Get` → `Codec.TryDeserialize`：成功 Loaded、保留 `RawText=raw`；失败 BadLocked、`RawText=raw` 原样、`State=null`、错误日志。异常一律捕获；读取阶段出现异常同样进入锁定、禁止写 |
+| `void OnNewGameStarted(string arg)` | 新游戏：取 store（null 则 warn 返回）；`BeginSession(store, getRunId(store) ?? "", getSlotId(store))`；内存默认 `LunState`、`Status=Loaded`、`Dirty=false`、`RawText=null`；**不读 backend、不写**；参数内容不用于身份判断 |
+| `bool IsTokenCurrent(SaveSessionToken token)` | 取当前 store（无则 false）；`guard.IsCurrent(token, store, getRunId(store))` |
+| `SaveSessionToken CurrentToken { get; }` | 当前会话令牌；无会话/已停用为 null |
+| `bool TryCopyState(SaveSessionToken token, out LunState copy, out string error)` | 供 M1-C 只读查看/测试：校验 token/活跃/Loaded；用 `TrySerialize→TryDeserialize` 深拷贝返回，调用方改副本不影响正式状态 |
+| `bool TryMutate(SaveSessionToken token, Action<LunState> mutate, out string error)` | **事务式**：① 活跃、store 存在、刷新空 runID、令牌有效；② `Status==Loaded` 且未锁且 `State!=null`；③ 用编解码往返克隆出 `working`；④ `mutate(working)`（异常→整体失败）；⑤ `Codec.TrySerialize(working)` 完整校验（失败→整体失败）；⑥ 全部成功才 `State=working; Dirty=true`。任何失败/异常：`working` 丢弃，原 `State`/`Dirty` 完全不变 |
+| `bool TrySave(SaveSessionToken token, out string error)` | 手动保存（M1-B 仅 API，不接 UI/不自动调用）：① 活跃、store 存在、刷新空 runID、校验 token；② 必须 Loaded 且非 BadLocked；③ `Codec.TrySerialize(State)` 成功；④ 写前再次校验 token；⑤ `backend.Set(ns,key,json)`（异常→捕获、返回 false、`RawText` 不变、`Dirty` 保持）；⑥ 成功后 `RawText=json; Dirty=false`。BadLocked 永久拒绝直到后续 M1-C 授权重置（M1-B 不提供重置入口） |
+| `void Shutdown()` | 活跃置 false；`guard.Invalidate()`；清空 `State`/令牌/引用；**不调用 backend.Set**；幂等 |
 
-**`TrySave(out string error)`**（供给 M1-C F9 手动保存；M1-B 不接 UI、不自动调用）：
-1. 活跃检查（已 `Shutdown` → 拒绝）；`store=getStoreOrNull()` 为 null → 拒绝“请先进入存档”，不写入。
-2. 若当前令牌 `RunId==""` 且 `getRunId(store)` 已非空 → 按 B 节刷新令牌。
-3. `guard.IsCurrent(CurrentToken, store, getRunId(store))` 不成立 → 拒绝（记日志）。
-4. `Status == BadLocked` → 拒绝（坏档锁定，禁止覆盖）。
-5. `Status != Loaded` 或 `State == null` → 拒绝；`LunStateCodec.TrySerialize(State, out json, out error)` 失败 → 拒绝，存储不变。
-6. 写前再次校验令牌与 store 一致性 → `backend.Set(ns, key, json)`；成功后 `RawText=json`、`IsDirty=false`；记日志（长度/脏标记）。`SetModData` 为 void、无返回值，以日志与后续读取为准。
-7. 不自动重试、不自动覆盖坏档。
+- **调用关系**：`Main.OnEnable` → 创建服务/适配器 → 订阅 2 钩子；钩子调用 `OnGameLoadedNormal`/`OnNewGameStarted`；M1-C 按钮（未实现）→ 取 `CurrentToken` → `TryCopyState`/`TryMutate`/`TrySave`；旧延迟回调（未来 M2 起）创建时捕获 `token` → 之后带同一 `token` 调 `TryMutate`/`TrySave`，过期即拒。
+- **错误处理**：所有公开入口不向外抛异常（内部 try/catch 记日志、返回 false/空）；`ModHelper.SetModData` 无返回值，无法感知写入失败（void），以日志与实际读回为准；`backend.Get` 抛异常按“不可读”锁定处理，不覆盖。读取失败/异常/锁定后均不写。
 
-**`TryMutate(Action<LunState> mutate, out string error)`**（建议预留 M1-C 修改按钮；M1-B 只做方法与单测）：
-- 非活跃 / 未加载 / `BadLocked` / 令牌失效 → 拒绝且状态不变；
-- 成功仅改内存、`IsDirty=true`；不写存储。若回调抛异常由服务捕获并保持状态不变（不做半成品提交可用先校验后替换，具体实现在编码批次细化）。
+### 5.4 `Main.cs` 生命周期接线
 
-**`Shutdown()`（`OnDisable` 调用）**：
-- `guard.Invalidate()`；置非活跃；清空 `State`/store 引用/令牌；**绝不调用 `backend.Set`**；`CurrentToken=null`。
+- `OnEnable`：保留现有 F9 面板注册；创建 `ModHelperSaveBackend`、服务（注入上述委托与日志回调）；若未订阅则 `ModHook.OnGameLoadedNormal += service.OnGameLoadedNormal; ModHook.OnNewGameStarted += service.OnNewGameStarted;`，置 `hooksSubscribed=true`。
+- `OnDisable`：先 `service.Shutdown()`，再 `-=` 两个钩子并复位 `hooksSubscribed`，最后卸载 F9 面板；不写档；幂等。
+- **不订阅**：`OnGameLoadedInit`（数据未恢复）、`OnGameLoadedEarly`（不必要）、`OnGameLoadedLate`（备选不双订阅）、`OnHandlingNightlyServicesLate`（不启用自动保存）、任何顾客/对话/生成钩子。
+- 处理器内部再包 try/catch，任何异常不冒泡；`hooksSubscribed` 防止 `OnEnable` 重复订阅导致一次读档触发两遍。
 
-**强制重置**：M1-B 不实现 F9 交互，也不提供可被误用的公开重置入口；锁定状态只能随“不保存退出”自然结束；二次确认强制重置、记录重置前原文与操作日志留待 M1-C。
+### 5.5 `Newtonsoft.Json` 与工程配置（Q7；本轮只写方案、不改工程）
 
-**与读档时点风险的接口**：若 M1-C 实测 `OnGameLoadedNormal` 时 `modData`/`runID` 尚未恢复，则把订阅改到 `OnGameLoadedLate`（不同时订阅两者）；M1-B 编码按现行计划先接 `OnGameLoadedNormal`，并在报告中标记未实机验证。
-
-### D. `Main.cs` 生命周期接线
-
-- `OnEnable`：保留现有 F9 面板注册；创建 `LunStateService` + `ModHelper` 适配器；`Subscribe()`：
-  - `ModHook.OnGameLoadedNormal += service.OnGameLoadedNormal;`（`Action`）
-  - `ModHook.OnNewGameStarted += service.OnNewGameStarted;`（`Action<string>`）
-- **M1-B 不订阅** `OnHandlingNightlyServicesLate`、`OnWakingUp*`、`OnGenerateCustomer*` 等任何其他钩子；不启用自动保存。
-- `OnDisable`：先 `service.Shutdown()`，再 `-=` 两个钩子，移除 F9 面板；日志记录；**不写档**。
-- 处理器内部各自 try/catch（即使 `SafeInvoke` 会隔离异常，也不主动抛出），记录 `Log.Warning/Error`。
-- 防重复订阅：内部 `hooksSubscribed` 布尔；`OnEnable` 已订阅则跳过；`OnDisable` 幂等。
-- 重复事件安全性：每次 `OnGameLoadedNormal` / `OnNewGameStarted` 都 `BeginSession`（代次 +1）、重置内存并重读/重置；旧令牌全部失效。
+- `PlotExpansion.csproj` 增加：
+  ```xml
+  <Reference Include="Newtonsoft.Json">
+    <HintPath>$(ManagedDir)\Newtonsoft.Json.dll</HintPath>
+    <Private>false</Private>
+  </Reference>
+  ```
+  `ManagedDir` 已为 `$(GameDir)\Probably Stolen_Data\Managed`；`Private=false` 确保不复制/不打包进 Mods（`InstallMod` 只复制 `$(TargetPath)` 与 `manifest.xml`）。
+- `PlotExpansion.Tests.csproj` 增加（拟议）：
+  ```xml
+  <Import Project="..\..\src\PlotExpansion\local.props" Condition="Exists('..\..\src\PlotExpansion\local.props')" />
+  <PropertyGroup>
+    <GameDir Condition="'$(GameDir)' == '' and '$(GAME_DIR)' != ''">$(GAME_DIR)</GameDir>
+    <ManagedDir>$(GameDir)\Probably Stolen_Data\Managed</ManagedDir>
+  </PropertyGroup>
+  <Target Name="CheckGameDirForTests" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(GameDir)' == ''" Text="未找到游戏安装目录：请复制 src/PlotExpansion/local.props.example 为 local.props 并填写 GameDir，或设置 GAME_DIR。" />
+    <Error Condition="!Exists('$(ManagedDir)\Newtonsoft.Json.dll')" Text="未找到 $(ManagedDir)\Newtonsoft.Json.dll：请检查 GameDir 是否指向正确的游戏安装目录。" />
+  </Target>
+  <ItemGroup>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(ManagedDir)\Newtonsoft.Json.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+  ```
+  `Private=true` 仅复制到测试输出 `tests/PlotExpansion.Tests/bin/`（`.gitignore` 已有 `tests/**/bin/`、`tests/**/obj/`），DLL 不入库、不上 GitHub；MOD 侧保持 `Private=false`。无需再改 `.gitignore`。
+- 测试工程新增链接：`Core/LunState.cs`、`Core/LunStateCodec.cs`、`Core/SaveSessionGuard.cs`、`LunStateService.cs`。
 
 ---
 
-## 5. 预计文件修改清单
+## 6. 离线测试计划（详细表）
+
+方式：沿用现有控制台断言（`Check<T>`，逐条输入/期望/实际；失败退出码 1）。测试工程链接纯逻辑源文件 + 引用 `Newtonsoft.Json.dll`；使用 `FakeSaveBackend`（内存字典、`Set` 计数、可注入异常）与假 store 对象（独立 `runID` 字段/引用）。**离线测试通过 ≠ 真实游戏存档 API/生命周期已验证**（后者留给 M1-C）。
+
+### A. JSON 编解码（主要属 M1-B-1）
+
+| 编号 | 测试输入 | 预期结果 | 验证方法 | 失败时保护 |
+|---|---|---|---|---|
+| A-01 | 默认 `new LunState()` 序列化→反序列化 | 成功；全字段等于默认值；JSON 恰含 27 个顶层键 | 逐字段比较 + 键集合断言 | 测试失败不改代码/存储 |
+| A-02 | 构造全字段非默认状态（27 顶层 + 全部嵌套对象/数组、`exposure=17.5`、`lowPotencyFeedbackPending=true`、`lastExposureTickDay=23`）→序列化→反序列化 | 逐字段相等；嵌套数组顺序保留 | 字段级比较；覆盖每个字段至少 1 条 | 同上 |
+| A-03 | 反射核对全部 `JsonProperty` 名称集合 | 等于 §5.1 白名单（27+嵌套），无缺漏/多余 | 反射断言 | 防手动映射遗漏 |
+| A-04 | 各新增/易漏字段缺失：`lastExposureTickDay`、`pendingAddictionReduction`、`visit.reductionItemIds`、`lowPotencyFeedbackPending`、`lowPotencyFeedbackPending` 整字段缺失；`{}`；`{"favor":30}` | 成功；缺省 `0`/`0`/`[]`/`false`/`false`；`{}`→全默认；`{"favor":30}` 其余默认 | 逐字段断言 | 不误判旧档为坏档 |
+| A-05 | `lowPotencyFeedbackPending`: `true` / `false` / 缺失 / `null` / `"true"` / `1` | 布尔往返；缺失 false；后三者失败 | 各一条断言 | 仅数据，不触发任何业务 |
+| A-06 | 未知字段：顶层 `{"unknown":1}`；各嵌套对象内未知键（`visit`、`opps[0]`、`inspection` 等） | 全部失败，`state=null`，error 指出字段路径 | 每个对象层至少 1 条 | Q1 fail-closed |
+| A-07 | 未知 schema：`0/2/-1/999/1.5/"1"/null/true` | 全部失败，`state=null` | 各一条 | 不迁移、不猜测 |
+| A-08 | 缺失 schema `{}` | 成功且 `schema=1` | 断言 | 缺失默认而非坏档 |
+| A-09 | 非法 JSON：空串、空白、截断、尾随非法字符、注释、尾随逗号、重复键（`{"favor":1,"favor":2}`） | 全部失败；错误非空 | 逐例断言 | 原文不被 codec 修改 |
+| A-10 | 根类型错误：`[]`、`"x"`、`123`、`true`、`null`、`[{}]` | 全部失败 | 逐例断言 | 不产生半成品状态 |
+| A-11 | 显式 `null`：标量/布尔/字符串/数组字段 `null`（如 `favor:null`、`thanksPending:null`、`opps:null`、`stashDeliveries:null`、`visit.reductionItemIds:null`） | 全部失败 | 逐字段抽样 | 统一严格类型 |
+| A-12 | 可空对象 `pendingReport/visit/inspection/routineReview/reviewFlags` 设为 `null` | 成功且往返保持 `null` | 逐字段断言 | 与“默认对象”不混 |
+| A-13 | 空集合：`stashDeliveries: []`、`visit.reductionItemIds: []` 成功；`opps: []` 失败；`stashDeliveries:[{}]`（kind 缺失→""）失败；`pendingReport:{}`（oppId 缺失→0）失败 | 符合预期 | 逐例断言 | 数组默认与元素校验 |
+| A-14 | 超范围/类型错误：`favor=-1/101/1.5/"5"`；`addiction=-1/13`；`exposure=-0.5/30.5/0.3/30.25/NaN 字面量`；`rank=-1/6`；`lastExposureTickDay=-1`；`frozenUntilDay=-1`；`contrabandTotal=-1`；`pendingAddictionDelta=-1`；`pendingAddictionReduction=-1`；`pendingAddictionDelta=3`（应成功）；`pendingAddictionDelta=99`（仅 ≥0，应成功，不按 2 截断；是否需要上限见 §8）；`contrabandTotal=999999`（成功，无上限）；`weeklyFavorGained=-1/21`；`lunReviewedAtRank=-1/6` | 除注明“成功”外均失败；成功项保留原值 | 逐例断言 | 无任意新增上限 |
+| A-15 | 非法枚举：`phase="POST"/"x"/null`；`line="black"/null`；`opps[i].state="unknown"`；`visit.phase="pre"/"x"`；`inspection.status="x"`；`inspection.result="x"`；`routineReview.result="x"`；`patrolOpp7="enabled"` | 失败 | 逐例断言 | 枚举严格 |
+| A-16 | 合法枚举边界：`visit.phase=""/"buy"/"nearness"`；`inspection.result=""`；`routineReview.result=""`；`stashDeliveries` 的 `kind` 分别为 `"L3"/"L5"` | 成功 | 逐例断言 | 不误拒默认值 |
+| A-17 | 集合成员非法：`reductionItemIds` 为 `[null]`、`[""]`、`["  "]`、`[1]`、`"not-array"`；`stashDeliveries` 为 `[null]`；`opps` 长度 5/7、含 `null`；`reductionItemIds` 重复 `["black_injector","black_injector"]` | 失败（重复成员按建议拒绝；若不查重见 §8 决策项） | 逐例断言 | 严格集合校验 |
+| A-18 | 跨字段状态：`rank=5` 但 `opps` 全 `locked`；`line="white"` 且 `addiction=5`；`visit.tierAtArrival` 与 `addiction` 档不一致 | **M1-B 不拒绝**（仅记录为语义不变量；无规格 JSON 校验依据，见 §4.1 第 6 条） | 明确记录“当前接受”；若创作者要求强制则另立规则/测试 | 不擅自增加跨字段约束 |
+| A-19 | 解析失败后原文不变（service/codec 分层）：`FakeSaveBackend` 存坏 JSON → `OnGameLoadedNormal` → 观察 `RawText`、`backend.Set` 计数；再调用 `TrySave` | `RawText` 与坏串逐字符相等；`Set` 0 次；`TrySave` 返回 false | 测试断言 + 原串比较 | 保护原始数据 |
+
+### B. 坏档保护（主要属 M1-B-3）
+
+| 编号 | 输入 | 预期 | 验证 | 失败保护 |
+|---|---|---|---|---|
+| B-01 | 加载后读/写（无坏档）；坏档锁定后 `TryMutate` | 正常可改；锁定后拒绝、状态为 null、`Set` 0 次 | 返回值+后端计数 | 锁定不可被绕过 |
+| B-02 | 坏档锁定后 `TrySave` 多次 | 每次 false；`Set` 0 次；原文不变 | 同上 | 禁止覆盖 |
+| B-03 | `backend.Get` 抛异常 / `backend.Has` 抛异常 | 服务捕获、记错误、进入锁定、不写；不抛出到调用方 | 注入异常 FakeBackend | 读失败不当空档 |
+| B-04 | 损坏内容在锁定后随便再次触发 `OnGameLoadedNormal`（仍读到坏串） | 仍锁定、原文不变、无写入 | 连续调用 | 重复事件不覆盖 |
+| B-05 | “强制重置”入口 | M1-B **不提供**任何重置/清除坏档 API；无授权路径可覆盖 | 接口清单/反射核查（无方法可调用） | 避免误用；留 M1-C 二次确认 |
+| B-06 | `backend.Set` 抛异常（正常保存时） | `TrySave` false、`RawText` 不变、`Dirty` 保持 true、记错误；不抛出 | 注入异常 | 不假装保存成功 |
+
+### C. 会话隔离与事务式修改（M1-B-2 / 3）
+
+| 编号 | 输入 | 预期 | 验证 | 失败保护 |
+|---|---|---|---|---|
+| C-01 | 正常加载后以当前 `token` 调 `IsTokenCurrent` / `TryCopyState` / `TryMutate` / `TrySave` | 均成功；写入键恰为 `plot_expansion_lun`/`lun_state_v1`（Fake 按 `ns:key` 模拟） | 断言+后端记录 | 正常路径基线 |
+| C-02 | 空 token / 伪造代次 / 伪造 runID / 不同 store 引用 | `IsTokenCurrent=false`；`TryMutate`/`TrySave` 拒绝、无写入、状态不变 | 逐例断言 | 令牌三要素缺一不可 |
+| C-03 | 会话 1 取 token A → `OnNewGameStarted` → 用 A 调 `TryMutate`/`TrySave` | 拒绝；新游戏状态为默认值；`Set` 0 次（若未成功保存） | 断言 | 旧会话不能写新档 |
+| C-04 | 会话 1 token A → `OnGameLoadedNormal` 另一 fake store（不同引用/不同 runID；以及相同 runID 不同引用；相同引用不同 runID） | A 全部失效；新会话状态来自新 store；A 写入被拒 | 三种组合分别测试 | 换档防串档 |
+| C-05 | 延迟旧回调模拟：捕获 token A → 新会话建立 → 调用 `TryMutate(A, …)` 与 `TrySave(A, …)` | 均 false；新会话状态/存储完全未变；日志记录拒绝原因 | 断言 | 不靠调用方“记得检查” |
+| C-06 | `Shutdown()`（模拟 `OnDisable`）→ 旧 token 调 `IsTokenCurrent`/`TryMutate`/`TrySave` | 全 false；`Set` 0 次；无自动写档；`Shutdown` 再次调用幂等 | 断言 | 停用不保存 |
+| C-07 | 重复 `OnGameLoadedNormal` 两次 / 重复 `OnNewGameStarted` 两次 | 代次每次 +1；每次旧 token 失效；状态重置/重读正确；无异常无多余写入 | 断言 | 重复生命周期不叠加 |
+| C-08 | 新游戏空 runID：`OnNewGameStarted`（store.runID=""）→ token A → 模拟 `InitialSave` 后 store.runID="GUID" → 重新取 `CurrentToken`（或带 A 调用） | 带 A 的调用被拒；取新 token 后 `TrySave` 成功；`RawText`/写入为默认状态；不会带入旧数据 | 断言 | 空 runID 过渡期安全 |
+| C-09 | 事务式 `TryMutate` 异常：`mutate` 抛异常；或 `mutate` 把 `favor` 改成 101；或设 `exposure=0.3` | `TryMutate` 返回 false；原 `State` 逐字段未变；`Dirty` 未变；`backend.Set` 0 次 | 比较修改前后状态快照 | 半成品修改被丢弃 |
+| C-10 | 事务式 `TryMutate` 成功：多次字段修改后 `TrySerialize` 校验通过 | 返回 true、新状态生效、`Dirty=true`；未写存储直到 `TrySave` | 断言 | 只有全成功才替换 |
+| C-11 | `TryCopyState` 返回副本修改后 | 正式 `State` 不受影响 | 修改副本再核对 | 防止外部直接改内部状态 |
+| C-12 | 无局 / 主菜单：`getStoreOrNull()` 返回 null 时调用 `OnGameLoadedNormal` / `OnNewGameStarted` / `TrySave`（带旧 token） | 不抛异常、backend 零调用、返回 false/日志“请先进入存档” | Fake store=null | 主菜单安全 |
+| C-13 | 旧 `PlayerStore` 回主菜单模拟：store 置空后再恢复新 store（新引用） | 旧 token 始终 false；新会话重建后才可操作 | 断言 | ResetData 场景 |
+
+### D. MOD 数据隔离（离线可模拟部分；真实机制需 M1-C/独立测试 MOD）
+
+| 编号 | 输入 | 预期 | 验证 | 失败保护 |
+|---|---|---|---|---|
+| D-01 | `FakeSaveBackend` 按 `ns + ":" + key` 存储：写入 `plot_expansion_lun:lun_state_v1` 一份 JSON，再写入另一 MOD 的 `other_mod:lun_state_v1` 含同名 `"schema"` 字段 JSON | 两条键各自独立；读回各自原文；互不覆盖 | 字典断言 | 模拟官方拼接语义 |
+| D-02 | 另一 MOD 的 JSON 同样含 `schema/visit/favor` 字段与不同取值 | 我们的 codec 只解析自己的串；互不影响 | 往返断言 | JSON 字段名不跨 MOD 共享 |
+| D-03 | 相同 key 名不同 namespace；同 namespace 不同 key 名 | 键不同，互不覆盖 | 字典断言 | 命名空间+键双层 |
+| D-04 | 真实 `ModHelper` / `PlayerStore.modData` 行为与独立第三方测试 MOD | **离线不能验证**；M1-C 或独立测试 MOD 实测：两个 MOD 用相同 JSON 字段名/相同 key 名不会串档 | 待 M1-C 记录 | 标明未验证，不写成已确认事实 |
+
+---
+
+## 7. 预计文件修改清单（编码时；本轮均未改）
 
 | 路径 | 操作 | 内容 |
 |---|---|---|
-| `src/PlotExpansion/Core/LunState.cs` | 修改 | 新增 `LowPotencyFeedbackPending`（bool，默认 false）与 `[JsonProperty]` 字段名映射（Q3）；是否改旧注释按 Q4 |
-| `src/PlotExpansion/Core/LunStateCodec.cs` | 新增 | `TrySerialize` / `TryDeserialize` 及内部校验 |
-| `src/PlotExpansion/Core/SaveSessionGuard.cs` | 新增 | `SaveSessionToken`、`SaveSessionGuard` |
-| `src/PlotExpansion/LunStateService.cs` | 新增 | 纯逻辑服务（注入依赖，可离线测试） |
-| `src/PlotExpansion/Main.cs` | 修改 | 服务/适配器创建、钩子订阅退订、`Shutdown`、日志 |
-| `src/PlotExpansion/PlotExpansion.csproj` | 修改 | 增加 `Newtonsoft.Json.dll` 引用（`Private=false`） |
-| `tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj` | 修改 | 链接 3 个新文件；引用 `Newtonsoft.Json.dll`（测试输出复制，bin 已忽略） |
-| `tests/PlotExpansion.Tests/Program.cs` | 修改 | 保留现有 10 组，新增 codec / guard / service 测试组 |
-| `tests/reports/m1-b/` | 新增 | `report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt` |
-| `CHANGELOG.md`、本方案相关文档 | 修改 | 编码批次完成后追加记录；`tests/test-log.md` 不新增实机条目（M1-B 不实机） |
-| 明确不动 | — | `DebugPanel.cs`、`LunRules.cs`、`manifest.xml`、`.gitignore`（已覆盖）、剧情规则/数值、正式存档、部署目录 |
+| `src/PlotExpansion/Core/LunState.cs` | 修改（M1-B-1） | 新增顶层 `LowPotencyFeedbackPending`；全部属性加 `[JsonProperty]`；按 Q4 仅修正两处过时注释（`:65` “合计最多 +3”、`:71` `item_pink_alt_injector` 文字），不改任何常量/规则/逻辑 |
+| `src/PlotExpansion/Core/LunStateCodec.cs` | 新增（M1-B-1） | §4 字段校验、JToken 白名单解析、序列化、错误信息 |
+| `src/PlotExpansion/Core/SaveSessionGuard.cs` | 新增（M1-B-2） | `SaveSessionToken`、`SaveSessionGuard` |
+| `src/PlotExpansion/LunStateService.cs` | 新增（M1-B-3） | 纯逻辑服务（`ISaveBackend` + store/runId/slotId/日志注入）；含事务式 `TryMutate`、`TrySave`、`TryCopyState`、`IsTokenCurrent`、`Shutdown` |
+| `src/PlotExpansion/Main.cs` | 修改（M1-B-3） | `ModHelperSaveBackend` 适配器、服务创建、2 个钩子订阅/退订、`Shutdown`、日志；不订阅夜切 |
+| `src/PlotExpansion/PlotExpansion.csproj` | 修改（M1-B-1） | 增加 `Newtonsoft.Json` 引用（`Private=false`） |
+| `tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj` | 修改（M1-B-1） | 链接 4 个源文件；引用 `Newtonsoft.Json.dll`（`Private=true`，`GameDir` 报错检查） |
+| `tests/PlotExpansion.Tests/Program.cs` | 修改（M1-B-1/2/3） | 保留现有 10 组 401 条；新增 A/B/C/D 测试组 |
+| `tests/reports/m1-b-1/`、`m1-b-2/`、`m1-b-3/` | 新增 | 每批 `report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt` |
+| `CHANGELOG.md`、交接文档 | 修改 | 每批完成后追加记录；不提前标 M1-B 完成 |
+| 明确不动 | — | `LunRules.cs`（旧 +3 / `item_*` / 无 D-61）、`DebugPanel.cs`、`manifest.xml`、`.gitignore`（已覆盖）、剧情规则/数值、正式存档、部署目录；不实现任何 M2/M4 业务 |
+
+**本阶段禁止范围**：不实现 D-61 业务代码、购买检测/真实 ID/欣快度/毒性、M4 低药效反馈业务、顾客/对话/日程/剧情、M1-C 的 F9 改造/部署/实机验证；不因模型新增字段而顺手写对应剧情行为。
 
 ---
 
-## 6. 离线测试计划及预期覆盖
+## 8. 风险、未解决问题、仍待创作者/ChatGPT 决定的事项
 
-方式：沿用零框架控制台断言（`Check<T>`，逐条打印输入/期望/实际，失败退出码 1）；新增测试组链接 `LunState.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`LunStateService.cs`，引用本机 `Newtonsoft.Json.dll`；service 用内存 `FakeSaveBackend` + 假 store 对象测试，不依赖游戏运行。
+**已由代码/反汇编证实（非实机）**：`ModHelper` 键拼接 `modId:key`、共享字典、按前缀枚举/清理；`PlayerStore.Instance` 懒创建、`HasInstance` 只判空；`ResetData` 清空实例；ES3 `LoadInto("playerStore")` 在 `Init` 之后、`Early` 之前；`OnNewGameStarted` 在 `InitialSave` 之前；`SafeInvoke` 逐处理器捕获；`Newtonsoft.Json` 13.0.0.0 存在。
 
-| 组 | 输入 / 场景 | 预期结果 |
+**仅由反汇编推断 / 需 M1-C 实机验证**：
+- ES3 对 public 字段（`modData`/`runID`/`saveSlotId`）的实际恢复效果与默认序列化配置（未反编译 ES3 第三方库本身）；`OnGameLoadedNormal` 时三者确实可用的确认；`OnHandlingNightlyServicesLate` 触发时机与安全性（M1-B 不订阅）；真实 `ModHelper` 与多 MOD 隔离的实机表现（D 组）。
+- 离线测试通过不代表真实存档 API/钩子已验证。
+
+**仍需确认/决定**：
+1. **`pendingReport.weekday` 的取值范围/编号基准**（C）：当前建议仅校验整数；若确认是 `(day-1)%7` 0–6 或 1–7，再补范围校验与测试。
+2. **`visit.phase` 是否还有其他状态值**（除 `buy`/`nearness` 与空串）；若有补充请给出。
+3. **`visit.kind`** 是否保持开放字符串集合（当前建议不白名单；如未来有完整值表再补）。
+4. **`reductionItemIds` 重复成员**：codec 是否应拒绝（当前建议拒绝，依据 D-52“按 ID 去重”与 `TryAddAddictionReduction` 实现）；若允许由规则层清理则放宽。
+5. **`pendingAddictionDelta` 是否设上限 3**：当前按规格“≥0”不设上限（且绝不低于/截断到 2）；若要求上限请明确写入规格。
+6. **`patrolOpp7` 仅允许 `"disabled"`** 是否采纳（B 推导）；若应允许任意文本，改为仅校验字符串。
+7. **字段名冻结与迁移规则**：确认 `[JsonProperty]` 方案与“仅新增不重命名，重命名必须升 schema+迁移”的约定。
+8. **抗外部直接调用**：`ModHelper` 无访问控制，是否接受“仅靠命名空间前缀”的隔离（小D认为可接受，无需 JSON `modId`）。
+9. **测试工程引用本机 DLL**：接受 `Private=true` 只复制到测试 bin、`Private=false` 用于 MOD（Q7 已原则接受，方案按此定稿）。
+
+---
+
+## 9. 建议的分批编码顺序与验收标准（获批后才开始）
+
+每批均**只做离线编译/测试/报告**：不部署、不启动游戏、不接触存档、不进入 M1-C；每次提交同时提供六项（修改的 `.cs`、GitHub 提交、编译输出、测试输入与实际输出、游戏运行日志（标注“不适用”）、未验证事项）以及 `.cs`/报告直链与 commit 链接。
+
+| 批次 | 范围 | 验收标准 |
 |---|---|---|
-| 1 默认与往返 | 默认状态序列化→反序列化；全字段非默认（`exposure=17.5`、全嵌套对象、`reductionItemIds`、`lowPotencyFeedbackPending=true`、`lastExposureTickDay=23`）往返 | 成功；逐字段一致；JSON 含全部 27 个顶层键与嵌套键名 |
-| 2 全字段覆盖 | 27 个顶层字段 + `visit` 13 字段 + 各子对象字段逐一改变→往返 | 每字段至少 1 条断言，无遗漏 |
-| 3 缺失字段默认 | `{}`、`{"favor":30}`、缺 `lastExposureTickDay`/`pendingAddictionReduction`/`reductionItemIds`/`lowPotencyFeedbackPending` 的旧档 JSON | 成功并取默认 0 / 0 / `[]` / false；不误判坏档 |
-| 4 `lowPotencyFeedbackPending` | 缺失、true、false、null、`"true"`、`1` | 缺失→false；布尔往返；其他失败 |
-| 5 非法 JSON | 空串、空白、截断、尾随字符、根为非对象、重复键、注释、尾随逗号 | 失败，`state=null`，error 非空 |
-| 6 未知 schema | 0 / 2 / -1 / 1.5 / `"1"` / null | 失败 |
-| 7 超范围/类型错误 | `favor=-1/101/1.5/"5"`、`addiction=-1/13`、`exposure=-0.5/30.5/0.3/30.25`、`rank=-1/6`、各 day 负、`pending*=-1`、`weeklyFavorGained=-1/21`、`contrabandTotal=-1` 等 | 全部失败并带字段路径 |
-| 8 非法枚举 | `phase="POST"/"x"/null`、`line="black"/null`、`opps[i].state="unknown"`、`visit.phase` 非法、`stash.kind="L4"`、`inspection.status/result` 非法、`routineReview.result` 非法、`patrolOpp7="enabled"` | 失败 |
-| 9 非法集合 | `opps` 为 null/长度 5/长度 7/元素 null/非数组；`stashDeliveries` 为 null/非数组/元素 null；`reductionItemIds` 为 null/非数组/含 null/含空串/含数字 | 失败；允许处的显式 `[]` 成功 |
-| 10 显式 null 规则 | 标量/布尔字段 null；5 个可空对象 null | 前者失败；后者成功且保留 null |
-| 11 序列化失败不改原值 | 状态置 `exposure=0.3` / `favor=101` → `TrySerialize`；service 层 | 返回 false、`json=null`；FakeBackend 未收到 Set，旧串不变 |
-| 12 解析失败原文不变 | FakeBackend 预置坏 JSON → 加载 → 尝试保存 | `BadLocked`；`RawText` 与预置串逐字符相等；`Set` 调用 0 次；`TrySave`/`TryMutate` 失败 |
-| 13 坏档锁定 | 锁定后反复 `TrySave`/`TryMutate`/重复重新读 | 全部拒绝，原串不变 |
-| 14 正常保存闭环 | 无键加载→`TryMutate`→`TrySave`→新 service 读回 | 加载不写；保存 1 次 `Set("plot_expansion_lun","lun_state_v1",json)`；读回一致；dirty 清除 |
-| 15 令牌有效/失效 | 正确 token 为 true；错代次 / null 为 false | 符合 `IsCurrent` |
-| 16 新游戏/换档防串档 | 会话1 token → `OnNewGameStarted`；会话1 token → `OnGameLoadedNormal` 另一 fake store；不同 runID 同 store；同 runID 不同 store 引用 | 旧 token 全部失效；旧 token 发起的保存/修改被拒且无写入；新游戏为默认状态且未读旧键 |
-| 17 新游戏空 runID 刷新 | `OnNewGameStarted`（runID=""）取 token A → store.runID="GUID" → `TrySave` | 自动重签令牌（代次 +1）；token A 失效；保存成功；未带入旧数据 |
-| 18 `OnDisable` | 加载取 token → `Shutdown()` → 校验 / `TrySave` / 模拟旧回调 | 均 false；`Set` 0 次；无自动写档 |
-| 19 重复生命周期事件 | 连续两次 `OnGameLoadedNormal`、两次 `OnNewGameStarted`、Shutdown 后重启服务再加载 | 代次递增；旧令牌失效；状态正确；无异常；无多余写入 |
-| 20 未进档安全 | store 为 null 时调用加载/保存 | 不抛异常、backend 零调用、返回失败与日志 |
-| 21 静态核查 | `Main.cs` 无 `OnHandlingNightlyServicesLate` / `OnWakingUp` 订阅；`OnDisable` 不调用 `Set`；`DebugPanel.cs` 未改 | 人工/grep 记录入报告 |
-
-预期：原有 401 条保持通过，新增测试跑出 PASS/FAIL 总数与原始输出；`tests/test-log.md` 不添加实机条目（M1-B 不部署不启动游戏）。
+| **M1-B-1 · 模型与编解码** | `LunState.cs`（新增字段 + `[JsonProperty]` + 按 Q4 修两处注释）；`Core/LunStateCodec.cs`；`PlotExpansion.csproj` 与测试工程引用/链接；A 组测试 | 两工程编译 0 警告 0 错误；原有 10 组 401 条全过 + A 组全过；键集合/全字段往返/默认值/fail-closed 未知字段/schema/根类型/null/越界/枚举/集合/原文不变均覆盖；未改 `Main.cs`/`DebugPanel.cs`/`LunRules.cs`；未部署 |
+| **M1-B-2 · 会话守卫** | `Core/SaveSessionGuard.cs`；C 组中令牌/代次/引用/空 runID 过渡（纯 guard 部分）测试 | 编译 0/0；`IsCurrent` 全部条件正反用例通过；`BeginSession`/`Invalidate` 代次单调、旧令牌失效；未接线钩子、无部署 |
+| **M1-B-3 · 服务与接线** | `LunStateService.cs`；`Main.cs` 适配器 + 2 钩子订阅/退订 + `Shutdown`；B/C/D 服务级测试；`tests/reports/m1-b-3/` | 编译 0/0（MOD `-p:SkipModInstall=true`）；全量测试 PASS（401 + 新增）/FAIL 0；静态核查 `Main.cs` 仅 2 钩子、`OnDisable` 不写档、`TryMutate` 事务式、坏档无覆盖入口、未知字段拒绝；未部署；普通 commit + push；交 ChatGPT 审查与创作者验收 |
 
 ---
 
-## 7. 风险、无法核实事项与未确认清单
+## 10. 汇报与链接口径
 
-**风险 / 未核实**
-1. `modData`/`runID`/`saveSlotId` 在 `OnGameLoadedNormal` 前是否已完成恢复未从 IL 完全证明 → M1-C 实机日志核实；必要时退到 `OnGameLoadedLate`。
-2. 新游戏 `OnNewGameStarted` 早于 `InitialSave`（IL 已证）→ `runID` 为空；空 runID 令牌刷新方案需 M1-C 实测首存/二存正常。
-3. `PlayerStore.Instance` 会懒创建，任何“判空即探测”的写法都会造出假实例 → 必须用 `HasInstance` / `IsInstanceExist()` / `ResetData` 语义。
-4. `OnHandlingNightlyServicesLate` 未实测，M1-B 不订阅不自动保存；自动保存是否/何时启用留待 M1-C 实机验证后由创作者决定。
-5. Newtonsoft 严格解析细节（重复键、注释、尾随逗号、NaN/∞、深层嵌套）需测试钉死；`Newtonsoft.Json.dll` 存在且版本 13.0.0.0 已确认，但本轮未编译调用。
-6. 测试工程依赖本机 `GameDir` 下 DLL，换机需配置 `local.props`/`GameDir`；DLL 不入库。
-7. M1-B 完成时游戏内仍无可观察变化（部署仍是 M0 DLL）；任何“已保存/已读档”实机结论须等 M1-C。
-8. 模型若采用 `[JsonProperty]` 会使 `Core/LunState.cs` 依赖 Newtonsoft（同一程序集引用；测试工程同步引用）；若要求 Core 零外部依赖则按 Q3 备选改为 codec 内映射。
-
-**仍需创作者的既有待确认项（不属本次新问题）**：T-16 五项、T-15 精确欣快度=0/毒性=0 读取、R-01–R-07 等，均不阻断 M1-B。本次新增待确认：见 §3 Q1–Q7。
-
----
-
-## 8. 建议的分批编码顺序与每批验收条件
-
-以下每批均**只到离线测试与报告**：不部署、不启动游戏、不接触存档、不进入 M1-C；每批产出实际 `.cs`、对应 GitHub 提交、编译输出、测试输入与实际输出、游戏运行日志（不适用时明确写“不适用”）、未验证事项。
-
-| 批次 | 范围 | 验收条件 |
-|---|---|---|
-| M1-B-1 模型与编解码 | `LunState.cs` 加字段/映射；`Core/LunStateCodec.cs`；测试工程引用 Newtonsoft 并链接新文件；第 1–11 组测试 | 两工程编译 0 警告 0 错误；原有 401 条通过 + 新增 codec 断言全通过；未改 `Main.cs`/`DebugPanel.cs`/规则层；未部署 |
-| M1-B-2 会话守卫 | `Core/SaveSessionGuard.cs`；第 14–16、18 组（guard 部分）测试 | 编译 0/0；代次/runID/store 引用三类失效与空 runID 刷新逻辑单测通过；无钩子接线、无部署 |
-| M1-B-3 服务与接线 | `LunStateService.cs`；`Main.cs` 适配 `ModHelper`/`PlayerStore.HasInstance`、订阅退订、`Shutdown`；第 12–21 组测试；`tests/reports/m1-b/` 报告 | 编译 0/0（MOD 用 `-p:SkipModInstall=true`）；全量离线测试 PASS（401+新增）/ FAIL 0；静态核查 `Main.cs` 仅订阅 2 个钩子、`OnDisable` 不写档；未部署、游戏内仍是 M0 DLL；普通 commit + push 后交 ChatGPT 审查与创作者正式验收 |
-
----
-
-## 9. 汇报口径（自本方案提交起执行）
-
-创作者要求：以后每次提交代码都要同时提供以下六项，且不只是文字报告，实际修改的 `.cs` 与测试结果要一起推送到 GitHub：
-
-1. 修改的 `.cs` 文件（实际文件随提交入库）；
-2. 对应 GitHub 提交（commit）；
-3. 编译输出；
-4. 测试输入与实际输出；
-5. 游戏运行日志（未启动游戏则明确写“不适用”，不得伪造）；
-6. 尚未验证的部分。
-
-本方案为文档提交（无 `.cs` 改动），上述第 1、3、4、5 项在本次提交中如实标注“不适用（仅文档，未改代码/未编译/未测试/未启动游戏）”。
+- 自本轮起，每次任务完成后向创作者发回**提交记录网址**（commit URL）；代码提交批次同时按六项汇报并附修改 `.cs` 与测试/编译报告直链。
+- 本轮（仅文档修订）六项中：修改的 `.cs` = 无（仅文档）；编译输出 = 不适用（未编译）；测试 = 不适用（未运行）；游戏运行日志 = 不适用（未部署未启动）；未验证 = M1-B 全部代码与实机项。

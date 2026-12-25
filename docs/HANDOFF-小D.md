@@ -609,6 +609,8 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 > 以上为已有正式规格 / `docs/PROJECT-HANDOFF.md` §7.2、§10.2 的要求汇总；具体实现步骤仍须先向创作者汇报并获准。
 >
 > **2026-12-25 晚（M1-B 准备，仅文档）**：小D已提交 [`docs/plans/m1-b-pre-implementation-review.md`](plans/m1-b-pre-implementation-review.md)（M1-B 实施前技术核查与详细实施方案，**待创作者审查批准；M1-B 尚未开始、未编码**）。核查要点（均为只读反汇编，未启动游戏）：`LunState` 缺顶层 `lowPotencyFeedbackPending`；`PlayerStore.Instance` 会懒创建（必须用 `HasInstance`/`IsInstanceExist()`）；`OnNewGameStarted` 在 `InitialSave` 生成 `runID` 之前触发；`OnGameLoadedNormal` 时 `modData/runID` 是否已恢复仍需 M1-C 实测；`OnHandlingNightlyServicesLate` 在 M1-B 不订阅、不启用自动保存。方案中的 Q1–Q7（未知字段、校验边界、映射方式、旧注释、服务分层、预留入口、测试 DLL 引用）均为**待确认技术建议**，不构成已确认规则；实现步骤未获批准前不编码。
+>
+> **同日 rev2（按审查意见修订，仅文档）**：已覆盖 Q1–Q7 处理结论；新增 `ModHelper` 存档隔离取证（`modId + ":" + key`，共享 `PlayerStore.modData` 字典、无访问控制、按前缀枚举/清理；不建议新增 JSON `modId` 字段，待审查确认）与 ES3 读档取证（`WriteSlotFile` 保存 `"playerStore"`；`LoadInto("playerStore")` 在 `OnGameLoadedInit` 之后、`OnGameLoadedEarly` 之前；故 M1-B 不订阅 Init、采用 `OnGameLoadedNormal`；ES3 默认成员序列化行为与实机时点仍待 M1-C 验证）；Q6 服务改为事务式 `TryMutate(token, ...)`（克隆→副本修改→校验→替换）+ `TrySave(token, ...)`；新增逐字段 A/B/C 校验表与离线测试计划表；未改代码。
 
 | 优先级 | 事项 | 状态 / 门禁 | 依据 / 下一步 |
 |---|---|---|---|

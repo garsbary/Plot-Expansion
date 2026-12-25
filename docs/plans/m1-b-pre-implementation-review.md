@@ -1,19 +1,19 @@
 # M1-B 实施前技术核查与详细实施方案（修订版 · 待审查）
 
-> 修订日期：2026-12-25（第二轮修订，按创作者/ChatGPT 对 `a648958` 的审查意见 Q1–Q7 与额外存档安全要求修订）
-> 仓库基线：`main` @ `a648958cd5bea8600aaafb8d431203c249e98f5d`；代码基线仍为 `0b6ad2c`（M1-A rev2）
-> 状态：**仅技术调查、方案修订与文档同步；M1-B 未获编码批准、尚未开始；本文所有实现方案/校验边界/接口命名/分批建议均为小D的技术建议，不构成创作者已确认规则，也不得当作剧情/数值规则。**
+> 修订日期：2026-12-25（第三轮修订，按创作者/ChatGPT 对 `4f2a344` 的审查意见：仅三项定点修订，不重写全文）
+> 仓库基线：`main` @ `4f2a344659769b5d46ca67b9bf5f244a2e305c61`（M1-B 方案 rev2）；代码基线仍为 `0b6ad2c`（M1-A rev2）
+> 状态：**仅技术调查、方案修订与文档同步；M1-B 未获编码批准、尚未开始；本文所有实现方案/校验边界/接口命名/分批建议均为小D的技术建议，不构成创作者已确认剧情/数值规则。**
 > 本轮未修改任何 `.cs`、测试程序、工程配置或 `manifest.xml`；未编译、未运行测试、未部署、未启动游戏、未接触存档。
 
 ---
 
 ## 0. 基线与环境核查
 
-- 分支：`main`；HEAD：`a648958`（`docs(M1-B): add pre-implementation technical review and proposal`）；与 `origin/main` 一致；工作区仅剩 3 份未跟踪的中文设定/规格工作副本（按既有约定不入库），无未提交的已跟踪改动。
+- 分支：`main`；HEAD：`4f2a344`（`docs(M1-B): revise pre-implementation review (Q1-Q7, modData isolation, ES3 lifecycle)`）；与 `origin/main` 一致；工作区仅剩 3 份未跟踪的中文设定/规格工作副本（按既有约定不入库），无未提交的已跟踪改动。
 - 环境：.NET SDK `10.0.405`；`src/PlotExpansion/local.props` 存在（`GameDir` 指向本机游戏目录，不入库）。
 - 游戏内已部署 DLL 仍为 M0 版（7,680 字节，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`）；`Managed` 目录内 `Newtonsoft.Json.dll` 为程序集 `Newtonsoft.Json` 版本 `13.0.0.0`（691,712 字节）。
 - 已按当前 GitHub `main` 重新读取：`docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md`、`docs/plans/m1-implementation-plan.md`、`docs/plans/m1-b-pre-implementation-review.md`、`docs/specs/len-v0.1-implementation-spec.md`、`docs/systems/variables.md`、`docs/decisions/decisions.md`；当前 `LunState.cs`、`LunRules.cs`、`Main.cs`、`DebugPanel.cs`、两个 `.csproj`、`Program.cs`（结构与既有 10 组测试）。
-- 本轮新增反汇编取证：`ModHelper.GetModDataKeys` / `ClearModData` / `GetModDataFolder`；`PlayerStore.WriteSlotFile` / `SaveGame` / `LoadGame` 及编译器生成 lambda（ES3 存档）；`PlayerStore` 字段元数据标志。
+- 本轮第三轮新增只读取证：`Newtonsoft.Json.dll`（13.0.0.0）元数据中的 `JsonLoadSettings`（`_duplicatePropertyNameHandling` 字段及 `DuplicatePropertyNameHandling` 属性）、`DuplicatePropertyNameHandling` 枚举（`Replace`/`Ignore`/`Error`）、`CommentHandling` 枚举（**仅 `Ignore`/`Load`，无 Error**）、`JsonToken.Comment`（枚举值 5）、`JsonTextReader` 的 `ParseObject` / `ParsePostValue` 方法体及异常字符串；以及 13.0.1 公开源码（`JamesNK/Newtonsoft.Json`，与 13.0.0.0 程序集对应同一 13.0.x 行为线，仅作行为参考，最终以离线测试实测为准）。
 
 ---
 
@@ -22,12 +22,23 @@
 | 编号 | 审查结论 | 本方案落实 |
 |---|---|---|
 | Q1 未知字段 | 创作者原则确认：**fail-closed**；未知字段拒绝读取；未知 schema 拒绝读取；不得静默忽略；未来升级必须显式迁移；读取失败保留原文、禁止自动覆盖 | 见 §4.1：根对象白名单 + 嵌套对象白名单逐层校验；未知 JSON 字段一律失败；`schema != 1` 失败；不依赖 Newtonsoft 的宽松设置 |
-| Q2 校验边界 | 重新制作完整字段表，按 A（正式规格明确）/ B（可由已确认规则推导）/ C（依据不足、保守或待定）分类；不得擅自增加上限/跨字段约束；`pendingAddictionDelta` 不得限 2；`contrabandTotal` 不得设上限；`weekday`/`visit.kind`/`visit.phase` 先核实 | 见 §4.2–§4.4（逐字段表与依据）；`pendingAddictionDelta` 只判 `≥0`；`contrabandTotal` 只判 `≥0` 无上限；`visit.phase` 证据为 `buy`/`nearness`（U-05）；`visit.kind` 为开放集合；`pendingReport.weekday` 仅校验整数（C） |
+| Q2 校验边界 | 重新制作完整字段表，按 A（正式规格明确）/ B（可由已确认规则推导）/ C（依据不足、保守或待定）分类；不得擅自增加上限/跨字段约束；`pendingAddictionDelta` 不得限 2；`contrabandTotal` 不得设上限；`weekday`/`visit.kind`/`visit.phase` 先核实 | 见 §4.2–§4.4（逐字段表与依据）；**`pendingAddictionDelta` 经第三轮审查修订为 `0–3`（B：三源各 +1；不限 2、不允许 99）**；`contrabandTotal` 只判 `≥0` 无上限；`visit.phase` 证据为 `buy`/`nearness`（U-05）；`visit.kind` 为开放集合；`pendingReport.weekday` 仅校验整数（C） |
 | Q3 字段映射 | 采纳 `[JsonProperty]` 显式指定 JSON 字段名；核实覆盖、重命名风险、防遗漏、依赖影响 | 见 §5.1：全部属性加 `[JsonProperty("camelCase")]`；字段名冻结规则；全字段键集合往返测试；`LunState.cs` 引入 Newtonsoft.Json 依赖说明 |
 | Q4 过时注释 | 允许 M1-B-1 修改 `LunState.cs` 时顺便修正旧 +3 与 `item_*` 前缀注释；只改注释，不改 `LunRules.cs` 旧逻辑、不提前实现 D-61 | 见 §7：仅在 `LunState.cs` 两处注释文字；不动常量/逻辑/`LunRules.cs` |
 | Q5 服务分层 | 采纳纯逻辑服务 + 存档适配器 + `FakeSaveBackend` | 见 §5.3：`ISaveBackend` 接口、`ModHelperSaveBackend`（Main 内）、`LunStateService` 职责/依赖/调用顺序/错误处理；`FakeSaveBackend` 仅在测试工程 |
 | Q6 会话防串档与事务式修改 | 采纳代次 + `runID` + `PlayerStore` 引用令牌；提供 `IsTokenCurrent`；预留事务式 `TryMutate` | 见 §5.2/§5.3：`TryMutate(token, mutate, out error)` 先克隆→副本修改→完整校验→成功才替换；`TrySave(token, out error)` 同样要求传入捕获的令牌；旧回调令牌必然被拒 |
 | Q7 测试工程引用 | 接受测试工程引用本机 `Managed` 的 `Newtonsoft.Json.dll`；不入库、只复制到测试 bin、用 `GameDir` 定位、MOD 工程 `Private=false`、缺失时明确报错 | 见 §5.5：csproj 拟改片段（本轮不改工程）；`.gitignore` 已含 `tests/**/bin/`、`tests/**/obj/` |
+
+### 1.1 第三轮审查（`4f2a344`）三项修订落实
+
+审查结论：整体方案方向认可；本轮**只做三项定点修订**，其余不重写。
+
+| 修订项 | 审查意见 | 本文落实位置 |
+|---|---|---|
+| R1 `pendingAddictionDelta` 范围 | 三独立来源（购买/上缴/越权）各最多 +1 → 单次来访临时记录最多 3；不得限 2，也不得允许 99；D-61 只约束每周最终实际并入成瘾度 ≤+2；即使第三源发生时周额度已满，仍为有效增加（增加优先于减少）。改为 **0–3，B 类** | §4.2 表；§6 A-14、A-20 |
+| R2 JSON 严格解析保证 | 逐项说明重复键、注释、尾随逗号、根对象后多余内容在 `Newtonsoft.Json 13.0.0.0` 下的实际拒绝机制，并各留独立离线测试 | §4.1.1（新增）；§6 A-09a–A-09e |
+| R3 `reductionItemIds` 去重 | 依 D-52/D-55“同次来访同一物品 ID 最多计一次”，重复 ID 直接拒绝、不自动去重、原文保留并坏档锁定；由 C 待定改为 **B 类** | §4.4 表；§6 A-17；§8 待定项移除该项 |
+| 其余审查确认 | `pendingReport.weekday` 保持仅整数待定；`visit.kind` 保持开放字符串；`visit.phase` 保持 U-05 的 `""/buy/nearness`；`patrolOpp7` 接受仅 `"disabled"`；不新增 JSON `modId`，沿用 `plot_expansion_lun` + `lun_state_v1`；保留 `OnGameLoadedNormal` 与 M1-C 实机验证门禁；不改剧情规则/数值/代码 | §4.2/§4.4/§2.4/§3.2 保持；§8 更新 |
 
 ---
 
@@ -74,7 +85,7 @@
 - 两个 MOD 即使都在 JSON 内部用 `schema`，其 JSON 字符串也在不同 `modData` 键下；`modId` 字段对隔离没有增益，属于冗余。
 - 新增字段会改变正式规格 §5.1 / 编解码白名单与既有“缺字段默认”的约定，收益不足。
 - 仅当游戏没有前缀隔离时才有必要；现已由 `ModDataKey = modId + ":" + key` 证明存在。
-- 结论由 ChatGPT 审查技术依据后最终决定；本方案不把它加入 JSON。
+- 结论：**不新增 JSON `modId` 字段**（审查已接受；沿用正式规格的 `plot_expansion_lun` + `lun_state_v1`）。
 
 ### 2.5 离线模拟测试（D 组）
 
@@ -146,7 +157,7 @@
 
 ### 4.1 总则（Q1 fail-closed）
 
-1. **根与 JSON 文本**：空串/空白/非法 JSON/截断/尾随内容/注释/尾随逗号/重复键 → 失败；根不是 JSON 对象（数组、字符串、数字、布尔、`null`）→ 失败；`state=null`、`error` 带原因。
+1. **根与 JSON 文本**：空串/空白/非法 JSON/截断/尾随内容/注释/尾随逗号/重复键 → 失败；根不是 JSON 对象（数组、字符串、数字、布尔、`null`）→ 失败；`state=null`、`error` 带原因。逐项技术实现与证据见 §4.1.1。
 2. **未知字段（fail-closed）**：每一层对象（顶层及 `opps[i]`、`pendingReport`、`visit`、`stashDeliveries[i]`、`inspection`、`routineReview`、`reviewFlags`）都使用**显式白名单**：出现任何白名单外的属性 → 失败。实现方式：用 `JObject.Load` 后枚举 `Properties()` 自行比对白名单（不依赖序列化器的忽略策略）。若使用直接反序列化路线则需 `MissingMemberHandling = MissingMemberHandling.Error` 且 `MemberSerialization.OptIn`；本方案采用手动 JToken 校验，因此**无论 Newtonsoft 默认设置如何，未知字段都会被拒绝**。
 3. **缺失 vs `null` 严格区分**：
    - 属性**缺失** → 使用该字段默认值（§4.2 表；旧档兼容依据：规格 §5.1 第 200 行“字段可增，旧档缺失字段取默认值”与 M1 计划 §4）。
@@ -156,6 +167,62 @@
 5. **`schema`**：缺失 → 默认 `1`（按缺失取默认）；类型错误/`null` → 失败；值不是 `1`（含 0、2、更高版本、负数、`1.5`、`"1"`）→ 失败（Q1：未知 schema 拒绝读取）。将来升级必须升 `schema` 并显式设计迁移函数；M1-B 不含任何迁移。
 6. **跨字段不变量**：M1-B **不**校验 `rank` 与已完成机会数一致、`line=white` 时 `addiction=0`、`visit.tierAtArrival` 与 `addictionTier` 一致等语义关系（正式规格与 M1 计划均未将其列为 JSON 校验项；且 M1-C 调试修改可能产生中间态）。仅单字段校验；测试中“非法跨字段状态”仅在有正式规格明文要求时增加，目前没有这样的 JSON 校验条文（列入 §8 待确认事项）。
 7. **解析失败原文不变**：`LunStateCodec` 不接触存储；`LunStateService` 在任何解析/校验失败时保留原始字符串、置坏档锁定、禁止保存与修改，不调用 backend 写入。
+
+### 4.1.1 严格 JSON 解析的技术保证（`Newtonsoft.Json 13.0.0.0`，R2）
+
+**前提证据（只读核查本机 `Managed\Newtonsoft.Json.dll`，程序集 13.0.0.0）**：
+
+| 事实 | 证据 |
+|---|---|
+| 读取器本身是宽松 JSON 方言，不是严格 RFC 8259 | 元数据中有 `ParseNumberNaN` / `ParseNumberPositiveInfinity` / `ParseNumberNegativeInfinity` 方法；13.0.1 源码 `ParseProperty()` 接受 `'...'` 单引号属性名与 `ValidIdentifierChar` 无引号属性名，并抛出 `"Invalid property identifier character: {0}."` |
+| 注释会被 token 化为 `JsonToken.Comment`（枚举值 5），而 `JsonLoadSettings.CommentHandling` 只有 `Ignore` / `Load` 两个值 | 枚举 `Newtonsoft.Json.JsonToken` 字段顺序确认 `Comment=5`；`Newtonsoft.Json.Linq.CommentHandling` 仅 `Ignore`、`Load`；**默认（Ignore）会被 `JObject.Load` 静默丢弃** → 仅靠默认 `JObject.Load` 不能拒绝注释 |
+| 重复属性名有显式拒绝开关 | `Newtonsoft.Json.Linq.JsonLoadSettings` 含 `_duplicatePropertyNameHandling` 字段及 `get/set_DuplicatePropertyNameHandling`；枚举 `DuplicatePropertyNameHandling` 含 `Replace` / `Ignore` / **`Error`** |
+| 根后多余内容在非多内容模式下抛异常 | `JsonTextReader.ParsePostValue` 源码：`if (SupportMultipleContent && Depth == 0) { ...; return false; } throw JsonReaderException.Create(this, "After parsing a value an unexpected character was encountered: {0}."...)`；DLL 字符串堆确认存在 `"After parsing a value an unexpected character was encountered"` 与 `"Additional text encountered"` |
+| 读取器对尾随逗号不保证拒绝（**不能依赖**） | 13.0.1 源码 `ParsePostValue()` 的 `case ',': _charPos++; SetStateBasedOnCurrent(); return false;` 不做前瞻；数组上下文 `ParseValue()` 遇 `]` 直接 `SetToken(JsonToken.EndArray)` 返回；即 `[1,]` 一类输入可能被接受 |
+
+**结论：单独调用 `JObject.Parse` / `JsonConvert.DeserializeObject` 无法同时满足四项拒绝**（注释默认被忽略、尾随逗号可能被接受、单引号/无引号属性名被接受）。因此 `LunStateCodec.TryDeserialize` 采用**三层防线**，不把正确性寄托在序列化器默认配置上：
+
+1. **第一层（主保证）：自带严格 RFC 8259 文法扫描 `StrictJsonText`**，直接对原始 `string` 做字符级递归下降校验（不建树、不改原文），任何不合法立即失败并给出字符位置。它显式规定：
+   - 对象文法：`'{' ws ( member ( ws ',' ws member )* )? ws '}'` —— `,` 后必须紧跟成员；`{"a":1,}` 在期望属性名处读到 `}` → 拒绝。
+   - 数组文法：`'[' ws ( value ( ws ',' ws value )* )? ws ']'` —— `[1,]`、`[,]` 在期望值处读到 `]`/`,` → 拒绝。
+   - 字符串只接受 `"` 起止，拒绝单引号、未转义控制字符、非法 `\u` / 转义；数字只接受 `-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?`，拒绝前导零、前导 `+`、`.5`、`1.`、`NaN`、`Infinity`、`undefined`（读取器虽支持，但非 JSON）。
+   - 跳过空白只认 JSON 空白（空格、`\t`、`\r`、`\n`）；遇 `/` 立即拒绝（**行注释 `//` 与块注释 `/* */` 在任何位置都不可能进入后续阶段**）。
+   - 每个对象的成员名在此层完成解码后，用 `HashSet<string>(StringComparer.Ordinal)` 查重；同一对象内重复（含 `"fa\u0076or"` 与 `"favor"` 这类转义等价）→ 拒绝；不同层对象的同名键互不影响。
+   - 根值消费完毕后只允许 JSON 空白直到字符串结束；`{"a":1}{"b":2}`、`{"a":1} x`、`{"a":1} 0` → 拒绝。
+   - 嵌套深度上限常量 `MaxJsonDepth = 16`（本模型最大深度 3 层：根 → `visit` → `reductionItemIds`），防资源耗尽。
+2. **第二层（纵深防御，使用 13.0.0.0 实际 API）**：把已通过第一层的同一字符串交给 `JsonTextReader` + `JObject.Load`：
+   ```csharp
+   using var sr = new StringReader(json);
+   using var reader = new JsonTextReader(sr)
+   {
+       DateParseHandling = DateParseHandling.None,   // 不把日期样式字符串转 DateTime
+       FloatParseHandling = FloatParseHandling.Double,
+       MaxDepth = MaxJsonDepth,
+       SupportMultipleContent = false                // 根后多余内容抛 JsonReaderException
+   };
+   var settings = new JsonLoadSettings
+   {
+       CommentHandling = CommentHandling.Load,        // 不静默忽略：加载后若发现 Comment 则拒绝
+       DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error, // 13.0.0.0 已确认存在
+       LineInfoHandling = LineInfoHandling.Ignore
+   };
+   var root = JObject.Load(reader, settings);         // 重复键 / 多余内容 → JsonReaderException
+   if (reader.Read()) return Fail("根值之后存在多余内容");
+   if (ContainsComment(root)) return Fail("不允许 JSON 注释"); // 遍历 JToken，遇 JTokenType.Comment 拒绝
+   ```
+   第一层已挡住绝大多数非法输入；第二层即使第一层出现假设外缺陷（或未来 Newtonsoft 行为差异）仍有独立拒绝路径，且所有 `JsonReaderException`/`JsonException` 被捕获转成失败（`state=null`），绝不冒泡。
+3. **第三层（语义校验）**：即 §4.2–§4.7 的逐字段白名单/类型/范围/集合校验；`JObject.Properties()` 逐层比对字段名白名单，出现未知属性即失败（不依赖任何 `MissingMemberHandling` 设置）。
+
+**四种情况分别如何被拒绝（实现方式与对应测试）**：
+
+| 情况 | 拒绝机制（实际实现） | 独立离线测试（§6） |
+|---|---|---|
+| 重复属性名 | 第一层 `HashSet<string>(Ordinal)` 在对象内查重（键为解码后的成员名）；第二层 `JsonLoadSettings.DuplicatePropertyNameHandling = Error` 再兜底，`JObject.Load` 抛 `JsonReaderException` 被捕获 | A-09a（顶层 / 嵌套 / 转义等价重复键，各独立断言） |
+| 注释 | 第一层扫描器在字符串外遇到 `/` 直接拒绝（含 `//`、`/* */`、根前/根后/对象内/数组内）；第二层 `CommentHandling.Load` + `ContainsComment` 兜底（防第一层失效时被 `Ignore` 静默吞掉） | A-09b（行注释、块注释、根后注释、对象内注释） |
+| 尾随逗号 | **不依赖 Newtonsoft**（读取器可能接受 `[1,]`）；第一层对象/数组文法在 `,` 之后强制要求下一个成员/值，遇到 `}`/`]` 即失败 | A-09c（对象尾随逗号、数组尾随逗号、嵌套尾随逗号） |
+| 根对象后多余内容 | 第一层要求根值后仅 JSON 空白至末尾；第二层 `SupportMultipleContent=false`（默认）在根后遇非空白抛 `JsonReaderException`（“After parsing a value…”/“Additional text encountered…”）并额外 `reader.Read()` 检查 | A-09d（两个根值、根后垃圾文本、根后数字、根后注释） |
+
+**失败语义**：任一层失败 → `TryDeserialize` 返回 `false`、`state=null`、`error` 为中文原因（含字段路径或字符位置，如 `位置 12: 对象成员后出现多余的逗号`）；`json` 输入串按 `string` 不可变原样保留，service 不调用 `backend.Set`、不改写存储，并将 `RawText` 原样留档、进入 `BadLocked`。**不做“先清理注释/去尾逗号/自动去重再解析”的修复式读取**。
 
 ### 4.2 顶层字段校验表（27 项；JSON 名 = camelCase，C# 属性为 PascalCase）
 
@@ -176,7 +243,7 @@
 | `pendingReport` | `PendingReport` `PendingReport?` | `null` | **是** | 对象，子字段见 §4.3 | 规格 §5.1 第 214 行“对象/空” | A |
 | `lastVisitDay` | `LastVisitDay` int | `0` | 否 | 整数 `≥0` | M1 计划第 111 行“非负天数”；规格第 215 行 | B |
 | `visit` | `Visit` `VisitSnapshot?` | `null` | **是** | 对象，子字段见 §4.4 | 规格 §5.1 第 216 行“对象/空” | A |
-| `pendingAddictionDelta` | `PendingAddictionDelta` int | `0` | 否 | 整数 `≥0`；**不设 `≤2` 上限，也不因 D-61 截断**；三源各自独立各 +1，单次来访临时记录可达 **3**（第三个有效来源即使周额度已满也必须保留其有效记录，以便增加优先判定）；结算时才 `min(pending, 2)` | 规格 §5.1 第 217 行“≥0”；第 281、289、295 行；D-51/D-53/D-61 | A（`≥0`）；B（可到 3 的含义推导） |
+| `pendingAddictionDelta` | `PendingAddictionDelta` int | `0` | 否 | 整数 **`0–3`**（B，R1 修订）：三个来源（购买 / 上缴 / 越权）各自独立最多 +1，单次来访临时记录最多 **3**；**不得限制为 2**，也不允许 4 以上/99；D-61 约束的是每个自然周**最终实际并入成瘾度**的累计增量 ≤+2，即使第三源发生时周额度已满，它仍须作为有效增加被记录（增加优先于减少）；结算时才对 `pendingAddictionDelta` 应用 D-61（周额度与增加优先规则），校验层不截断、不合并三源 | 规格 §5.1 第 217 行“≥0”、第 281、289、295 行；D-51/D-53/D-61；本轮审查 R1 | B（`≤3` 由三源各 ≤+1 推导）；A（`≥0`） |
 | `pendingAddictionReduction` | `PendingAddictionReduction` int | `0` | 否 | 整数 `≥0`（正数表示减多少）；不设上限 | 规格 §5.1 第 218 行；D-52/D-55 | B（类型/正负）；范围 C（无上限依据） |
 | `thanksPending` | `ThanksPending` bool | `false` | 否 | 布尔 | 规格 §5.1 第 219 行 | A |
 | `lowPotencyFeedbackPending` | `LowPotencyFeedbackPending` bool（**M1-B 新增**） | `false` | 否 | 布尔；旧档缺字段→false；M1-B 仅字段与编解码，不含购买触发/反馈台词/清理（M4） | 规格 §5.1 第 220、302、436、511 行；交接文档归属说明 | A |
@@ -187,7 +254,7 @@
 | `inspection` | `Inspection` `InspectionState?` | `null` | **是** | 对象，子字段见 §4.6 | 规格 §5.1 第 225 行“对象” | A |
 | `routineReview` | `RoutineReview` `RoutineReviewState?` | `null` | **是** | 对象，子字段见 §4.6 | 规格 §5.1 第 226 行“对象” | A |
 | `reviewFlags` | `ReviewFlags` `ReviewFlags?` | `null` | **是** | 对象，子字段见 §4.7 | 规格 §5.1 第 227 行“对象” | A |
-| `patrolOpp7` | `PatrolOpp7` string | `"disabled"` | 否 | 建议仅允许 `"disabled"`（v0.1 不读写、不加入、不计错过；将来接回需升 schema/迁移） | 规格 §5.1 第 228 行；Q-04；`LunState.DefaultPatrolOpp7` | B（由默认值+不读写推导；如审查认为过严可改 C 仅判字符串） |
+| `patrolOpp7` | `PatrolOpp7` string | `"disabled"` | 否 | 仅允许 `"disabled"`（v0.1 不读写、不加入、不计错过；将来接回需升 schema/迁移）——**审查已接受** | 规格 §5.1 第 228 行；Q-04；`LunState.DefaultPatrolOpp7` | B（v0.1 只允许 disabled） |
 | `deathPending` | `DeathPending` bool | `false` | 否 | 布尔 | 规格 §5.1 第 229 行；Q-10 | A |
 | `lunDead` | `LunDead` bool | `false` | 否 | 布尔 | 规格 §5.1 第 229 行 | A |
 
@@ -216,7 +283,7 @@
 | `visit.purchaseAddiction` | `PurchaseAddiction` bool | `false` | 否 | 布尔 | 规格 §5.1 第 216 行；D-51/D-56 | A |
 | `visit.contrabandAddiction` | `ContrabandAddiction` bool | `false` | 否 | 布尔 | 同上 | A |
 | `visit.overturnAddiction` | `OverturnAddiction` bool | `false` | 否 | 布尔 | 同上；D-53 | A |
-| `visit.reductionItemIds` | `ReductionItemIds` `List<string>` | `[]` | 否（数组本身）；元素也不得 null | 数组可为空；元素必须为非空字符串（`string.IsNullOrWhiteSpace` 拒绝）；**不按物品 ID 白名单校验**（物品表会随里程碑扩充）；**建议拒绝同一数组内 Ordinal 重复成员**（去重规则见 D-52/D-55 与 `TryAddAddictionReduction` 的实现；若审查认为属语义不变量可放宽为不查重，见 §8 第 4 项） | 规格 §5.1 第 216、286 行；D-52/D-55；`LunRules.cs:394–405` | B（非空字符串/去重）；C（是否 codec 强制查重） |
+| `visit.reductionItemIds` | `ReductionItemIds` `List<string>` | `[]` | 否（数组本身）；元素也不得 null | 数组可为空；元素必须为非空字符串（`string.IsNullOrWhiteSpace` 拒绝）；**同一数组内不得出现重复成员（解码后按 `StringComparer.Ordinal` 精确比较）；遇重复直接拒绝，不自动去重、不清理**；不做物品 ID 白名单（物品表随里程碑扩充） | 规格 §5.1 第 216、286 行；D-52/D-55“同次来访同一物品 ID 最多计一次”；`LunRules.cs:394–405` `TryAddAddictionReduction` 以 `Contains` 去重；本轮审查 R3 | B |
 | `visit.weeklyFavorGained` | `WeeklyFavorGained` int | `0` | 否 | `0–20` | D-09/variables §1.1 每周好感上限 +20；`LunRules.WeeklyFavorGainCap=20` 与 `GainWeeklyFavor` 夹取；`visit` 只记“每周已累计获得好感” | B |
 
 ### 4.5 子对象字段表：`stashDeliveries[i]`
@@ -382,17 +449,23 @@ public interface ISaveBackend
 | A-06 | 未知字段：顶层 `{"unknown":1}`；各嵌套对象内未知键（`visit`、`opps[0]`、`inspection` 等） | 全部失败，`state=null`，error 指出字段路径 | 每个对象层至少 1 条 | Q1 fail-closed |
 | A-07 | 未知 schema：`0/2/-1/999/1.5/"1"/null/true` | 全部失败，`state=null` | 各一条 | 不迁移、不猜测 |
 | A-08 | 缺失 schema `{}` | 成功且 `schema=1` | 断言 | 缺失默认而非坏档 |
-| A-09 | 非法 JSON：空串、空白、截断、尾随非法字符、注释、尾随逗号、重复键（`{"favor":1,"favor":2}`） | 全部失败；错误非空 | 逐例断言 | 原文不被 codec 修改 |
+| A-09 | 非法 JSON：空串、空白、截断（`{"favor":`）、非法 token（`{"favor":@}`）、裸标识符（`{favor:1}`）、单引号字符串（`{'favor':1}`）、未闭合字符串 | 全部失败；错误含位置且非空 | 逐例断言 | 原文不被 codec 修改 |
+| A-09a | **重复属性名**（独立测试）：顶层 `{"favor":1,"favor":2}`；嵌套 `{"visit":{"day":1,"day":2}}`；数组对象内 `{"opps":[{"state":"open","state":"locked"},…]}`；转义等价 `{"favor":1,"fa\u0076or":2}`；对照：同名键出现在不同对象层 `{"schema":1,"opps":[{"day":1,"state":"open"},…]}`（`day/state` 各自只出现一次） | 前四例失败（`state=null`、错误指出重复名/路径），确认不会被“后者覆盖前者”；对照用例不因跨对象同名失败（语义合法性由第三层字段校验决定） | 逐例断言（来自 §4.1.1 表） | 拒绝不静默覆盖 |
+| A-09b | **注释**（独立测试）：行注释 `{"favor":1 // c\n}`、根前 `// c\n{"favor":1}`、根后 `{"favor":1}\n/* end */`、对象内 `{/*c*/"favor":1}`、数组内 `{"visit":{"reductionItemIds":["a", // c\n "b"]}}`、未闭合块注释 `{"favor":1}/*` | 全部失败 | 逐例断言 | 注释不得被静默忽略 |
+| A-09c | **尾随逗号**（独立测试）：对象 `{"favor":1,}`；数组 `[1,]`（根非对象也应在此层先被判非法）；嵌套对象 `{"visit":{"day":1,}}`；嵌套数组 `{"visit":{"reductionItemIds":["black_injector",]}}`；空对象 `{,}` | 全部失败 | 逐例断言 | 不依赖 Newtonsoft 宽松/拒绝行为 |
+| A-09d | **根后多余内容**（独立测试）：`{"favor":1}{"favor":2}`；`{"favor":1} x`；`{"favor":1} 0`；`{"favor":1} null`；`{"favor":1} trailing`；`{}[]` | 全部失败 | 逐例断言 | 不多内容解析 |
+| A-09e | **额外非 JSON 方言**（独立测试）：`NaN`/`Infinity`/`-Infinity` 作为数值字面量；前导零 `01`；前导 `+` `{"favor":+1}`；`.5`；`1.`；非 JSON 空白（`\u00A0`） | 全部失败（`exposure:NaN` 等同样拒绝） | 逐例断言 | 严格 RFC 8259 |
 | A-10 | 根类型错误：`[]`、`"x"`、`123`、`true`、`null`、`[{}]` | 全部失败 | 逐例断言 | 不产生半成品状态 |
 | A-11 | 显式 `null`：标量/布尔/字符串/数组字段 `null`（如 `favor:null`、`thanksPending:null`、`opps:null`、`stashDeliveries:null`、`visit.reductionItemIds:null`） | 全部失败 | 逐字段抽样 | 统一严格类型 |
 | A-12 | 可空对象 `pendingReport/visit/inspection/routineReview/reviewFlags` 设为 `null` | 成功且往返保持 `null` | 逐字段断言 | 与“默认对象”不混 |
 | A-13 | 空集合：`stashDeliveries: []`、`visit.reductionItemIds: []` 成功；`opps: []` 失败；`stashDeliveries:[{}]`（kind 缺失→""）失败；`pendingReport:{}`（oppId 缺失→0）失败 | 符合预期 | 逐例断言 | 数组默认与元素校验 |
-| A-14 | 超范围/类型错误：`favor=-1/101/1.5/"5"`；`addiction=-1/13`；`exposure=-0.5/30.5/0.3/30.25/NaN 字面量`；`rank=-1/6`；`lastExposureTickDay=-1`；`frozenUntilDay=-1`；`contrabandTotal=-1`；`pendingAddictionDelta=-1`；`pendingAddictionReduction=-1`；`pendingAddictionDelta=3`（应成功）；`pendingAddictionDelta=99`（仅 ≥0，应成功，不按 2 截断；是否需要上限见 §8）；`contrabandTotal=999999`（成功，无上限）；`weeklyFavorGained=-1/21`；`lunReviewedAtRank=-1/6` | 除注明“成功”外均失败；成功项保留原值 | 逐例断言 | 无任意新增上限 |
+| A-14 | 超范围/类型错误：`favor=-1/101/1.5/"5"`；`addiction=-1/13`；`exposure=-0.5/30.5/0.3/30.25/NaN 字面量`；`rank=-1/6`；`lastExposureTickDay=-1`；`frozenUntilDay=-1`；`contrabandTotal=-1`（`contrabandTotal=999999` 应成功，无上限）；`pendingAddictionReduction=-1`；**`pendingAddictionDelta` 逐值**：`-1`/`4`/`99`/`1.5`/`"3"` → 失败；`0`/`1`/`2`/`3` → 成功且原值保留（`3` 表示三源各 +1 的临时记录，不截断为 2）；`weeklyFavorGained=-1/21`；`lunReviewedAtRank=-1/6` | 除注明“成功”外均失败；`pendingAddictionDelta=3` 不被改写；`4/99` 被拒 | 逐值断言 | 范围 0–3（B）；不加其他上限 |
 | A-15 | 非法枚举：`phase="POST"/"x"/null`；`line="black"/null`；`opps[i].state="unknown"`；`visit.phase="pre"/"x"`；`inspection.status="x"`；`inspection.result="x"`；`routineReview.result="x"`；`patrolOpp7="enabled"` | 失败 | 逐例断言 | 枚举严格 |
 | A-16 | 合法枚举边界：`visit.phase=""/"buy"/"nearness"`；`inspection.result=""`；`routineReview.result=""`；`stashDeliveries` 的 `kind` 分别为 `"L3"/"L5"` | 成功 | 逐例断言 | 不误拒默认值 |
-| A-17 | 集合成员非法：`reductionItemIds` 为 `[null]`、`[""]`、`["  "]`、`[1]`、`"not-array"`；`stashDeliveries` 为 `[null]`；`opps` 长度 5/7、含 `null`；`reductionItemIds` 重复 `["black_injector","black_injector"]` | 失败（重复成员按建议拒绝；若不查重见 §8 决策项） | 逐例断言 | 严格集合校验 |
+| A-17 | 集合成员非法：`reductionItemIds` 为 `[null]`、`[""]`、`["  "]`、`[1]`、`"not-array"`；`stashDeliveries` 为 `[null]`；`opps` 长度 5/7、含 `null`；**`reductionItemIds` 重复**：相邻重复 `["black_injector","black_injector"]`、非相邻重复 `["a","b","a"]` → 均失败；对照：`["black_injector","pink_alt_injector"]` 不同 ID 成功；`["a"," a"]` 按 Ordinal 不相等（带前导空格仍是非空字符串，不视为重复） | 重复一律失败、`state=null`、不自动去重；不同 ID 正常；失败时不产生半成品状态 | 逐例断言 | 重复=坏档，原文保留 |
 | A-18 | 跨字段状态：`rank=5` 但 `opps` 全 `locked`；`line="white"` 且 `addiction=5`；`visit.tierAtArrival` 与 `addiction` 档不一致 | **M1-B 不拒绝**（仅记录为语义不变量；无规格 JSON 校验依据，见 §4.1 第 6 条） | 明确记录“当前接受”；若创作者要求强制则另立规则/测试 | 不擅自增加跨字段约束 |
 | A-19 | 解析失败后原文不变（service/codec 分层）：`FakeSaveBackend` 存坏 JSON → `OnGameLoadedNormal` → 观察 `RawText`、`backend.Set` 计数；再调用 `TrySave` | `RawText` 与坏串逐字符相等；`Set` 0 次；`TrySave` 返回 false | 测试断言 + 原串比较 | 保护原始数据 |
+| A-20 | `pendingAddictionDelta` 三源语义（R1）上下文化：`visit` 快照含 `purchaseAddiction/contrabandAddiction/overturnAddiction=true` 时 `pendingAddictionDelta=3` 的成功往返与值保持；序列化不把 3 改写成 2；`pendingAddictionDelta` 与 `pendingAddictionReduction` 同时存在时（如 3 与 1）两者独立保留、由结算层处理（M1-B 不结算） | 成功且逐字段相等；无任何截断/合并 | 往返字段断言 | 不提前实现 D-61 结算 |
 
 ### B. 坏档保护（主要属 M1-B-3）
 
@@ -439,7 +512,7 @@ public interface ISaveBackend
 | 路径 | 操作 | 内容 |
 |---|---|---|
 | `src/PlotExpansion/Core/LunState.cs` | 修改（M1-B-1） | 新增顶层 `LowPotencyFeedbackPending`；全部属性加 `[JsonProperty]`；按 Q4 仅修正两处过时注释（`:65` “合计最多 +3”、`:71` `item_pink_alt_injector` 文字），不改任何常量/规则/逻辑 |
-| `src/PlotExpansion/Core/LunStateCodec.cs` | 新增（M1-B-1） | §4 字段校验、JToken 白名单解析、序列化、错误信息 |
+| `src/PlotExpansion/Core/LunStateCodec.cs` | 新增（M1-B-1） | §4 字段校验、§4.1.1 三层严格解析（`StrictJsonText` 文法扫描 + `JsonTextReader`/`JObject.Load` 纵深防御 + 逐字段校验）、序列化、错误信息 |
 | `src/PlotExpansion/Core/SaveSessionGuard.cs` | 新增（M1-B-2） | `SaveSessionToken`、`SaveSessionGuard` |
 | `src/PlotExpansion/LunStateService.cs` | 新增（M1-B-3） | 纯逻辑服务（`ISaveBackend` + store/runId/slotId/日志注入）；含事务式 `TryMutate`、`TrySave`、`TryCopyState`、`IsTokenCurrent`、`Shutdown` |
 | `src/PlotExpansion/Main.cs` | 修改（M1-B-3） | `ModHelperSaveBackend` 适配器、服务创建、2 个钩子订阅/退订、`Shutdown`、日志；不订阅夜切 |
@@ -456,22 +529,23 @@ public interface ISaveBackend
 
 ## 8. 风险、未解决问题、仍待创作者/ChatGPT 决定的事项
 
-**已由代码/反汇编证实（非实机）**：`ModHelper` 键拼接 `modId:key`、共享字典、按前缀枚举/清理；`PlayerStore.Instance` 懒创建、`HasInstance` 只判空；`ResetData` 清空实例；ES3 `LoadInto("playerStore")` 在 `Init` 之后、`Early` 之前；`OnNewGameStarted` 在 `InitialSave` 之前；`SafeInvoke` 逐处理器捕获；`Newtonsoft.Json` 13.0.0.0 存在。
+**已由代码/反汇编证实（非实机）**：`ModHelper` 键拼接 `modId:key`、共享字典、按前缀枚举/清理；`PlayerStore.Instance` 懒创建、`HasInstance` 只判空；`ResetData` 清空实例；ES3 `LoadInto("playerStore")` 在 `Init` 之后、`Early` 之前；`OnNewGameStarted` 在 `InitialSave` 之前；`SafeInvoke` 逐处理器捕获；`Newtonsoft.Json` 13.0.0.0 存在；`JsonLoadSettings.DuplicatePropertyNameHandling`（`Error`）存在；`CommentHandling` 仅 `Ignore`/`Load`、默认忽略注释；`JsonTextReader` 接受单引号/无引号属性名与 `NaN`/`Infinity` 字面量、尾随逗号不保证拒绝（均仅用于论证不能只靠 Newtonsoft 默认，需三层防线，见 §4.1.1）。
+
+**第三轮审查已定（不再列为待定）**：`pendingAddictionDelta` 校验 `0–3`（B，R1）；JSON 严格解析四类拒绝机制与独立测试（§4.1.1，R2）；`reductionItemIds` 重复成员直接拒绝（B，R3）；`patrolOpp7` 仅允许 `"disabled"`（B）；不新增 JSON `modId`，沿用 `plot_expansion_lun` + `lun_state_v1`；`OnGameLoadedNormal` 方案与 M1-C 门禁保留；测试工程引用本机 DLL 口径；`visit.phase` 按 U-05 的 `""/buy/nearness`；`visit.kind` 开放字符串；`pendingReport.weekday` 暂仅校验整数。
 
 **仅由反汇编推断 / 需 M1-C 实机验证**：
 - ES3 对 public 字段（`modData`/`runID`/`saveSlotId`）的实际恢复效果与默认序列化配置（未反编译 ES3 第三方库本身）；`OnGameLoadedNormal` 时三者确实可用的确认；`OnHandlingNightlyServicesLate` 触发时机与安全性（M1-B 不订阅）；真实 `ModHelper` 与多 MOD 隔离的实机表现（D 组）。
-- 离线测试通过不代表真实存档 API/钩子已验证。
+- 离线测试通过不代表真实存档 API/钩子已验证。§4.1.1 的三层实现（`StrictJsonText` 扫描、`JObject.Load` 设置、`reader.Read()` 复查）需在 M1-B-1 离线测试逐项实测确认；测试前视为“设计保证”。
 
-**仍需确认/决定**：
-1. **`pendingReport.weekday` 的取值范围/编号基准**（C）：当前建议仅校验整数；若确认是 `(day-1)%7` 0–6 或 1–7，再补范围校验与测试。
+**仍需确认/决定 / 未解决技术问题**：
+1. **`pendingReport.weekday` 的取值范围/编号基准**（C）：当前仅校验整数；若确认是 `(day-1)%7` 0–6 或 1–7，再补范围校验与测试。
 2. **`visit.phase` 是否还有其他状态值**（除 `buy`/`nearness` 与空串）；若有补充请给出。
-3. **`visit.kind`** 是否保持开放字符串集合（当前建议不白名单；如未来有完整值表再补）。
-4. **`reductionItemIds` 重复成员**：codec 是否应拒绝（当前建议拒绝，依据 D-52“按 ID 去重”与 `TryAddAddictionReduction` 实现）；若允许由规则层清理则放宽。
-5. **`pendingAddictionDelta` 是否设上限 3**：当前按规格“≥0”不设上限（且绝不低于/截断到 2）；若要求上限请明确写入规格。
-6. **`patrolOpp7` 仅允许 `"disabled"`** 是否采纳（B 推导）；若应允许任意文本，改为仅校验字符串。
-7. **字段名冻结与迁移规则**：确认 `[JsonProperty]` 方案与“仅新增不重命名，重命名必须升 schema+迁移”的约定。
-8. **抗外部直接调用**：`ModHelper` 无访问控制，是否接受“仅靠命名空间前缀”的隔离（小D认为可接受，无需 JSON `modId`）。
-9. **测试工程引用本机 DLL**：接受 `Private=true` 只复制到测试 bin、`Private=false` 用于 MOD（Q7 已原则接受，方案按此定稿）。
+3. **`visit.kind`** 保持开放字符串集合（不白名单）；若未来有完整值表再收紧。
+4. **`stashDeliveries.poolVersion` / `seed`**（C）：规格未定义含义与取值域，当前仅校验整数；后续里程碑确认后再定范围。
+5. **字段名冻结与迁移规则**：`[JsonProperty]` 方案下“只允许随 `schema` 升级新增/迁移，不得重命名或删除”的约定，请确认作为长期纪律。
+6. **`reductionItemIds` 重复判定边界**：按 `Ordinal` 精确比较（`"a"` 与 `"a "`/`"A"` 视为不同字符串）；在无物品 ID 白名单前不进行语义归一化。若需大小写/别名归一化请明确物品 ID 规范。
+7. **跨字段不变量**：M1-B 维持不做跨字段语义校验（`rank` 与 `opps` 一致性、`line=white` 与 `addiction` 等）；如需强制请作为规格新增条文另行确认。
+8. **M1-C 实机门禁**：`OnGameLoadedNormal` 时 `modData`/`runID`/`saveSlotId` 已恢复、新游戏空 `runID` 刷新、`OnHandlingNightlyServicesLate` 是否启用自动保存、多 MOD 实机隔离（D-04），均待 M1-C 实测，不因本轮文档通过而改变。
 
 ---
 
@@ -481,7 +555,7 @@ public interface ISaveBackend
 
 | 批次 | 范围 | 验收标准 |
 |---|---|---|
-| **M1-B-1 · 模型与编解码** | `LunState.cs`（新增字段 + `[JsonProperty]` + 按 Q4 修两处注释）；`Core/LunStateCodec.cs`；`PlotExpansion.csproj` 与测试工程引用/链接；A 组测试 | 两工程编译 0 警告 0 错误；原有 10 组 401 条全过 + A 组全过；键集合/全字段往返/默认值/fail-closed 未知字段/schema/根类型/null/越界/枚举/集合/原文不变均覆盖；未改 `Main.cs`/`DebugPanel.cs`/`LunRules.cs`；未部署 |
+| **M1-B-1 · 模型与编解码** | `LunState.cs`（新增字段 + `[JsonProperty]` + 按 Q4 修两处注释）；`Core/LunStateCodec.cs`（含 `StrictJsonText`）；`PlotExpansion.csproj` 与测试工程引用/链接；A 组测试 | 两工程编译 0 警告 0 错误；原有 10 组 401 条全过 + A 组全过；键集合/全字段往返/默认值/fail-closed 未知字段/schema/根类型/null/越界/枚举/集合/原文不变均覆盖；**A-09a–A-09e 各自独立证明重复键/注释/尾随逗号/根后内容/非 JSON 方言被拒；A-14 证明 `pendingAddictionDelta` 仅 `0–3`、3 不被改写、4/99 被拒；A-17 证明重复 `reductionItemIds` 被拒且不自动去重；A-20 证明三源临时记录 3 往返不变**；未改 `Main.cs`/`DebugPanel.cs`/`LunRules.cs`；未部署 |
 | **M1-B-2 · 会话守卫** | `Core/SaveSessionGuard.cs`；C 组中令牌/代次/引用/空 runID 过渡（纯 guard 部分）测试 | 编译 0/0；`IsCurrent` 全部条件正反用例通过；`BeginSession`/`Invalidate` 代次单调、旧令牌失效；未接线钩子、无部署 |
 | **M1-B-3 · 服务与接线** | `LunStateService.cs`；`Main.cs` 适配器 + 2 钩子订阅/退订 + `Shutdown`；B/C/D 服务级测试；`tests/reports/m1-b-3/` | 编译 0/0（MOD `-p:SkipModInstall=true`）；全量测试 PASS（401 + 新增）/FAIL 0；静态核查 `Main.cs` 仅 2 钩子、`OnDisable` 不写档、`TryMutate` 事务式、坏档无覆盖入口、未知字段拒绝；未部署；普通 commit + push；交 ChatGPT 审查与创作者验收 |
 

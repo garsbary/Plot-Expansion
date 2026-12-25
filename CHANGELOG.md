@@ -7,6 +7,18 @@
 
 ---
 
+## [0.1.0 · M1 · docs · m1-b-review-rev3] · 2026-12-25 · M1-B 实施前方案第三轮定点修订（R1–R3；仅文档，待审查；代码未修改）
+
+- **修订原因**：创作者/ChatGPT 审查 `4f2a344` 后要求只做三项定点修订，不重写全文：① `pendingAddictionDelta` 范围改为 `0–3`（B）；② 补足 JSON 严格解析的技术保证与独立测试；③ `visit.reductionItemIds` 重复成员按 B 类直接拒绝。其余方案与已接受事项保持不变。
+- **修订文件**：`docs/plans/m1-b-pre-implementation-review.md`（第三轮定点修订）；同步本 `CHANGELOG.md`、`docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md`。**仅文档**。
+- **R1**：`pendingAddictionDelta` 校验 `0–3`（B：三源购买/上缴/越权各最多 +1，单次来访临时记录最多 3；不得限 2、不得允许 99；D-61 仅约束每周最终实际并入成瘾度 ≤+2；第三源即使周额度已满仍须记录为有效增加）；测试 A-14 逐值、A-20 往返不截断。
+- **R2**：新增 §4.1.1——`Newtonsoft.Json 13.0.0.0` 元数据证据（`JsonLoadSettings.DuplicatePropertyNameHandling`/`Error`、`CommentHandling` 仅 `Ignore`/`Load`、`JsonToken.Comment=5`、`ParseNumberNaN*` 方法）与 13.0.1 源码行为（注释被 token 化、默认被忽略；尾随逗号不保证拒绝）；`LunStateCodec.TryDeserialize` 三层防线：① 自带严格 RFC 8259 文法扫描 `StrictJsonText`（拒绝注释、尾随逗号、单引号/无引号名、`NaN/Infinity`、重复键含转义等价、根后任何非空白、深度上限 16）；② `JsonTextReader`（`SupportMultipleContent=false`）+ `JsonLoadSettings{ CommentHandling=Load, DuplicatePropertyNameHandling=Error }` + `ContainsComment` + `reader.Read()` 复查；③ 字段白名单/类型/范围校验；独立测试 A-09a–A-09e。
+- **R3**：`visit.reductionItemIds` 同数组重复 ID（Ordinal）直接拒绝、不自动去重、原文保留并坏档锁定，改列 B 类（依据 D-52/D-55 与 `TryAddAddictionReduction` 去重实现）；测试 A-17 扩充。
+- **其余**：`patrolOpp7` 仅 `"disabled"` 与不新增 JSON `modId` 经审查接受；`pendingReport.weekday` 仍仅整数待定、`visit.kind` 开放字符串、`visit.phase` `""/buy/nearness`、`OnGameLoadedNormal` 与 M1-C 门禁保持；不改剧情规则/数值。
+- **纪律**：未修改任何 `.cs`、测试程序、工程配置、`manifest.xml`；未编译、未测试、未部署、未启动游戏、未接触存档；M1-B 尚未开始、未获编码批准。
+
+---
+
 ## [0.1.0 · M1 · docs · m1-b-review-rev2] · 2026-12-25 · M1-B 实施前方案第二轮修订（Q1–Q7 审查意见 + MOD 存档隔离/ES3 读档取证；仅文档，待审查；代码未修改）
 
 - **修订原因**：创作者/ChatGPT 审查 `a648958` 后给出 Q1–Q7 结论及额外存档安全要求（未知字段 fail-closed、字段校验逐项分类、MOD 间 modData 隔离、生命周期读档时点、事务式 `TryMutate`、测试工程引用等）。

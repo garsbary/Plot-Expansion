@@ -1,0 +1,634 @@
+# 窗口交接文档 · HANDOFF-小D
+
+> 生成日期：2026-12-25（Asia/Shanghai）
+> 仓库：<https://github.com/garsbary/Plot-Expansion>（默认分支 `main`；本机 remote = `ssh://git@ssh.github.com:443/garsbary/Plot-Expansion.git`）
+> 对应提交：`b94c7c018f2ac7dcc4040c9ce5b0c00caf7360ba`（短 `b94c7c0`，2026-12-25 12:10:02 +0800）
+> 同步方式：本次编写前已执行 `git fetch origin && git pull --ff-only origin main`，结果 `Already up to date.`，工作区干净。
+> 基线区分：**文档基线 = `b94c7c0`；最新代码提交 = `0b6ad2c`**（`b94c7c0` 只是文档提交；代码自 `0b6ad2c` 后未再改动）。
+> 用途：供新对话窗口直接接手。先读本文，再按需读 `docs/PROJECT-HANDOFF.md`、规格与代码。
+
+**先纠正任务模板的前提**：本仓库是《深空当铺》（Probably Stolen）的 **C# / .NET（Unity）模组**，不是 Minecraft Java 模组。仓库里**没有** `gradle.properties`、`mods.toml`、`fabric.mod.json`、`build.gradle`、`build.gradle.kts`、任何 `.java` 文件；也没有 MC 版本 / 加载器 / 已注册物品、机器、菜单、BlockEntity / 网络包 / Java 配方这些对象（`git ls-files` 无匹配）。对应的东西是 `manifest.xml` + `IMod` / `ModHelper` / `ModLog`、`src/PlotExpansion/**/*.cs`、`PlotExpansion.csproj`。模板里的 MC 字段在本仓库一律**不适用**；这一假设与仓库事实的差异记入第 9 节（冲突第 1 条）。
+
+---
+
+## 0. 本次核对记录（按任务顺序）
+
+### 0.1 仓库定位与 GitHub 同步
+
+- 仓库地址来源：本机 `git remote -v`；网页地址 <https://github.com/garsbary/Plot-Expansion>。
+- 默认分支：`main`（`origin/HEAD -> origin/main`）。
+- 同步结果：`git fetch origin && git pull --ff-only origin main` → `Already up to date.`。
+- 最新提交：`b94c7c0`（完整 `b94c7c018f2ac7dcc4040c9ce5b0c00caf7360ba`），2026-12-25 12:10:02 +0800，`docs(M1): add D-61 weekly addiction cap and clean up T-16`。
+- 提交总数 **17**（不足 20 条；以下 `git log --format="%h %ci %s"` 即全部历史）：
+
+```text
+b94c7c0 2026-12-25 12:10:02 +0800 docs(M1): add D-61 weekly addiction cap and clean up T-16
+08ad0c6 2026-12-25 01:22:40 +0800 docs(M1): sync Len purchase pool and drug detection rules
+03dcbbf 2026-12-24 22:33:02 +0800 docs(M1): clarify purchase item classification and addiction rules
+bf8ddc7 2026-12-24 22:11:06 +0800 docs: add project handoff for cross-chat context
+0b6ad2c 2026-12-24 21:17:56 +0800 feat(M1-A): implement addiction revisions and daily tick dedup
+cd64ac4 2026-12-24 21:06:33 +0800 docs(M1): confirm increase-first priority applies to all three sources (code pending)
+cd6e221 2026-12-24 20:46:15 +0800 docs(M1): clarify okomoxi injector ID and purity gate (code pending)
+9707584 2026-12-24 12:46:23 +0800 docs(M1): revise addiction rules and tick dedup spec (code pending)
+b41e492 2026-12-24 12:13:05 +0800 fix(M1-A): clarify tick and reduction contracts, update report counts
+ae48df8 2026-12-24 00:37:44 +0800 feat(M1-A): add LunState model, pure rules, and offline tests
+12323e5 2026-12-23 23:49:02 +0800 docs: add M1 implementation plan (pending confirmation)
+fceace7 2026-12-23 21:21:31 +0800 Update spec status: M0 complete, M1 not yet started
+d83dcce 2026-12-23 21:13:25 +0800 Record M0 rebuild deployment and deterministic build verification
+9338c7a 2026-12-23 21:01:06 +0800 Archive v0.1 implementation spec and remove machine-specific paths
+fc99068 2026-12-23 20:39:32 +0800 feat: M0 工程骨架（可加载、F8 日志、F9 面板、mod-scan 通过）
+069511c 2026-12-22 22:31:21 +0800 docs: 精简 README 首页，移除重复内容
+7f0340f 2026-12-22 22:18:39 +0800 docs: 初始化 Plot-Expansion 仓库，归档伦警官线 v14 与屠夫线设计
+```
+
+### 0.2 完整文件树（Git 跟踪的全部 41 个文件；已排除 `.git/`、`bin/`、`obj/`）
+
+```text
+.gitignore
+CHANGELOG.md
+README.md
+docs/
+  PROJECT-HANDOFF.md
+  project-plan.md
+  character/
+    butcher.md
+    len.md
+    others.md
+  decisions/
+    decisions.md
+  plans/
+    m1-addiction-tick-revision-plan.md
+    m1-implementation-plan.md
+  specs/
+    len-v0.1-implementation-spec.md
+  story/
+    story-flow.html
+    story-flow.md
+    timeline.md
+  systems/
+    dependencies.md
+    variables.md
+src/
+  .gitkeep
+  PlotExpansion/
+    Core/
+      LunRules.cs
+      LunState.cs
+    DebugPanel.cs
+    Main.cs
+    PlotExpansion.csproj
+    README.md
+    local.props.example
+    manifest.xml
+tests/
+  PlotExpansion.Tests/
+    PlotExpansion.Tests.csproj
+    Program.cs
+  reports/
+    m1-a/
+      build-mod.txt
+      build-tests.txt
+      report.md
+      test-output.txt
+    m1-a-rev2/
+      build-mod.txt
+      build-tests.txt
+      report.md
+      test-output.txt
+  screenshots/
+    m0-f8-logs.png
+    m0-f9-panel.png
+    m0-mod-detail.png
+    m0-mod-scan.png
+  test-log.md
+```
+
+- 本机另有被 `.gitignore` 排除、**未入库**的文件：`src/PlotExpansion/local.props`、`src/PlotExpansion/bin/`、`src/PlotExpansion/obj/`、`tests/PlotExpansion.Tests/bin/`、`tests/PlotExpansion.Tests/obj/`；以及工作区根目录的 3 份工作副本、`.workbuddy/memory/2026-12-25.md`、`probe/`（见第 8 节）。
+
+### 0.3 实际读取范围
+
+- **已逐文件读**：`README.md`、`CHANGELOG.md`（含最新两条 2026-12-25 条目）、`docs/PROJECT-HANDOFF.md`、`docs/project-plan.md`、`docs/decisions/decisions.md`、`docs/systems/variables.md`、`docs/character/len.md`、`docs/character/butcher.md`（开头）、`docs/character/others.md`（开头）、`docs/story/story-flow.md`（开头）、`docs/story/timeline.md`（开头）、`docs/systems/dependencies.md`（开头）、`docs/plans/m1-implementation-plan.md`（头部）、`docs/plans/m1-addiction-tick-revision-plan.md`（头部）、`docs/specs/len-v0.1-implementation-spec.md`（头部、§4.1 关键行、§5.1 状态表与购买/成瘾规则、§6.1 Q-12–Q-16、§6.2 T-14–T-16、§7、§9–§10 的进度行）、`src/PlotExpansion/README.md`、`manifest.xml`、`PlotExpansion.csproj`、`local.props.example`、`.gitignore`、`Main.cs`、`DebugPanel.cs`、`Core/LunState.cs`、`Core/LunRules.cs`、`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`、`tests/PlotExpansion.Tests/Program.cs`、`tests/test-log.md`、`tests/reports/m1-a-rev2/report.md`、`tests/reports/m1-a-rev2/build-mod.txt`、`tests/reports/m1-a-rev2/build-tests.txt`、`tests/reports/m1-a-rev2/test-output.txt`（末尾统计）。
+- **未逐行读**：`tests/reports/m1-a/*`（旧规则历史证据，`tests/reports/m1-a-rev2/report.md` 已说明其被保留不改）、`docs/story/story-flow.html` 内嵌的 182 个节点全文（只在项目交接文档中引用其规模与摘要）、`tests/screenshots/*.png` 图像内容（只按 `tests/test-log.md` 引用）。
+- **任务模板要求但仓库不存在、无法读取的文件**：`gradle.properties`、`mods.toml`、`fabric.mod.json`、`src/main/resources/**`（配置 / `lang`）、所有 `*.java`；`src/` 下只有 C# 工程。
+
+### 0.4 代码里真实存在的东西（摘要，详表见第 3 节）
+
+- 只有：一个 `IMod` 入口（`Main.cs`）+ 一个 F9 调试面板与 3 个只读/测试按钮（`DebugPanel.cs`）+ M1-A rev2 的在库纯数据模型与纯规则（`Core/LunState.cs`、`Core/LunRules.cs`）+ 一个离线测试程序（`tests/PlotExpansion.Tests/Program.cs`，401 条断言通过）。
+- **没有**：顾客、对话、日程、服务/交易菜单、存档读写（`OnGameLoadedNormal` / `OnNewGameStarted` / `OnHandlingNightlyServicesLate` 钩子均未订阅）、物品/机器注册、网络包、配方注册、真实交易流程。游戏内实际部署的仍是 M0 版 DLL，M1-A rev2 的 `Core/` 代码尚未接入 `Main.cs`。
+
+---
+
+## 1. 30 秒速览
+
+| 项 | 内容 |
+|---|---|
+| 模组是什么 | 《深空当铺》（Probably Stolen）的非官方剧情扩展 MOD「**Plot Expansion**」：给原版剧情较薄的角色（屠夫、伦警官、通缉犯）补长期剧情与互动，并为买下店铺后的后期提供新目标（`README.md`、`docs/project-plan.md`） |
+| 一句话玩法目标 | 原版买下店铺后缺少持续经营目标；用买房前的 NPC 长期关系放慢节奏，买房后以「霍尔特进场 → 守店与街区」作为第二章新目标，让前期人脉在后期给出反馈（`docs/project-plan.md` §0） |
+| 游戏版本 | 本机实机验证版本 **1.0.1.5**（Steam buildid 27316719，`tests/test-log.md` 第 11 行）；`manifest.xml` 声明适用 **1.0.1** |
+| 模组版本 / ID / 作者 | `0.1.0` / `plot_expansion` / `garsbary`（`src/PlotExpansion/manifest.xml`） |
+| 技术栈 / 加载器 | C#（`netstandard2.1`）；游戏内置 Mod 加载器，入口接口 `IMod`（`Init` / `OnEnable` / `OnDisable`），使用 `ModHelper` / `ModLog` / `ModManifest`；程序集 `PlotExpansion.dll`；`<Prerequisites />` 空、`<Capabilities />` 空 |
+| 关键依赖及版本号 | 仅引用游戏自带 DLL：`Assembly-CSharp.dll`、`UnityEngine.dll`、`UnityEngine.CoreModule.dll`（来自 `<GameDir>\Probably Stolen_Data\Managed`，`Private=false`，不打包）；无 NuGet 包。计划中的 `Newtonsoft.Json.dll` 尚未引用（只在 M1-B 计划中，版本【不确定】） |
+| MC 版本 / 加载器 | **不适用**：本模组不是 Minecraft 模组；无 MC 版本，无 Forge/Fabric/NeoForge，无 `mods.toml` / `fabric.mod.json` / `gradle.properties` / Java 源码 |
+| 仓库地址 | <https://github.com/garsbary/Plot-Expansion>（默认分支 `main`） |
+| 最新 commit | `b94c7c0`（`docs(M1): add D-61 weekly addiction cap and clean up T-16`，2026-12-25 12:10:02 +0800） |
+| 最新代码 commit | `0b6ad2c`（`feat(M1-A): implement addiction revisions and daily tick dedup`，2026-12-24 21:17:56 +0800） |
+| 当前真实可运行状态 | 游戏内实际部署的是 **M0 版 DLL**（7,680 字节，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`，`tests/reports/m1-a-rev2/report.md` §3）；仓库里的 M1-A rev2 产物 23,040 字节，**未部署、未接入入口、未实机验证** |
+| 当前阶段 | **M1「存档与规则内核」进行中**：M1-A rev2 已提交待 ChatGPT 代码审查与创作者验收；M1-B（JSON 存档、坏档保护、会话防串档）与 M1-C（F9 面板 + 实机验收）未开始；**不是 M2** |
+| 状态口径提醒 | 「助手自测通过」「ChatGPT 审查」「创作者验收」「游戏内实机验证」是四个不同状态，不能互相替代（`docs/PROJECT-HANDOFF.md` §1、§5.2） |
+
+---
+
+## 2. 已完成清单（每条附证据）
+
+> 口径：`完成` = 已有仓库内证据；M1-A rev2 仅「助手自测完成」，**尚待审查、验收、实机验证**。
+
+| # | 已完成事项 | 证据（路径 + commit 哈希） | 状态口径 |
+|---|---|---|---|
+| 1 | 仓库初始化，归档伦警官线 v14 与屠夫线设计 | `docs/character/`、`docs/decisions/decisions.md`、`docs/systems/`、`docs/story/`、`README.md`、`CHANGELOG.md`；`7f0340f`、`069511c` | 已提交 |
+| 2 | 伦警官线 v0.1 实现规格（审核通过 + 多轮修订） | `docs/specs/len-v0.1-implementation-spec.md`；`9338c7a`、`9707584`、`cd6e221`、`cd64ac4`、`03dcbbf`、`08ad0c6`、`b94c7c0` | 规格已审；最新规则以 D-57–D-61 为准 |
+| 3 | **M0 工程骨架**：`IMod` 入口、`manifest.xml`、F8 日志、F9 三按钮面板、`mod-scan` 通过 | `src/PlotExpansion/Main.cs`、`DebugPanel.cs`、`PlotExpansion.csproj`、`manifest.xml`；`fc99068`；`tests/test-log.md` M0-01–M0-06；`tests/screenshots/` | **游戏内实机验证通过**（1.0.1.5，2026-12-23） |
+| 4 | M0 去本机路径重构、重新编译、确定性构建与重新部署 | `tests/test-log.md` M0-07–M0-08；`9338c7a`、`d83dcce`、`fceace7`、`src/PlotExpansion/local.props.example` | 实机验证通过（2026-12-23） |
+| 5 | M1 实施计划（A/B/C 三批）与成瘾 / 每日 tick 最小改动方案，获创作者确认 / 批准 | `docs/plans/m1-implementation-plan.md`、`docs/plans/m1-addiction-tick-revision-plan.md`；`12323e5`、`9707584`、`cd64ac4` | 计划已确认 / 批准 |
+| 6 | M1-A 初版（数据模型、规则、离线测试） | `tests/reports/m1-a/report.md`、`tests/reports/m1-a/test-output.txt`；`ae48df8`、`b41e492` | 历史证据；已被 rev2 取代，不作当前验收依据 |
+| 7 | **M1-A rev2**：`lastExposureTickDay` 持久化去重；治疗药按物品 ID 去重与奥克莫吸 45% 纯度门槛；三源增加优先结算；扩离线测试 | `src/PlotExpansion/Core/LunState.cs`（216 行）、`src/PlotExpansion/Core/LunRules.cs`（635 行）、`tests/PlotExpansion.Tests/Program.cs`（1067 行）、`tests/reports/m1-a-rev2/{report.md,build-mod.txt,build-tests.txt,test-output.txt}`；`0b6ad2c` | 助手自测：编译 **0 警告 0 错误**、离线 **PASS 401 / FAIL 0**（退出码 0）；**待 ChatGPT 代码审查、待创作者验收、未部署、未实机验证** |
+| 8 | 跨聊天项目交接文档 | `docs/PROJECT-HANDOFF.md`；`bf8ddc7`（`08ad0c6`、`b94c7c0` 持续同步） | 已维护 |
+| 9 | 2026-12-24 购买物品分类与成瘾度判定（D-56）文档同步 | `docs/decisions/decisions.md`、`docs/systems/variables.md`、`docs/character/len.md`、规格 §5.1 / Q-13、`docs/story/story-flow.html`；`03dcbbf` | 仅文档，未改代码 |
+| 10 | 2026-12-25 购买机制与药物检测规则（D-57–D-60）文档同步 | `docs/decisions/decisions.md`、`docs/specs/len-v0.1-implementation-spec.md`（§4.1、§5.1、Q-14–Q-16、T-14–T-16）、`docs/systems/variables.md`、`docs/character/len.md`、`tests/test-log.md` T-14、`CHANGELOG.md`；`08ad0c6` | 仅文档；**未改任何 `.cs`、未编译 / 测试 / 部署 / 实机** |
+| 11 | 2026-12-25 成瘾度每周总增加上限 +2（D-61）文档同步 + T-16 清单整理 + 附录 A 更正 | `docs/decisions/decisions.md`（D-61、撤回表）、规格 §5.1（含 9 条规则测试用例，仅设计）、`docs/systems/variables.md`、`docs/character/len.md`、`docs/PROJECT-HANDOFF.md`、`docs/story/story-flow.html`、`tests/test-log.md` T-17、`CHANGELOG.md`；`b94c7c0` | 仅文档；**未改 `.cs`、未编译 / 测试 / 部署 / 实机、未进 M1-B** |
+| 12 | 本交接文档 | `docs/HANDOFF-小D.md`（本次单独文档提交；SHA 见 Git 历史） | 仅文档 |
+
+---
+
+## 3. 代码里真实存在的东西
+
+### 3.1 Mod 入口、注册与 F9 面板
+
+- **入口**：`PlotExpansion.Main : IMod`（`src/PlotExpansion/Main.cs`，63 行）；`ModId = "plot_expansion"`（第 13 行，与 `manifest.xml` 的 `<ID>` 一致）；静态 `Instance`；`ModManifest Manifest`；`ModLog Log`。
+  - `Init(ModManifest)`：保存 `Instance` / `Manifest`，`Log = new ModLog(manifest)`，写两条日志（含 `manifest.ModVersion`）。
+  - `OnEnable()`：写 `OnEnable：加载成功，游戏版本=` + `ModHelper.GetGameVersion()`；`new DebugPanel(ModId, Log)` 并 `Register()`；返回 false 时写警告日志（`F9 调试面板注册返回 false…`）。
+  - `OnDisable()`：`debugPanel.Unregister()` 并置空，写 `OnDisable：已卸载，未改动任何游戏数据。`
+  - 代码中**没有**订阅 `OnGameLoadedNormal` / `OnNewGameStarted` / `OnHandlingNightlyServicesLate` 等生命周期钩子。
+- **F9 调试面板**（`src/PlotExpansion/DebugPanel.cs`，84 行）：`PanelId = "m0"`，分类 `CategoryInfo = "状态"`、`CategoryTest = "测试"`。
+  - `Register()` = `ModHelper.AddDebugPanel(modId, "m0", "Plot Expansion · M0", new[] { "状态", "测试" })`；再 `ModHelper.AddDebugFunction` 注册 3 个按钮：
+    1. 「打印模组信息」→ `LogModInfo`（输出 manifest 的 ID / Name / ModVersion / `ModHelper.GetGameVersion()` / “当前阶段：M0 工程骨架…”；`tall: true`）；
+    2. 「打印当前日期」→ `LogCurrentDay`（只读 `StoreStation.GetDayCounter()`；≤0 时提示没有进行中的存档；异常写入 `log.Warning`）；
+    3. 「写一条测试日志」→ `LogTestLine`（输出 `F9 测试日志正常：yyyy-MM-dd HH:mm:ss`）。
+  - `Unregister()` = `ModHelper.RemoveDebugFunctions(modId)`，并记录移除数量。
+- **真实注册项仅此而已**：1 个 Mod 入口、1 个 F9 面板、3 个调试按钮。**没有**顾客、对话、交易/服务菜单、物品或机器注册、BlockEntity（游戏无此概念）、网络包、配方注册。
+- **Manifest**（`src/PlotExpansion/manifest.xml`）：`<ID>plot_expansion</ID>`、`<Name>Plot Expansion</Name>`、`<Author>garsbary</Author>`、`<ModVersion>0.1.0</ModVersion>`、`<GameVersions><Version>1.0.1</Version></GameVersions>`、`<Prerequisites />`、`<Assemblies><Assembly>PlotExpansion.dll</Assembly></Assemblies>`、`<Capabilities />`。
+- **工程配置**（`src/PlotExpansion/PlotExpansion.csproj`）：`TargetFramework netstandard2.1`、`LangVersion latest`、`AssemblyName PlotExpansion`、`RootNamespace PlotExpansion`、`Nullable disable`；`<Import Project="local.props" Condition="Exists('local.props')" />`；`CheckGameDir` 在缺少 `GameDir` 时构建报错；`ManagedDir = $(GameDir)\Probably Stolen_Data\Managed`；`ModInstallDir = $(GameDir)\Mods\PlotExpansion`；引用 `Assembly-CSharp`、`UnityEngine`、`UnityEngine.CoreModule`（均 `Private=false`）；`ModFile` 为 `manifest.xml`；构建后 `InstallMod` 把 `$(TargetPath)` 与 `manifest.xml` 复制到 `Mods\PlotExpansion\`（`-p:SkipModInstall=true` 可跳过）。
+
+### 3.2 数据模型（`src/PlotExpansion/Core/LunState.cs`，216 行）
+
+- `LunState` 常量：`CurrentSchema = 1`（第 13 行）、`OpportunityCount = 6`（第 16 行）、`DefaultPatrolOpp7 = "disabled"`（第 19 行）。
+- `LunState` 字段与默认值（第 22–106 行）：`Schema = 1`；`Phase = "pre"`；`Line = ""`；`Favor = 0`；`Addiction = 0`；`Exposure = 0.0`；`FrozenUntilDay = 0`；`LastExposureTickDay = 0`；`Rank = 0`；`Opps = CreateDefaultOpps()`（6 项）；`PendingReport = null`；`LastVisitDay = 0`；`Visit = null`；`PendingAddictionDelta = 0`；`PendingAddictionReduction = 0`；`ThanksPending = false`；`InspectionReplaceArmed = false`；`EvidenceRemoveDay = 0`；`StashDeliveries = new List<StashDelivery>()`；`ContrabandTotal = 0`；`Inspection = null`；`RoutineReview = null`；`ReviewFlags = null`；`PatrolOpp7 = "disabled"`；`DeathPending = false`；`LunDead = false`。
+- `Opportunity`：`State = "locked"`、`Day = 0`；`CreateDefaultOpps()` 建 6 个全新对象。
+- `PendingReport`：`OppId = 0`、`Weekday = 0`。
+- `VisitSnapshot`：`Day = 0`、`Kind = ""`、`Phase = ""`、`RankAtArrival = 0`、`TierAtArrival = 0`、`FavorAtArrival = 0`、`ServiceUsed = false`、`ContrabandUsed = false`、`PurchaseAddiction = false`、`ContrabandAddiction = false`、`OverturnAddiction = false`、`ReductionItemIds = new List<string>()`、`WeeklyFavorGained = 0`。
+- `StashDelivery`：`Kind = ""`、`DeliverDay = 0`、`PoolVersion = 0`、`Seed = 0`。
+- `InspectionState`：`TriggeredDay = 0`、`PaperDay = 0`、`AuditorDay = 0`、`Status = "none"`、`Result = ""`、`BountyPaid = false`。
+- `RoutineReviewState`：`ScheduledDay = 0`、`Done = false`、`Result = ""`、`Applied = false`。
+- `ReviewFlags`：`LunReviewGood = false`、`LunReviewWarn = false`、`LunReviewedAtRank = 0`。
+- 取值静态类：`LunPhases` = `"pre"` / `"post"`；`LunLines` = `""`（未定线）/ `"white"` / `"grey"`；`OpportunityStates` = `"locked"` / `"open"` / `"done"` / `"missed"`。
+- **注意**：`LunState.cs` 里**没有** `lowPotencyFeedbackPending` 字段（规格 §5.1 状态表已列出该字段；见第 9 节冲突第 4 条）。
+
+### 3.3 规则层公开 API（`src/PlotExpansion/Core/LunRules.cs`，635 行）
+
+#### 常量（逐字抄，含行号）
+
+| 常量 | 值 | 行号 |
+|---|---|---|
+| `FavorMin` / `FavorMax` | `0` / `100` | 14 / 15 |
+| `AddictionMin` / `AddictionMax` | `0` / `12` | 17 / 18 |
+| `ExposureMin` / `ExposureMax` | `0.0` / `30.0` | 20 / 21 |
+| `ExposureStep` | `0.5` | 22 |
+| `InspectionThreshold` | `30.0` | 25 |
+| `ExposureForecastDays` | `5.0` | 28 |
+| `RankMax` | `5` | 30 |
+| `AdvancementOpportunityCount` | `6` | 33 |
+| `WeeklyFavorGainCap` | `20` | 36 |
+| `AdvancementFavorGain` | `20` | 39 |
+| `MaxAddictionGainPerVisit` | `3` | 42 |
+| `SanapusItemId` | `"item_black_injector"` | 45 |
+| `SanapusAddictionReduction` | `10` | 48 |
+| `OkomoxiInjectorItemId` | `"item_pink_alt_injector"` | 51 |
+| `OkomoxiAddictionReduction` | `1` | 54 |
+| `OkomoxiMinPurityPercent` | `45.0` | 57 |
+| `OverreachContrabandUnitValue` | `50` | 60 |
+
+> `MaxAddictionGainPerVisit = 3` 与两个 `item_*` 常量是**旧代码事实**：与 2026-12-25 文档（D-61 每周上限 +2；真实裸 ID）不一致，见第 9 节。
+
+#### 方法 / 行为摘要
+
+| 方法 | 行为摘要 | 行号 |
+|---|---|---|
+| `GetAddictionTier(string line, int addiction)` / `GetAddictionTier(LunState)` | 非 `"grey"` 或 `addiction <= 0` → `0`；`1–4` → `1`、`5–8` → `2`、`9–12` → `3` | 68–97 |
+| `GetDailyExposureRate(int addictionTier)` | `0` → `0.0`、`1` → `1.0`、`2` → `1.5`、`3` → `2.0`；其他默认 `0.0` | 103–116 |
+| `ExpectedExposure(double exposure, int tier)` / `(LunState)` | `exposure + 5.0 × GetDailyExposureRate(tier)`，不封顶 | 121–135 |
+| `IsInspectionTriggered(double, int)` / `(LunState)` | `exposure >= 30.0 \|\| ExpectedExposure(...) >= 30.0`（含等号） | 141–156 |
+| `ClampExposure(double)` | 先夹到 `0–30`，再按 `0.5` 步长四舍五入（`AwayFromZero`），再夹一次 | 159–175 |
+| `AddExposure(double current, double delta)` | `ClampExposure(current + delta)` | 178–181 |
+| `ApplyDailyExposureTick(LunState, int day)` | `day < 1` 或 `day <= state.LastExposureTickDay` → `false`；否则**先写 `LastExposureTickDay = day`**；仅当 `Line == "grey"` 且 `Phase == "post"` 且 `day > FrozenUntilDay` 且 `rate > 0` 时 `AddExposure`；返回是否实际改动 exposure | 193–229 |
+| `ApplyFavorDelta(int favor, int delta)` | `(long)favor + delta` 夹到 0–100 | 234–248 |
+| `GainWeeklyFavor(int favor, int weeklyFavorGained, int amount)` | 先夹 `favor` 与 `weeklyFavorGained`；`amount <= 0` 返回；`applied = min(amount, min(20 − weekly, 100 − favor))`；返回 `FavorGainResult(Favor, WeeklyFavorGained, Applied)` | 255–268 |
+| `TryAccrueAddiction(LunState, AddictionSource)` | 非灰线 / 无 `Visit` / 该来源已记 → `false`；三种来源 `Purchase` / `Contraband` / `Overreach` 各对应一个 `VisitSnapshot` 布尔；首次成功写标志并 `PendingAddictionDelta += 1`；**未限制每周上限** | 279–329 |
+| `GetAddictionReductionAmount(string itemId, double purityPercent)` | `"item_black_injector"` → `10`（忽略纯度）；`"item_pink_alt_injector"` 且非 NaN 且 `>= 45.0` → `1`；其他（含 `liquid_nomore`、空、未知）→ `0` | 337–360 |
+| `TryAddAddictionReduction(LunState, string itemId, double purityPercent)` | 非灰线 / 无 `Visit` / ID 空白 → `false`；查表 `amount <= 0` → `false` 且不占去重（不写入列表）；`Visit.ReductionItemIds` 按 `StringComparison.Ordinal` 查重；首次通过则入列并 `PendingAddictionReduction += amount` | 370–410 |
+| `CommitPendingAddiction(LunState)` | 取出并清零两个 pending；`hasIncrease = gain > 0 \|\| (visit != null && (PurchaseAddiction \|\| ContrabandAddiction \|\| OverturnAddiction))`；灰线：`delta = hasIncrease ? gain : -reduction`，`next = clamp(addiction + delta, 0, 12)`；`next <= 0` → `Addiction=0, Line="white", ThanksPending=true`；白线：`Addiction=0`；未定线只清 pending；**不在此函数清空 `Visit`** | 420–469 |
+| `CalculateRank(Opportunity[])` / `(LunState)` | 只统计 1..6 中 `State == "done"` 的数量，`min(5, done)` | 476–506 |
+| `CompleteOpportunity(LunState, int oppId, int day)` | `oppId` 必须 1..6；该项必须为 `"open"`；置 `"done"`、记录 `Day`、`Favor = ApplyFavorDelta(Favor, 20)`、重算 `Rank` | 513–542 |
+| `GetServiceFavorCost(int targetRank)` | 目标 2/3/4/5 级 → `10 / 20 / 30 / 40`；其他（含 1、6、0）→ `0` | 547–562 |
+| `GetServiceExposureGain(int targetRank)` | 目标 2/3/4/5 级 → `1 / 2 / 3 / 4`；其他 → `0` | 565–580 |
+| `GetOverreachLevel(int currentRank, int targetRank)` | `max(0, targetRank − currentRank)` | 583–587 |
+| `GetOverreachExposureBonus(int currentRank, int targetRank)` | 越级 > 0 → `1`，否则 `0` | 590–593 |
+| `GetTotalServiceExposureGain(int currentRank, int targetRank)` | `GetServiceExposureGain(target) + GetOverreachExposureBonus(current, target)` | 596–599 |
+| `GetOverreachContrabandValue(int currentRank, int targetRank)` | `GetOverreachLevel(current, target) × 50` | 602–605 |
+| `AddictionSource`（enum） | `Purchase = 0`、`Contraband = 1`、`Overreach = 2` | 609–614 |
+| `FavorGainResult`（class） | 只读 `Favor`、`WeeklyFavorGained`、`Applied` | 617–634 |
+
+### 3.4 离线测试（`tests/PlotExpansion.Tests/`）
+
+- `PlotExpansion.Tests.csproj`：`OutputType Exe`、`TargetFramework net10.0`、`LangVersion latest`、`AssemblyName PlotExpansion.Tests`；通过 `<Compile Include="..\..\src\PlotExpansion\Core\LunState.cs" Link="Core\LunState.cs" />` 与 `LunRules.cs` **直接链接源码**编译，不依赖游戏 DLL、不读写存档。
+- `Program.cs`（1067 行）共 10 组测试：`TestAddictionTierAndRate`、`TestExposureForecastAndTrigger`、`TestExposureOperationsAndDailyTick`、`TestFavor`、`TestAddictionAccrualSources`、`TestAddictionReductionPurityAndDedup`、`TestAddictionSettlementPriority`、`TestRankAndOpportunities`、`TestServiceAndOverreach`、`TestDefaultState`。每条断言输出输入 / 期望 / 实际；失败退出码 1。
+- 结果（`tests/reports/m1-a-rev2/test-output.txt`，430 行）：末尾 `总计：PASS 401 / FAIL 0`、`结果：全部通过（退出码 0）`。
+- 测试覆盖的规则为 **M1-A rev2 旧口径**：三源合计 +3、`item_*` 常量、赛纳普斯 −10、`item_pink_alt_injector` 纯度 ≥45 → −1、按 ID 去重、增加优先、tick 水位等；**不覆盖** D-61 每周 +2、`lowPotencyFeedbackPending`、真实 ID、购买/检测流程。
+
+### 3.5 编译 / 部署 / 验证证据（来自 `tests/reports/m1-a-rev2/report.md`，本次未重跑）
+
+- MOD 工程：`dotnet build src/PlotExpansion/PlotExpansion.csproj -c Release -p:SkipModInstall=true --nologo` → 0 个警告、0 个错误；产物 `src/PlotExpansion/bin/Release/netstandard2.1/PlotExpansion.dll`，**23,040 字节**，SHA256 `5f690115a931380907d017954139b127bc8f84780a8686e1d173b648df8a8144`；**未部署**。
+- 测试工程：`dotnet build tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj -c Release --nologo` → 0 个警告、0 个错误。
+- 测试运行：`dotnet run -c Release --no-build --nologo`（工作目录 `tests/PlotExpansion.Tests`）→ 退出码 0，PASS 401 / FAIL 0。
+- 游戏 `Mods/PlotExpansion/PlotExpansion.dll` 仍为 M0 版：**7,680 字节**，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`。
+- 该批未部署、未启动游戏、未接触存档；以上是 2026-12-24 的助手自测结果，**本次交接未重新编译 / 测试 / 实机**。
+
+---
+
+## 4. 数值表
+
+> 「是否已落盘」定义：**是（代码）** = 已写入仓库代码常量或实现；**仅文档** = 只写入 `docs/`（含规格），代码没有；**仅对话** = 仅对话记忆、仓库无记录；**待确认** = 文档明确列为未定。出处给到文件路径（有行号时给行号）；数值逐字抄自该处。
+
+### 4.1 工程 / 环境
+
+| 参数名 | 值 | 单位 | 出处 | 是否已落盘 |
+|---|---|---|---|---|
+| 模组 ID | `plot_expansion` | — | `src/PlotExpansion/manifest.xml` 第 3 行；`src/PlotExpansion/Main.cs` 第 13 行 | 是（代码 + manifest） |
+| 模组版本 | `0.1.0` | — | `manifest.xml` 第 6 行 | 是（manifest） |
+| 适用游戏版本 | `1.0.1` | — | `manifest.xml` 第 9 行 | 是（manifest） |
+| 实机验证游戏版本 | `1.0.1.5`（Steam buildid `27316719`） | — | `tests/test-log.md` 第 11 行 | 仅文档（验证记录） |
+| 目标框架 | `netstandard2.1` | — | `src/PlotExpansion/PlotExpansion.csproj` 第 15 行 | 是（工程） |
+| 离线测试目标框架 | `net10.0` | — | `tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj` 第 11 行 | 是（工程） |
+| 本机 .NET SDK | `10.0.405` | — | `docs/specs/len-v0.1-implementation-spec.md` 第 778 行；`tests/test-log.md` M0-01 | 仅文档（环境记录）；SDK 安装具体路径不在仓库（见第 8 节） |
+| 存档键（计划） | `plot_expansion_lun` / `lun_state_v1` | — | `docs/PROJECT-HANDOFF.md` §3.7；`docs/plans/m1-implementation-plan.md` | 仅文档（M1-B 尚未实现） |
+
+### 4.2 已在代码中固化的规则数值（`src/PlotExpansion/Core/`）
+
+| 参数名 | 值 | 单位 | 出处 | 是否已落盘 |
+|---|---|---|---|---|
+| `FavorMin` / `FavorMax` | `0` / `100` | 点 | `LunRules.cs` 14–15 | 是（代码） |
+| `AddictionMin` / `AddictionMax` | `0` / `12` | 点 | `LunRules.cs` 17–18 | 是（代码） |
+| `ExposureMin` / `ExposureMax` | `0.0` / `30.0` | 越界值 | `LunRules.cs` 20–21 | 是（代码） |
+| `ExposureStep` | `0.5` | 越界值 | `LunRules.cs` 22 | 是（代码） |
+| `InspectionThreshold` | `30.0` | 越界值 | `LunRules.cs` 25 | 是（代码） |
+| `ExposureForecastDays` | `5.0` | 天 | `LunRules.cs` 28 | 是（代码） |
+| `RankMax` | `5` | 警衔等级 | `LunRules.cs` 30 | 是（代码） |
+| `AdvancementOpportunityCount` / `LunState.OpportunityCount` | `6` / `6` | 个（机会①–⑥） | `LunRules.cs` 33；`LunState.cs` 16 | 是（代码；⑦ 不加入 v0.1） |
+| `DefaultPatrolOpp7` | `"disabled"` | — | `LunState.cs` 19 | 是（代码） |
+| `WeeklyFavorGainCap` | `20` | 好感 / 周 | `LunRules.cs` 36 | 是（代码） |
+| `AdvancementFavorGain` | `20` | 好感 / 次晋升 | `LunRules.cs` 39 | 是（代码） |
+| `MaxAddictionGainPerVisit` | `3` | 成瘾 / 次来访 | `LunRules.cs` 42 | 是（代码，**旧规则**；现行 D-61 为每周 +2，见 4.3） |
+| `SanapusItemId` | `"item_black_injector"` | 字符串 | `LunRules.cs` 45 | 是（代码，**与真实 ID 冲突**；真实 `black_injector`） |
+| `SanapusAddictionReduction` | `10` | 成瘾 | `LunRules.cs` 48 | 是（代码） |
+| `OkomoxiInjectorItemId` | `"item_pink_alt_injector"` | 字符串 | `LunRules.cs` 51 | 是（代码，**与真实 ID 冲突**；真实 `pink_alt_injector`） |
+| `OkomoxiAddictionReduction` | `1` | 成瘾 | `LunRules.cs` 54 | 是（代码） |
+| `OkomoxiMinPurityPercent` | `45.0` | % 实际纯度 | `LunRules.cs` 57 | 是（代码；仅代码判据，未实机核对） |
+| `OverreachContrabandUnitValue` | `50` | 价值 / 越级等级 | `LunRules.cs` 60 | 是（代码） |
+| 成瘾档 `addictionTier` | 0 → 0；灰线 1–4 → 1；5–8 → 2；9–12 → 3 | 档 | `LunRules.cs` 68–97；`docs/decisions/decisions.md` D-21 | 是（代码） |
+| 每日越界增量 `dailyExposureRate` | 档 0 → `0.0`；档 1 → `1.0`；档 2 → `1.5`；档 3 → `2.0` | 越界值 / 天 | `LunRules.cs` 103–116 | 是（代码） |
+| 周五外推公式 | `E = V + 5 × dailyExposureRate`；`V ≥ 30` 或 `E ≥ 30`（含等号）触发 | — | `LunRules.cs` 121–156；D-25 | 是（代码） |
+| 服务扣好感（目标 2/3/4/5 级） | `10 / 20 / 30 / 40`（负向） | 好感 | `LunRules.cs` 547–562；D-28 | 是（代码） |
+| 服务加越界（目标 2/3/4/5 级） | `1 / 2 / 3 / 4` | 越界值 | `LunRules.cs` 565–580；D-28 | 是（代码） |
+| 越权额外越界 | 越级 > 0 → `+1`（不按越几级叠加） | 越界值 | `LunRules.cs` 590–599；D-28 / D-29 | 是（代码） |
+| 越权成瘾品价值 | `50 × 越级等级` | 价值 | `LunRules.cs` 602–605；D-29 | 是（代码） |
+| 警衔公式 | `min(5, 机会 1..6 中 done 的数量)` | 级 | `LunRules.cs` 476–506；D-37 | 是（代码） |
+| 晋升好感奖励 | `+20` / 个（不受每周 +20 上限约束） | 好感 | `LunRules.cs` 513–542；D-09、D-37 | 是（代码） |
+| 每日 tick 去重水位 `lastExposureTickDay` | 默认 `0`；仅 `day > 该值` 且 `day >= 1` 执行并写回 `day` | 游戏日 | `LunState.cs` 46；`LunRules.cs` 193–229；D-54 | 是（代码） |
+| 白线 / `pre` / 冻结日 / 已达 30 的 tick | 不涨越界，但仍推进水位 | — | `LunRules.cs` 193–229 | 是（代码） |
+
+### 4.3 仅在文档 / 待确认的规则数值
+
+| 参数名 | 值 | 单位 | 出处 | 是否已落盘 |
+|---|---|---|---|---|
+| 成瘾每周总增加上限（D-61） | `+2` / 自然周（周一–周日） | 成瘾 | `docs/decisions/decisions.md` D-61；规格 §5.1 第 281 行；`docs/systems/variables.md` §1.3 | 仅文档（代码仍为旧 +3） |
+| 三源各自上限 | 购买 `+1`、上缴 `+1`、越权 `+1`；单源 +1、两源 +2、三源全有效仍只 +2 | 成瘾 | D-51、D-61；规格 §5.1 第 276–289 行 | 仅文档（代码按来源各 +1，但无每周 +2 夹取） |
+| 成瘾增加优先于减少 | 任一来源有效增加（含额度已满后的第三来源）则本次所有减少不生效、不抵消、不结转 | — | D-53、D-61 | 部分（代码已实现“任一来源增加优先”，未实现 D-61 的每周上限与“第三来源”新语义） |
+| 成瘾减少：赛纳普斯 | `−10` | 成瘾 | D-52、D-55；规格 Q-12 | 是（代码 10，但常量 ID 为旧写法） |
+| 成瘾减少：奥克莫吸注射器 | `−1`，须同时真实纯度 `≥45%`、实际欣快度 `=0`、实际毒性 `=0` | 成瘾 / 条件 | D-55、D-60；规格 Q-14 | 部分（代码只判纯度 ≥45 与 ID；无欣快/毒性条件） |
+| 成瘾减少去重 | 同一来访同一物品 ID 最多计一次；不同 ID 分别计；不跨来访 | — | D-52、D-55；`LunRules.cs` 370–410 | 是（代码，`Visit.ReductionItemIds`） |
+| 低药效阈值 | 实际欣快度 `≥1000` 有效；`<1000` 不增加；`750–999` 记录 `lowPotencyFeedbackPending=true`，下次来访专门台词反馈后清理 | 欣快度 | D-58、Q-15；规格 §5.1 第 272 行 | 仅文档（代码无 `lowPotencyFeedbackPending`、无欣快度逻辑） |
+| 欣快度等级阈值 | `GetEuphoriaLevel`：0 = `<750`、1 = `750–999`、2 = `1000–1599`、3 = `1600–2199`、4 = `≥2200` | 等级 | 规格 §4.1 第 184 行；`docs/systems/variables.md` 第 83 行 | 仅文档（反编译结论） |
+| 毒性死亡阈值（MOD 自定义） | 实际毒性 `≥750` 触发死亡结局；`<750` 暂不触发 | 毒性 | D-59、Q-16；规格 §5.1 F-17B、F-33 | 仅文档（M11 / M4 实现；事件本体留空） |
+| 原版毒性 API | `ChemicalFeedbackHelper.IsToxic(item)` = 总量 `≥750`；`IsLethal(item)` = 总量 `≥1000`（**不得用于 MOD 死亡判定**）；`GetLethalDose` = `floor(总量 / 1000)` | — | 规格 §4.1 第 184 行 | 仅文档（反编译核实） |
+| 梦尘 / 芬太片购买纯度门槛 | 具体数值未确认（仅示例：45% 通过、0% 拒绝） | % 真实纯度 | 规格 Q-16 / T-16 | 【不确定】（T-16 待确认；不得擅自设为 45%） |
+| 化学成品纯度品级阈值 | 99 / 90 / 80 / 60 / 45 / 30 → `lab_pure` / `pharma_grade` / `near_pharma` / `street_standard` / `cut_product` / `junk_grade` / `starch_grade` | % | 规格 §4.1 第 184 行 | 仅文档（反编译核实） |
+| 化学成品检测固定范围 | 仅 `dream_dust`、`fanta_pill`、`pink_alt_injector` | — | D-57；规格 §5.1 | 仅文档 |
+| 移除的储水容器（7 种） | `mini_bottle`、`small_bottled_water`、`bottled_water`、`large_bottled_water`、`water_pitcher`、`water_jug`、`water_tank` | — | D-57；规格 §5.1 第 274 行 | 仅文档 |
+| `bottled_water_premium` | 是否也排除未确认 | — | Q-16 / T-16 | 【不确定】（T-16 待确认） |
+| 购买预算公式 | `随机(10–50) + 2 × 天数 + 25 × 警衔` | 信用点 | D-14；`docs/systems/variables.md` §1.6 | 仅文档（代码未实现购买流程） |
+| 购买 / 交违禁品好感 | 购买 `+10`、交违禁品 `+10`；每周上限 `+20` | 好感 | D-09、D-15、D-34；`variables.md` §1.1 | 部分（`WeeklyFavorGainCap=20` 常量在；流程未实现） |
+| 交违禁品累计 500 | 500 价值结算；白线全部违禁品、灰线不含 `dream_dust` 与 `fanta_pill` | 价值 | D-34–D-36；`variables.md` §1.7 | 仅文档 |
+| 盘查预警门槛 | 到店好感 `≥30` 自动播报；不占额度、不在菜单 | 好感 | D-19 | 仅文档（条件判断未实现） |
+| ⑦ 屠夫巡逻 | v0.1 不加入；`patrolOpp7` 预留 `"disabled"` | — | Q-04；`LunState.cs` 16–19 | 是（代码预留字段）；巡逻日待定 |
+| 设计文档列出的“7 个晋升机会” | 设计表列 7 个；v0.1 只实现 6 个机会（①–⑥） | 个 | `docs/character/len.md` §八；`docs/decisions/decisions.md` D-37；规格 Q-04 | 范围差异（见第 9 节末尾说明，不按冲突计） |
+| 成瘾液体的欣快 / 毒性 | `liquid_fanta`：欣快 10.0 / 毒性 2.0；`liquid_nightmare_extract`：欣快 0.25 / 毒性 4.0；`liquid_nightmare_cap_mush`：欣快 0.1 / 毒性 0.6 | 原版液体数值 | `docs/systems/variables.md` 第 81 行；规格 Q-15 | 仅文档（游戏反编译数据） |
+| 奥克莫吸默认纯度（预置） | `45–60`（`SetNomoreInjectorPurity(45, 60)`） | % | 规格 §4.1「奥克莫吸注射器」行 | 仅文档（反编译核实） |
+| 例行评查 ±1 | 最多 `±1` 好感；白线报 3 级后周六一次 | 好感 | D-41–D-43 | 仅文档 |
+| 错过的晋升 | 最多允许错过 `2` 个；错过 `≥3` 个最高只能到 `4` 级 | 个 / 级 | D-37；`variables.md` §1.7 | 仅文档 |
+| R-01–R-07 具体数值 | 未补全 | — | 规格 §6.1 / §3.8、`docs/PROJECT-HANDOFF.md` §3.8 | 【不确定】（待创作者确认） |
+| 精确“实际欣快度=0 / 实际毒性=0”的读取 API | 公开 API 只给阈值化等级（`<750`）；精确 0 的读取方式未定 | — | T-15；规格 §4.1 第 184 行 | 【不确定】（待小D核实；确认前不得把等级 0 / `IsToxic` false 当 0） |
+| T-16 其余未决项：不合格 `pink_alt_injector` 处理、低药效反馈同场组合边界、死亡事件本体阶段 | 未确认 | — | Q-16 / T-16 | 【不确定】（待创作者确认；死亡事件本体沿用 Q-10 留空） |
+
+---
+
+## 5. 代码文件地图
+
+| 路径 | 职责 | 状态 | 备注 |
+|---|---|---|---|
+| `src/PlotExpansion/Main.cs` | `IMod` 入口：日志、F9 面板注册 / 注销 | 完成（M0） | 63 行；没有存档、钩子、对话逻辑；M1-B 计划接入 `LunStateService` 与生命周期钩子 |
+| `src/PlotExpansion/DebugPanel.cs` | M0 F9 面板与 3 个只读/测试按钮 | 完成（M0） | 84 行；M1-C 才改 M1 四类功能（查看 / 修改 / 存档 / 测试）与坏档显示 |
+| `src/PlotExpansion/Core/LunState.cs` | `LunState` 及子对象的纯数据模型 | 进行中 | 216 行；M1-A rev2 已完成待验收；缺 `lowPotencyFeedbackPending`；常量 / 注释含旧 `item_*` 写法 |
+| `src/PlotExpansion/Core/LunRules.cs` | 纯函数规则层（成瘾 / 越界 / tick / 好感 / 服务 / 晋升） | 进行中 | 635 行；M1-A rev2 已完成待验收；`MaxAddictionGainPerVisit=3`、无每周 +2 夹取、治疗常量 `item_*` 为旧写法 |
+| `src/PlotExpansion/PlotExpansion.csproj` | MOD 工程配置与构建后自动安装 | 完成（M0） | netstandard2.1；引用 3 个游戏 DLL（`Private=false`）；`InstallMod`；`SkipModInstall` 开关；M1-B 计划加 `Newtonsoft.Json.dll` 引用 |
+| `src/PlotExpansion/manifest.xml` | 模组清单 | 完成（M0） | `plot_expansion` / `Plot Expansion` / `garsbary` / `0.1.0` / 适用 `1.0.1` / 程序集 `PlotExpansion.dll` |
+| `src/PlotExpansion/local.props.example` | 本机 `GameDir` 配置模板 | 完成 | `local.props` 不入库（`.gitignore`） |
+| `src/PlotExpansion/README.md` | M0 构建 / 进游戏验证 / 测试纪律 | 进行中 | 文案仍停留在“当前只完成 M0：工程骨架”；见第 9 节冲突第 8 条 |
+| `src/.gitkeep` | 占位 | 完成 | — |
+| `tests/PlotExpansion.Tests/Program.cs` | 离线单元测试（纯规则） | 进行中 | 1067 行；401 条；M1-A rev2 口径；未覆盖 D-61 / `lowPotencyFeedbackPending` / 购买检测 |
+| `tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj` | 测试工程 | 完成（M1-A） | net10.0；直接 `<Compile Include>` 链接 `Core/` 两个源码文件 |
+| `tests/reports/m1-a-rev2/report.md` | M1-A rev2 批次报告（行为、编译、测试、风险） | 完成（助手自测；待审查） | 2026-12-24；`0b6ad2c` |
+| `tests/reports/m1-a-rev2/build-mod.txt`、`build-tests.txt` | 原始编译输出 | 完成 | 各 9 行；0 警告 0 错误 |
+| `tests/reports/m1-a-rev2/test-output.txt` | 离线测试原始输出 | 完成 | 430 行；PASS 401 / FAIL 0 |
+| `tests/reports/m1-a/report.md` 等 4 个文件 | M1-A 初版旧规则报告 | 完成（历史） | 顶注已说明被 `m1-a-rev2` 取代；不回改 |
+| `tests/test-log.md` | 游戏内验证记录（只记实际游戏内看到的结果） | 进行中 | M0-01–M0-08 通过；T-02 起全部“未验证”；T-14 / T-17 已于 2026-12-25 同步文字 |
+| `tests/screenshots/m0-*.png` | M0 实机验证截图 4 张 | 完成 | `m0-f8-logs.png`、`m0-f9-panel.png`、`m0-mod-detail.png`、`m0-mod-scan.png` |
+| `docs/specs/len-v0.1-implementation-spec.md` | 伦警官线 v0.1 实现规格（825 行） | 进行中 | 头部与 §9 进度行仍写“M1-A 待按修订实现”，正文 §4.1 / §5.1 / Q / T 已到 D-61；见冲突第 6 条 |
+| `docs/decisions/decisions.md` | 已定决定 D-01–D-61、待定 O-01–O-08、撤回表 | 进行中 | 头部已更新到 D-61；O 列表与 Q 答复有重叠（冲突第 9 条） |
+| `docs/systems/variables.md` | 全局变量与数值说明（219 行） | 进行中 | 已同步 D-61、购买分类、检测、阈值、死亡判定 |
+| `docs/character/len.md` | 伦警官线规则与台词设计（181 行） | 进行中 | 已同步 2026-12-25 规则；7 个晋升机会为设计全貌，v0.1 代码只 6 个 |
+| `docs/character/butcher.md` | 屠夫线设计定稿 | 完成（设计） | 代码未开始；不在 M1 |
+| `docs/character/others.md` | 乔治奥 / 索耶 / 埃莉诺 / 杰克逊资料 | 完成（设计） | 按需引用 |
+| `docs/story/timeline.md` | 剧情时间线与固定日程 | 完成（设计） | 伦 v14 口径；屠夫首访 D14 起每 7 天 |
+| `docs/systems/dependencies.md` | 角色 / 剧情依赖关系 | 完成（设计） | 设计层面，不含接口 |
+| `docs/story/story-flow.html` | 单文件离线可视化流程图（v14） | 进行中 | 21 泳道 / 182 节点 / 165 边；2026-12-25 只同步规则摘要文字；seed JSON 结构未变；历史节点文本可能仍有旧表述（见第 11 节） |
+| `docs/story/story-flow.md` | 流程图说明 / 打开方式 | 完成（设计） | — |
+| `docs/plans/m1-implementation-plan.md` | M1 三批（A/B/C）实施计划（193 行） | 进行中 | 顶部有 D-61 历史注记；文末 §五仍有旧“代码待创作者确认后实施”文字（冲突第 10 条） |
+| `docs/plans/m1-addiction-tick-revision-plan.md` | M1-A rev2 最小改动方案（147 行） | 完成（已批准、已实施记录） | 顶部有 D-61 历史注记；正文旧 `item_*` / +3 为当时记录，不回改 |
+| `docs/project-plan.md` | 项目目标、优先级、阶段路线图（162 行） | 进行中 | 顶部更新 2026-12-22；§1 仍写“Mod 工程 `src/` 为空 / 未开始”（冲突第 7 条） |
+| `docs/PROJECT-HANDOFF.md` | 长期跨聊天交接文档（479 行，11 章 + 附录 A/B） | 进行中 | 最后更新 2026-12-25，代码基线 `0b6ad2c`；附录 B 列出 9 条文档冲突 |
+| `README.md`（仓库根） | 项目首页与快速入口 | 进行中 | 首屏状态行仍写“M1-A 初版待按成瘾/每日 tick 修订更新并重新验收”（冲突第 5 条）；其余链接与原则基本有效 |
+| `CHANGELOG.md` | 更新日志（270 行） | 进行中 | 最新两条 2026-12-25：购买/检测规则、D-61；均注明“代码未修改” |
+| `.gitignore` | 排除构建产物、本机配置、反编译转储等 | 完成 | 排除了 `bin/`、`obj/`、`local.props`、`*.dll`、`probe/`、`*.il` 等 |
+| （计划）`src/PlotExpansion/Core/LunStateCodec.cs` | M1-B JSON 编解码与校验 | 未开始 | 只在 `docs/plans/m1-implementation-plan.md` 计划中；不存在 |
+| （计划）`src/PlotExpansion/Core/SaveSessionGuard.cs` | M1-B 会话令牌 / 防串档 | 未开始 | 只在计划中；不存在 |
+| （计划）`src/PlotExpansion/LunStateService.cs` | M1-B 存档服务 / 坏档锁定 / 钩子 | 未开始 | 只在计划中；不存在 |
+
+---
+
+## 6. 已确定的设计决定及理由
+
+> 完整条文见 `docs/decisions/decisions.md` 与 `docs/PROJECT-HANDOFF.md` §3 / §9；这里只列骨架与文档写明的理由。**文档只写规则、未写取舍理由的，已如实标注**。
+
+### 6.1 分线与前期（D-01–D-05）
+
+- 分线只看成瘾：D23 之后成瘾 0 = 白线，≥1 = 灰线（D-01）。
+- 只有 D12 遇袭、D16 复职、D23 伤没好全三次机会；三次都给普通药或拒绝 → 永远白线；给过成瘾药 → 灰线（D-02）。
+- 灰线治到 0 回白线，下次周五先补「戒瘾感谢」，回白后不再转灰；白线成瘾恒 0、只把成瘾品当业绩上缴（D-03、D-05）。
+- v14 规则只作用于分线后周五到访；D12 / D16 / D23 与更早的事不变（D-04）。
+- 理由：`docs/decisions/decisions.md` 与 `docs/character/len.md` 直接写为规则；“三次机会用完即止”“回白不再转灰”用于避免无限转线。文档未另写更长的取舍论证。
+
+### 6.2 周五到访（D-06–D-13）
+
+- D16 复职后的第一个周五 D19 起每周五一次、雷打不动；D19 首访 0 级（D-06）。
+- 三段式：开场（戒瘾感谢 → 解释晋升 + 报级 + 口头提功能 → 盘查预警）→ 购买 → 近况三选一（需要帮助 / 交违禁品 / 没事）（D-07）。
+- 每次周五 1 次服务 + 1 次交违禁品；用掉一项后回「还有事吗」，只给剩余项 + 常驻「算了 / 还帮不上忙」；点「没事」伦才走（D-08）。
+- 每周好感上限 +20（购买 +10、交违禁品 +10）；晋升事件各 +20 另计（D-09）。
+- 购买阶段按铃 = 结束购买、进入近况；进入近况后按铃失效，只能选「没事」；普通顾客与屠夫线不变（D-10）。
+- 晋升演示全部删除，白 / 灰线都只在报级时口头提新功能，不占额度、不扣好感、不涨越界（D-11）。
+- 结算时点：好感 / 越界当场；成瘾对话结束；500 累计与越界判定在对话结束（D-12）。
+- 菜单按到店快照（警衔 + 成瘾档）生成，好感不够的项置灰（D-13）。
+
+### 6.3 购买与预算（D-14–D-19；D-56–D-61）
+
+- 预算 `随机(10–50) + 2 × 天数 + 25 × 警衔`；预算内、清单上的都收、照价付钱；购买 +10 好感（D-14、D-15）。
+- 白线清单：食物 + 烟；不收赛纳普斯 / 奥克莫吸、常规「止痛药」池 / 任何麻醉品、任何水容器（D-16）。
+- 灰线清单（2026-12-25 修订）：食物、烟、酒 + 常规「止痛药」池 4 件 + 特殊 2 件（D-17）：
+  - 常规池 = 带麻醉品标签（`NARCOTIC`）的 `pink_injector`（不检测）、`pure_white_injector`（不检测）、`dream_dust`（检测真实纯度 / 实际欣快度 / 实际毒性）、`fanta_pill`（同前）；
+  - 特殊 = `pink_alt_injector`（检测三项；真实纯度 ≥45% 且实际欣快度=0 且实际毒性=0 才 −1，否则无治疗效果）与 `black_injector`（−10，不检测）；
+  - 7 种储水容器一律拒收、不检测；旧水检测规则删除。
+- **烟 / 酒不是成瘾品**、不增加成瘾度：烟是白 / 灰线都含的普通日用品；酒只在灰线，用于人物状态 / 剧情表现（D-18、D-56）。**「止痛药」只是剧情暗语，不是游戏物品 ID / 分类**，程序不得创建或检查虚构的「止痛药」物品 ID（D-56）。
+- **化学成品检测**：伦只测真实纯度、不相信玩家改过的显示等级 / 标签（原版 `GetPurityGradeDifference` 就是识破改标签的依据），真实纯度不达购买要求则拒收；但检测纯度不代表能识别具体成分（D-57）。
+- **成型机原液规则**：配方只决定成品物品 ID，药效只由原液实际成分决定；`ChemFinisherRecipe.CanOutput` 只查液量与干燥、不查活性成分；同一成品 ID 可因原液不同而有完全不同的真实纯度 / 欣快度 / 毒性，不能凭成品 ID 判药效（D-57，保留 100% `liquid_nomore` → `dream_dust` 纯度 0 拒收；45% `liquid_dream_cap_extract` + 55% `liquid_nightmare_extract` → `dream_dust` 纯度 45% 通过但可能高毒致死两个示例）。
+- **欣快度 → 成瘾增加与低药效反馈**：`dream_dust` / `fanta_pill` 按成品实际欣快度：≥1000 才有效；<1000 不增加；750–999 不增加但置 `lowPotencyFeedbackPending=true`，下次来访专门台词反馈后清理；不得靠当前成瘾度反推；不叠加连续低药效惩罚（D-58）。
+- **毒性死亡判定**：实际毒性 ≥750 触发死亡结局，<750 暂不触发；这是 MOD 自定义门槛，不得改回原版 1000（`IsLethal`），不新增 750 以下中毒 / 不适状态；欣快度与毒性独立（D-59）。
+- **奥克莫吸三条件**：`pink_alt_injector` 只有在真实纯度 ≥45% 且实际欣快度=0 且实际毒性=0 时才 −1，否则无治疗效果；`liquid_nomore` 只是瓶内液体 / 活性成分，不是独立物品（D-60）。
+- **成瘾每周总增加上限 +2（D-61）**：D23 分线后的灰线每个自然周（周一–周日）成瘾度累计增加最多 +2；当前每周只有一次周五来访，因此限制同次三源合计；三源仍独立各 +1，单源 +1、两源 +2、三源全有效仍只 +2；未使用额度不结转、不产生负额度、不影响下一周；不得通过来源顺序 / 数量 / 不同 ID 绕过。
+- **增加优先于减少**：任一来源产生有效增加，本次所有成瘾减少不生效、不抵消、不结转；即使前两个来源已达 +2，第三个来源的有效增加行为仍属有效增加，不得因此允许减少生效。**文档写明的叙事依据**：玩家一边给伦警官解毒药、一边又给他毒品并要求越权办事，等于一边帮助他戒断、一边利用他的依赖，两种行为不能同时获得收益（D-53，创作者 2026-12-24 确认）。
+- 盘查预警：1 级解锁、不在菜单、不占额度；每次周五到店好感 ≥30 才自动播报 `x 天`；<30 跳过、不补报；白线也播（D-19）。
+
+### 6.4 成瘾（D-20–D-23、D-51–D-55）
+
+- 成瘾 0–12，只有灰线会涨；到 12 再给仍为 12（D-20）。
+- 成瘾档 1（1–4）、2（5–8）、3（9–12）；决定每日越界 +1 / +1.5 / +2 与可越权级数 1 / 2 / 3（D-21）。
+- 治疗：赛纳普斯 `black_injector` −10；奥克莫吸注射器 `pink_alt_injector` −1（原 −2 已撤回）；归 0 回白；**治瘾不清越界，清查不清成瘾**（D-22）。
+- 成瘾减少按物品 ID 每次来访去重；同次来访同 ID 只计一次、不同 ID 分别计；去重记录 `visit.reductionItemIds` 只属当前来访（D-52）。
+- 每日越界 tick 持久化去重 `lastExposureTickDay`；未达门槛、`liquid_nomore` 或未知 ID 不记减少也不占去重名额（D-54、D-55）。
+- D-23 旧“致死看实际成分（芬太片纯度 ≥75% / 梦尘掺梦魇菇萃取液）”已被 D-59 的“实际毒性 ≥750”取代（见第 7 节）。
+
+### 6.5 越界与内部清查（D-24–D-27）
+
+- 越界来源：服务按目标等级 2/3/4/5 级 +1/+2/+3/+4；越权再 +1；灰线每日按 `dailyExposureRate` +1/+1.5/+2（由 `addictionTier` 查表）；白线 `dailyExposureRate = 0`（D-24）。
+- 周五对话结束取结算后的 `V`：`V ≥ 30` 或 `E = V + 5 × dailyExposureRate ≥ 30`（含等号）→ 触发（D-25）。
+- 触发后 `V` 清零，每日增长冻结到下周三清查结束（周四恢复）；周日伦递纸条 → 下周三督察上门，只看柜台、4 题对账、D+4 结算（D-26）。
+- 结果：漂亮过关 / 勉强过关 / 翻车（伦被捕、线断）/ 卖人拿赏金；越界只与清查有关（D-27）。
+- 理由：`V ≥ 30` 或外推到下周三会到 30 都触发，避免“周五刚好差一点、下周继续涨”的漏洞；`E` 公式与冻结时点是 `docs/decisions/decisions.md` / 规格明确写定的数值规则。
+
+### 6.6 服务与越权（D-28–D-33）
+
+- 服务数值：盘查预警免费；盘查替换 −10 / +1；物资自取（收缴）−20 / +2；证据消除 −30 / +3；物资自取（治安部）−40 / +4。越权：好感按目标等级扣，越界目标等级基础 +1（D-28）。
+- 越权（灰线）：按成瘾档可越 1 / 2 / 3 级；每超一级付 `50 × 越级等级` 成瘾品、整笔只 +1 成瘾；越级 0（本职）不收、不 +1；白线不能越权（D-29）。
+- 盘查替换由伦亲自来，只转一圈、不翻店；不替换内部清查 / 例行评查；已生效时置灰（D-30）。
+- 物资自取：前置 = 已翻出垃圾场隐蔽储物格（没翻出 → 返回重选、不扣）；下周一刷入；不限期；免费；L3 池不含食物；不走拾荒刷新池（D-31）。
+- 证据消除：当场扣 −30 / +3（灰线另按越级收成瘾品）；次日夜间生效，按「王尔德善后人 II 级」幅度降低犯罪嫌疑度；夜报排在王尔德善后人之前；没证据也能点（D-32）。
+- 服务费用不退：说好即定，好感 / 越界当场扣，事件必然发生（D-33）。
+- 理由：文档只写规则，未展开取舍论证（见各自条目）。
+
+### 6.7 交违禁品（D-34–D-36）
+
+- 每次周五 1 次；点一次交易收走柜台 / 交易池里所有违禁品与赃物，+10 好感；「算了」返回、不算次数（D-34）。
+- 白线收所有违禁品；灰线收所有违禁品，但 `dream_dust`（一小瓶梦尘）与 `fanta_pill`（芬太片）他留着自己用（仍算成瘾品，交 → 成瘾 +1）（D-35）。
+- 累计 500（晋升③）：白线按全部违禁品价值；灰线按全部但不含 `dream_dust` 与 `fanta_pill`；对话结束结算；够了记完成、下周五报 3 级；不够下次继续累计（D-36）。
+
+### 6.8 晋升与例行评查（D-37–D-43）
+
+- 设计有 7 个晋升机会（① 值夜班、② 换警棍电池、③ 上交累计 500 违禁品、④ 举报卖违禁品的商人、⑤ 退休派对、⑥ 社区维稳、⑦ 屠夫巡逻），每个 +20 好感；错过不补；最多允许错过 2 个；错过 ≥3 个最高只能到 4 级（D-37）。
+- v0.1 **只实现六个机会（①–⑥）**；⑦ 不加入、不计数、不计错过（Q-04；`LunState.OpportunityCount = 6`、`DefaultPatrolOpp7 = "disabled"`）。
+- ① D20（周六）；② 周二（灰线 D30 / 白线 D44）；③ 周五交违禁品时做成、下周五报；④⑤ 玩家触发、不锁日、下周五报；⑥ 固定周六–周日–周一，与电池错开几周；⑦ 待定（D-38）。
+- 报级规则：上次上门后完成过晋升 → 下个周五开场解释（一周多件只讲最后一件）+ 报目前最高等级 + 口头提新功能（D-39）。
+- ① 错过：D20 没给咖啡因药片 → 直接错过、不补（D-40）。
+- 例行评查：只做方案 1；白线报 3 级的那个周五后的周六做一次（`lun_s4`），全流程只一次；不绑 2/4 级、无评查二、无冷却；灰线没有评查（D-41）。
+- 评查结果：好评 / 合格 / 留察，最多 ±1 好感；不断线、不碰越界；3 题“你怎么评价伦警官”（D-42）。
+- 同周撞车：周六评查 → 周日纸条 → 下周三清查，互不取消（D-43）。
+
+### 6.9 屠夫线（D-44–D-50，仅设计定稿，代码未开始）
+
+- 第 14 天起每 7 天一次；带失窃标记的肉；好感是隐藏的“可靠度”（D-44）。
+- 好感账本：买肉 +10（5 次封顶 +50）+ 7 件委托 5/6/7/8/8/8/8（+50）+ 杂活 +2（5 次封顶 +10），硬封顶 100；举报 −100；和解 +100 回 0（D-45）。
+- 举报：赏金 450；通缉令打叉；不能重复举报；三阶段从举报日 D0 起算（D-46）。
+- 三阶段关键日期：D2 断电 + 纸条；D5 收账（125 为档位分界，250 为结清）；D6 收余额；D7 砸店 + 夜禁；D9 卖枪（240 → 180）；D10 可疑盘查员；D12 阶段三；D13 伦上门；D14 乔治奥；D16 索耶 500；D17 索耶二次上门 / 香水（D-47）。
+- 收账规则：放货时屠夫不出声，点确认才按总价值说话；不到一半（1–117）退回；118–124 再问一次；D6 只要余额；D5 付够 250 当场和解、后续砸店不发生（D-48）。
+- 埃莉诺：D12–D15 窗口内符合条件（进垃圾区 + 存款 <800 + 未被告知）→ 永久死亡，九章停摆；索耶 D17 递香水（D-49）。
+- 断电：照原版断电结算（只断玩家店铺、夜报 + 变暗 + 充电器 / 供电积木停摆）；简易反应堆玩家免疫（D-50）。
+
+### 6.10 M0 / M1 技术决定
+
+- 不改原版游戏文件；模组安装到 `<GameDir>\Mods\PlotExpansion\`，只复制 `PlotExpansion.dll` 与 `manifest.xml`（`PlotExpansion.csproj`）。
+- 游戏内验证用 `dev.txt` 启用 F8 / F9；测试前备份整个存档目录、退出后还原并逐文件 SHA256 校验（`tests/test-log.md` 第 11、20 行；`src/PlotExpansion/README.md`）。
+- 禁止把本机路径 / 游戏 DLL 入库：`local.props`、`bin/`、`obj/`、`*.dll` 均在 `.gitignore`；移除本机路径见 `9338c7a`。
+- M1 存档键 `plot_expansion_lun` / `lun_state_v1`；保存 = F9 显式 + 日切安全点（`OnHandlingNightlyServicesLate`，前提是实机验证可靠；否则先只保留 F9 手动保存）；`OnDisable` 不写档；坏档锁定不覆盖、保留原文；F9 强制重置二次确认并记录重置前原文与日志；会话令牌 = 代次 + `runID` + `PlayerStore` 引用（`docs/plans/m1-implementation-plan.md`、`docs/PROJECT-HANDOFF.md` §3.7）。
+- M1-A 命名：`addictionTier`（成瘾档 0–3）与 `dailyExposureRate`（每日越界增量 0 / 1 / 1.5 / 2）分开，不得混写成 `d`（规格 §2 / §5.1）。
+- 状态口径：助手自测、ChatGPT 审查、创作者验收、游戏内实机验证四者分开记录（`docs/PROJECT-HANDOFF.md` §1 / §5.2）。
+- 作者分工（`docs/PROJECT-HANDOFF.md` §1）：创作者是最终决定者与验收者；ChatGPT 做需求分析、审查；助手写代码、文档、编译、测试、Git 提交与获准的实机测试。
+
+---
+
+## 7. 作废 / 被推翻的方案（防止新窗口重走弯路）
+
+| 旧方案 / 旧口径 | 现状 | 依据 |
+|---|---|---|
+| 灰线晋升要「做演示」 | v14 全部删除；功能改由「需要帮助」实际请求 | `decisions.md` 撤回表 |
+| 盘查预警是 1 级服务、占额度 | 自动播、不在菜单、不占额度；好感 ≥30 才播 | 同上 |
+| 按铃永远 = 遣散伦 | 购买阶段按铃进近况；近况里按铃无效 | 同上 |
+| 服务当场结算成瘾 | 成瘾对话结束结算，菜单按到店快照 | 同上 |
+| 每周可多笔上交 / 分次累计 | 每次周五 1 次交违禁品，点一次收全部 | 同上 |
+| 成瘾每次访问可多次 +1 | v14 改为每次最多 +3；**2026-12-25 D-61 再改为每个自然周累计最多 +2**（三源全有效仍只 +2） | 同上、D-61 |
+| 每次来访三源合计最多 +3 | **已撤回**：D-61 改为每周累计最多 +2（三源仍独立各 +1，单源 +1、两源 +2、三源全有效仍只 +2）；未使用额度不结转；增加优先于减少不变 | D-61、规格 §5.1、Q-12 |
+| 奥克莫吸 −2 | 已撤回，改为 −1（2026-12-24） | D-22 / D-52 / D-55 |
+| 成瘾减少可随成交次数重复累计 | 已撤回；同一来访同一物品 ID 最多计一次，不同 ID 分别计，不跨来访 | D-52 |
+| 把 `liquid_nomore` 当作可交易 / 独立减量物品 ID | 已撤回；`liquid_nomore` 仅为瓶内液体 / 活性成分，只认 `pink_alt_injector` | D-55 |
+| 把烟、酒列为成瘾品或按烟、酒成交触发成瘾增加 | 已撤回；烟为普通日用品、酒为剧情表现，均不增加成瘾度、不是成瘾品 | D-56、Q-13 |
+| 把「止痛药」当作独立游戏物品或检查虚构的「止痛药」物品 ID | 已撤回；「止痛药」只是剧情暗语，实际指常规池 4 件，按真实 ID / 标签 / 规则判断 | D-56、Q-13 |
+| 灰线水检测 / 买掺药水（“检出芬太或梦帽菇且欣快微弱以上才收”“我要的不是这种水”） | 已撤回；掺药水全部移出购买池，7 种储水容器一律拒收、不检测 | D-57、Q-14 |
+| 致死看「芬太片纯度 ≥75% / 梦尘掺梦魇菇萃取液」 | 已撤回 / 被取代；改看实际毒性 ≥750 | D-59、Q-16 |
+| 奥克莫吸只要纯度 ≥45% 即 −1 | 已撤回 / 补充；还须实际欣快度=0 且实际毒性=0，三项全满足才 −1 | D-60、Q-14 |
+| 把旧写法 `item_dream_dust` / `item_pink_alt_injector` 等当成游戏物品 ID | 已核实为旧写法；真实 `GameItem.identifier` 为裸 ID，`item_*` 是本地化键前缀；**代码常量尚待修正** | T-14、规格 §4.1、D-57 |
+| 每日越界 tick 只靠调用方保证每天一次 | 已撤回；`lastExposureTickDay` 持久化去重 | D-54、`b41e492`、`9707584` |
+| 越界到 30 才触发、没有外推 | v14 改为 `V ≥ 30` 或 `E = V + 5 × dailyExposureRate ≥ 30` | D-25 |
+| 越权成瘾品 +1 是否属于“有效增加成交”曾待确认 | 已确认属于有效增加，增加优先适用于全部三源 | `cd64ac4`、D-53 |
+| ⑦ 屠夫巡逻进入 v0.1 晋升机会 | v0.1 不加入；只保留六个机会与占位字段 `patrolOpp7 = "disabled"` | Q-04、规格 §7 |
+| 白线只口头提盘查预警、不报数 | v12 起白线也报 x 天 | 撤回表 |
+| 灰线酒 / 止痛药单独一句 | v12 并入购买句 | 撤回表 |
+| 「白说灰做」演示 | v14 已删 | 撤回表 |
+| 势力系统 / 原版声望阈值改造 | 冻结，只读不改 | 撤回表 |
+| 例行评查在晋升③次日 | v14 改为报 3 级的周五后的周六 | 撤回表 |
+| ② 放周五 / ⑥⑦ 放机动位 | v14：② 挪周二，⑥ 固定周六–周一，⑦ 待定 | 撤回表 |
+
+---
+
+## 8. 仅对话、未落盘（GitHub 看不到的内容）
+
+> 以下内容只在对话记忆 / 本机工作区出现，仓库无记录；新窗口不要当作用户已确认的仓库事实。
+
+- 【仅对话，未落盘】工作区根目录（`C:/Users/garsbary/WorkBuddy/2026-11-19-23-31-47/`）另有 3 份文档工作副本，不随仓库提交：`伦警官线 v0.1 实现规格与开发计划.md`（与 `Plot-Expansion/docs/specs/len-v0.1-implementation-spec.md` 逐字节一致，已 `cmp` 确认）、`深空当铺-伦警官线·设定与数值表.md`、`深空当铺-伦警官线·剧情总览.md`。
+- 【仅对话，未落盘】本机工作记忆文件 `.workbuddy/memory/2026-12-25.md`（本轮与前一日的操作日志、提交记录、待确认清单；仓库无此文件）。
+- 【仅对话，未落盘】本工作室 `probe/` 目录下的反编译转储与临时分析文件（如 `_il_liquid_init.txt`、`_il_tox_helpers.txt` 等）；被 `.gitignore` 的 `probe/`、`*.il` 排除，未入库；其**结论**已写入规格 §4.1 与 T-14–T-16，但原始转储不在仓库。
+- 【仅对话，未落盘】本机环境细节：`src/PlotExpansion/local.props` 中的真实 `GameDir`、`.NET SDK 10.0.405` 的安装位置（用户目录 `C:/Users/garsbary/.dotnet`）、SSH 走 `ssh.github.com:443` 的本机配置；这些按项目纪律不入库（`.gitignore` 排除 `local.props`）。
+- 【仅对话，未落盘】本对话的完整历史（含此前长期设计讨论与每次任务指令原文）只在本机会话记录中；本文档、`docs/PROJECT-HANDOFF.md`、`CHANGELOG.md`、`docs/decisions/decisions.md` 只保存结论与摘要。
+- 【仅对话，未落盘】此前 ChatGPT 对 M1-A 初版 `ae48df8` 的三条复核意见原文不在仓库；仓库只有归纳（tick 重复保护、成瘾减量重复调用、报告行数；`docs/PROJECT-HANDOFF.md` §5.3；`b41e492` 的提交信息），逐字原文【不确定】。
+- 【仅对话，未落盘】“后期要申请 M1-B / M1-C / M2 时逐批获准”“每次提交把实际 `.cs`、测试工程、原始编译 / 测试输出、报告一起推送”“汇报固定六项”等协作口径：大部份已写入 `docs/PROJECT-HANDOFF.md` §1 / §10，但“六项格式”的原始约定只在对话里出现，仓库没有逐项清单模板。
+
+---
+
+## 9. 冲突清单（对话 / 文档说法与代码、仓库记录对不上）
+
+> 以下每条都是**现在仓库里同时存在两种不一致说法**，未自行裁决；新窗口按本文档的“当前以哪边为准”备注处理，但要先请创作者确认。
+
+1. 【冲突】**任务模板假设 vs 仓库事实**：模板要求 MC 版本 / 加载器 / `gradle.properties` / `mods.toml` 或 `fabric.mod.json` / Java 源码 / 已注册物品、机器、菜单、BlockEntity、网络包、配方；本仓库实际是《深空当铺》C# / `netstandard2.1` 模组，`git ls-files` 无任何 Java / Gradle / `mods.toml` / `fabric.mod.json` 文件，游戏内只注册了 1 个 `IMod` 入口 + 1 个 F9 面板 + 3 个按钮。**以仓库为准**：模板字段不适用。
+2. 【冲突】**治疗药物品 ID（代码 vs 文档 / 记忆）**：`LunRules.cs:45` `SanapusItemId = "item_black_injector"`、`LunRules.cs:51` `OkomoxiInjectorItemId = "item_pink_alt_injector"`，`LunState.cs:71` 注释也写 `item_pink_alt_injector`；测试 `Program.cs:18-19` 同样用 `item_*`。仓库文档（规格 §4.1 / T-14、D-57、`variables.md` 第 58 行）与记忆均说已反编译核实真实 `GameItem.identifier` 是裸 ID `black_injector` / `pink_alt_injector`，`item_*` 只是本地化键前缀。当前代码若直接用于真实游戏，查表将永不命中。**文档为准；代码待 M4 前修正**（`docs/PROJECT-HANDOFF.md` §8 #5）。
+3. 【冲突】**成瘾每周总增加上限（代码 vs 现行规则）**：`LunRules.cs:42` `MaxAddictionGainPerVisit = 3`；`TryAccrueAddiction` 允许三源各 +1、合计 +3；`CommitPendingAddiction` 直接 `gain`（可到 +3），没有每周 +2 夹取，也没有 D-61 的“前两来源达 +2 后第三来源仍属有效增加”的语义；`LunState.cs:63-66` 注释仍写“合计最多 +3”。现行文档（D-61、规格 §5.1 第 281 / 295 行、`variables.md` §1.3）明确每周累计最多 +2、原 +3 撤回。`docs/PROJECT-HANDOFF.md` §5.1 / §8 #12 已注明“未进入代码”。**文档为准；代码仍是旧 +3 模型，待另行获准修订**。
+4. 【冲突】**`lowPotencyFeedbackPending`（规格有、代码无）**：规格 §5.1 状态表（第 220 行）、F-17A、U-14 / U-21、§5.1 规则（第 272 / 302 行）与 `variables.md` §1.3 都已把 `lowPotencyFeedbackPending`（bool，默认 false）列为状态字段，`docs/PROJECT-HANDOFF.md` §7.2 也把它列进 M1-B `LunStateCodec` 计划；但 `LunState.cs` 没有这个字段（全仓库 `src/` 与 `tests/` 中 grep 不到）。**规格为准（设计已定），代码未落盘；M1-B 是否同步加入需确认**。
+5. 【冲突】**`README.md` 当前阶段行过期**：`README.md:5` 写“M1 进行中（2026-12-24：M1-A 初版待按成瘾/每日 tick 修订更新并重新验收，M1-B/M1-C 未开始）”；实际仓库已有 `0b6ad2c` 的 M1-A rev2（216 行 `LunState.cs`、635 行 `LunRules.cs`、1067 行测试、401 条通过报告），`docs/PROJECT-HANDOFF.md` 附录 B #1 也把它列为旧状态。**以代码与 `tests/reports/m1-a-rev2/report.md` 为准；文字待统一清理**（`docs/PROJECT-HANDOFF.md` §5.3 记 `0b6ad2c`）。
+6. 【冲突】**规格头部 / §9 进度行过期**：`docs/specs/len-v0.1-implementation-spec.md:3` 仍写“M1-A 规则/数据模型待按修订实现并重新验收”，第 727 行与第 778 / 785 / 791 行附近仍写“M1-A 初版…待按 2026-12-24 成瘾修订更新后重新验收”；但规格正文的 2026-12-25 注记、`docs/plans/m1-implementation-plan.md` 顶部和 `tests/reports/m1-a-rev2/report.md` 都说明 rev2 已实施完成（`0b6ad2c`）、待审查验收。`docs/PROJECT-HANDOFF.md` 附录 B #2 已标记。**以 rev2 报告 / `0b6ad2c` 为准；规格状态行待清理**。
+7. 【冲突】**`docs/project-plan.md` 现状表过期**：`docs/project-plan.md:30` 写“Mod 工程 | `src/` 为空 | 未开始”；实际 `src/PlotExpansion/` 已有完整 M0 工程与 M1-A rev2 规则代码。该文档头部自标“更新：2026-12-22”，属 M0 前状态。**以仓库代码与 `tests/test-log.md` 为准；该文档作长期路线图参考**。
+8. 【冲突】**`src/PlotExpansion/README.md` 仅描述 M0**：第 3 行写“当前只完成 **M0：工程骨架**”，第 11 行写“不包含任何伦警官剧情、顾客、对话、存档字段或交易逻辑”；而 `src/PlotExpansion/Core/` 已含 M1-A rev2 的 `LunState.cs` / `LunRules.cs`（含成瘾 / 越界规则函数；尚未接入 `Main.cs`）。**含义上仍对（未接入入口、无可玩剧情），但文字已不足以描述源码现状**；待更新（与第 5 / 6 条同一批文档清理）。
+9. 【冲突】**`decisions.md` 的 O-01–O-08 待定列表 vs 规格 Q 答复**：`docs/decisions/decisions.md` 第 136–147 行仍列 O-01–O-08 为“待定”，但其中 O-02（不卖武器判定）、O-03（盘查预警是否提前）、O-04（越权成瘾品口径）等已被规格 §6.1 Q-03 / Q-07 / Q-11 等答复覆盖；`docs/PROJECT-HANDOFF.md` 附录 B #5 明确说“不要直接把 O 列表当作全部未决问题，也不要未经确认删除旧 O 条目”。**需创作者确认统一清理；未确认前不要据 O 列表重开讨论**。
+10. 【冲突】**M1 实施计划文末旧段**：`docs/plans/m1-implementation-plan.md:185` 标题与第 193 行仍写“2026-12-24 成瘾与每日 tick 补充修订（文档已更新；代码待创作者确认后实施）”“未经确认不修改代码”，而同文件顶部状态行已写“最小代码改动方案已获批准并在 M1-A rev2 实施完成（离线测试 PASS 401 / FAIL 0，待验收）”。`docs/PROJECT-HANDOFF.md` 附录 B #3 已标记。**以顶部状态与 `0b6ad2c` 为准**。
+
+> 范围差异说明（不按冲突计）：`docs/character/len.md` / `docs/decisions/decisions.md` §八 的设计表列 **7 个晋升机会**（含 ⑦ 屠夫巡逻），而 v0.1 代码 `OpportunityCount = 6`、`AdvancementOpportunityCount = 6`、`DefaultPatrolOpp7 = "disabled"`，规格 Q-04 明确 v0.1 不加入 ⑦；这是 v0.1 范围裁剪，非矛盾。
+
+---
+
+## 10. 未完成事项 & 下一步优先级
+
+| 优先级 | 事项 | 状态 / 门禁 | 依据 / 下一步 |
+|---|---|---|---|
+| **P0（阻塞下一步）** | **M1-A rev2 代码审查与创作者验收** | `0b6ad2c` 已提交：编译 0 警告 0 错误、离线 PASS 401 / FAIL 0；**无 ChatGPT 审查记录、无创作者验收记录、未实机** | `docs/PROJECT-HANDOFF.md` §5.2、§7.1、§10.1；通过后才可开始 M1-B |
+| P1 | **M1-B：JSON 存档、坏档保护、会话防串档** | 未开始 | 计划新增 `Core/LunStateCodec.cs`、`Core/SaveSessionGuard.cs`、`LunStateService.cs`；修改 `Main.cs` 接入生命周期钩子；`PlotExpansion.csproj` 加 `Newtonsoft.Json.dll` 引用；补离线测试与 `tests/reports/m1-b/`；详见 `docs/plans/m1-implementation-plan.md` |
+| P1 | **M1-C：F9 面板（M1 四类功能）、部署、`mod-scan`、独立测试存档实机验收、更新 `tests/test-log.md`、M1 整体验收** | 未开始 | M1-B 完成并验收后；`docs/PROJECT-HANDOFF.md` §7.2、§10.2 |
+| P2 | 修正 `LunRules.cs` 的 `item_*` 常量为真实裸 ID `black_injector` / `pink_alt_injector` 并补测试 | 未获准、未开始（文档已标 T-14） | “M4 前必须修正”（`docs/PROJECT-HANDOFF.md` §8 #5）；下一次 `.cs` 改动前需确认 |
+| P2 | D-61 规则层修订（结算正向增加每周最多 +2，并保留第三来源有效增加优先语义） | 未获准、未开始 | `docs/PROJECT-HANDOFF.md` §8 #12；与 M1-B 分开还是合并需确认 |
+| P2 | 2026-12-25 购买 / 检测 / 低药效 / 毒性死亡规则进入代码 | 未开始（属 M4 / M11） | 规格 Q-14–Q-16、F-17 / F-17A / F-17B / F-33、T-14–T-16；`lowPotencyFeedbackPending` 字段未落盘 |
+| P2 | 统一清理文档状态（README、规格头部 / §9、`project-plan.md`、`src/PlotExpansion/README.md`、`m1-implementation-plan.md` 文末、`decisions.md` O 列表） | 等创作者确认 | `docs/PROJECT-HANDOFF.md` 附录 B；不在本次交接改（只提交本文件） |
+| P3 | R-01–R-07 细节（内部清查三档好感、评查题目版本、L3/L5 物品池与周一刷入时点、文案、第八周折算、D23 物品集合、未取物资叠加规则）、⑦ 屠夫巡逻日、死亡事件本体实现阶段 | 待确认 | 规格 §6.1 / §6.2、`docs/PROJECT-HANDOFF.md` §3.8；不阻断 M0–M8 |
+| — | **M2 及后续**（顾客、对话、日程、服务、剧情实现、屠夫线、通缉犯扩展、混乱值、第二章） | 未开始；**禁止提前** | 需 M1 验收后再申请 |
+
+---
+
+## 11. 已知风险与踩过的坑
+
+| # | 风险 / 坑 | 当前情况 | 建议 / 应对 |
+|---|---|---|---|
+| 1 | **存档隔离与防串档**：换档 / 读档后旧会话延迟回调可能写入新档 | 设计已定（令牌 = 代次 + `runID` + `PlayerStore` 引用）；代码未实现（M1-B） | M1-B 实现 `SaveSessionGuard` / `LunStateService`；所有写操作前校验令牌；M1-C 实机验证 |
+| 2 | **坏档保护**：读档失败若误覆盖会永久丢数据 | 规则已定（锁定、保留原文、禁止写、二次确认重置并记录原文）；代码未实现 | M1-B 解析失败即锁定且不改原文；M1-C 在测试副档写入坏 JSON 验证 |
+| 3 | **旧 / 新存档兼容**：新增字段缺省与版本升级 | `schema = 1`；旧档缺 `lastExposureTickDay` / `pendingAddictionReduction` / `reductionItemIds` 应按 `0 / 0 / []`；尚未进入 JSON 实现 | M1-B 做默认值与严格校验（负数、null、空元素）；补旧档样本 |
+| 4 | **游戏生命周期钩子未实测**：`OnGameLoadedNormal` / `OnNewGameStarted` / `OnHandlingNightlyServicesLate` 的时机、次数、与主菜单 / 读档的先后 | 接口存在性已核对；实机行为未验证；`OnHandlingNightlyServicesLate` 能否安全用于自动保存未确认 | M1-C 逐项打日志实测；**若不能可靠验证自动保存，先只保留 F9 手动保存**；`OnDisable` 不写档 |
+| 5 | **物品 ID 与化学检测 API 陷阱**：旧 `item_*` 写法、多重含义 API、显示标签可伪造、精确“=0”无公开 API | 已核实：真实 ID 为裸 ID；`GetPurity(item)` 读真实纯度；`GetCurrentChemicalConditionId` 可被改标签；`IsNarcotic(item)` 实为欣快度 ≥750 判定、不是标签检查；`IsToxic` = ≥750、`IsLethal` = ≥1000（禁用）；`GetEuphoriaLevel==0` / `IsToxic==false` 都不能证明“实际为 0”（T-15）。**现有 `LunRules.cs` 常量仍写 `item_*`** | M4 前修正常量；M4 用 `IsGameItemType("NARCOTIC")` 核对标签/类型；精确 0 读取方式等小D / T-15 确认；实机核对真实成交成品 |
+| 6 | **来访状态生命周期**：`CommitPendingAddiction` 不主动清空 `Visit`；若调用方忘记清空，`purchaseAddiction` / `contrabandAddiction` / `overturnAddiction` / `reductionItemIds` 会残留，影响下一次结算 | 规则与代码契约已明确；尚无游戏调用方 | M2 / M4 接入时：每次来访新建 `VisitSnapshot`，结束统一置空；仅实际成交才调用增减；越级 0 不得记录越权来源；测试覆盖跨来访残留 |
+| 7 | **离线测试 ≠ 真实游戏**：401 条断言只是纯规则测试，不覆盖 JSON、钩子、真实物品实例、F9、存档恢复 | 仅离线通过；游戏内部署仍是 M0 版 DLL | M1-B 增 codec / guard 单测；M1-C 独立测试档实机验证并更新 `test-log.md`；不得把离线通过写成实机通过 |
+| 8 | **每日 tick 时序与水位**：需要 `dayCounter` 已是新一天且 ≥1；重复回调 / 读档重入 / 跨日 | 规则已离线实现（401 条通过）；日切调用路径未接入、未实测 | M1-C 实机观察同日多次回调、跨天、读档重入时水位与 exposure；M2 调度器保证“周五先 tick 后判定” |
+| 9 | **文档状态不一致**：见第 9 节 10 条冲突；`README` / 规格 / `project-plan` / 计划文末 / `decisions` O 列表均有过期处 | 已知；本次只新增本交接文档，未改其他文档 | 等创作者确认后统一做一次文档状态收尾提交；在此之前以 `0b6ad2c`、rev2 报告、规格 §5.1、D-61 为准，并显式标记冲突 |
+| 10 | **构建 / 环境约束**：游戏运行中无法覆盖已部署 DLL；依赖本机 `local.props` 的 `GameDir`；SDK 在用户目录 | M0 已验证 `-p:SkipModInstall=true` 可只编译不部署、`-p:Deterministic=true` 可复现；`local.props` 已忽略 | 部署前确保游戏关闭；不强杀；不提交 `local.props` / DLL / `bin/` / `obj/`；离线测试不依赖游戏进程 |
+| 11 | **Git / 推送**：仓库为公开；直连 github 可能超时；使用 SSH over 443 | 已配置 `ssh.github.com:443` 与专用 key；此前推送正常 | 继续普通 commit + push；不 force push、不提交凭据或本机路径；每次提交附实际 `.cs`、测试原始输出与报告 |
+| 12 | **2026-12-25 规则与 D-61 未进代码** | 仅设计文档同步；`LunRules.cs` 为旧 +3 模型；无购买流程（M4） | M4 按规格 Q-14–Q-16、T-14–T-16 实现；D-61 需另行获准修订规则层并补测试；T-16 未确认项先等创作者答复 |
+| 13 | **T-16 5 项未确认**（纯度门槛数值、`bottled_water_premium`、不合格 `pink_alt_injector` 处理、低药效反馈组合边界、死亡事件本体阶段） | 文档已显式标记待确认，不擅自决定 | 等创作者 / 小D 回复后更新规格、变量与代码；未确认前实现保持保守 |
+| 14 | **历史文档 / 流程图残旧文本**：`docs/plans/m1-*`、`tests/reports/m1-a*` 保留旧 `item_*`、旧水检测 / 治疗 / 致死写法；`story-flow.html` 只同步了摘要文字，历史节点可能仍留旧表述 | `docs/PROJECT-HANDOFF.md` §8 #14、附录 B #8/#9 已记录 | 执行时以现行规格 §5.1 / Q-14–Q-16 与 D-57–D-61 为准；不在历史报告中倒改记录 |
+| 15 | **文档编辑踩过的坑**：精确文本锚点常因引号 / 全角符号不一致匹配失败；Windows 下写文件曾出现 CRLF 扩增（`story-flow.html`）；根目录副本与仓库需 `cmp` 同步 | 2026-12-25 已多次修正并做 `git diff --check`、`cmp`、LF 归一 | 改文档用唯一锚点 + 断言计数；写后检查 `git diff --check`、行尾与副本一致性；不要把本机路径写进仓库 |
+| 16 | **角色设定与 v0.1 实现范围差异**：设计文档列 7 个晋升机会，v0.1 代码只 6 个（⑦ 禁用） | Q-04 已明确；`LunState` 用 `OpportunityCount = 6` 且 `patrolOpp7 = "disabled"` | 不要在新窗口里把 ⑦ 加进 v0.1；保持 6 机会与既定报级 / 容错规则 |
+| 17 | **失败教训：不要把“文档同步”写成“已实现 / 已验证”** | `CHANGELOG` / `PROJECT-HANDOFF` 反复强调四个状态口径 | 新窗口汇报时继续区分助手自测、ChatGPT 审查、创作者验收、实机验证；未实机就写未实机 |
+
+---
+
+## 12. 需要我拍板的问题
+
+1. **M1-A rev2 验收**：是否已请 ChatGPT 审查 `0b6ad2c`？审查结论是什么？是否验收通过？未通过前是否允许开始 M1-B？（当前无审查 / 验收记录。）
+2. **T-16 五项待确认**（规格 §6.2 T-16）：
+   1. 梦尘 / 芬太片“真实纯度不达购买要求”的具体门槛数值（示例 45% 通过、0% 拒绝；**当前未确认，未擅自设为 45%**）；
+   2. `bottled_water_premium`（瓶装泉水）是否也移出购买池；
+   3. `pink_alt_injector` 纯度 / 欣快 / 毒性任一不合格时：是否仍收购？是否计购买成瘾增加？若实际毒性 ≥750 是否也触发死亡结局；
+   4. 低药效反馈组合边界：同场同时有有效成瘾品（≥1000）与低药效品（750–999）时，低药效反馈是否仍记录；
+   5. 死亡结局事件本体实现阶段（沿用 Q-10 暂留空，还是以后某批一起做）。
+3. **T-15（技术待核实）**：精确“实际欣快度 = 0 / 实际毒性 = 0”的读取 API 或安全算法，是否由小D反编译 / 实测确认？确认前代码不得把“等级 0 / `IsToxic` false”当 0。
+4. **T-14 / 旧 ID 修复时机**：是否批准在 M1-B 顺手把 `LunRules.cs` 常量改成裸 ID `black_injector` / `pink_alt_injector` 并更新 `Program.cs` 测试？还是留到 M4 前？
+5. **D-61 规则层修订**：是否批准修订 `LunRules.CommitPendingAddiction` / 相关常量，把每周正向增加夹到 +2 并保留“前两来源已满、第三来源仍属有效增加”的语义？与 M1-B 同批做，还是作为单独 `M1-A rev3` 批次？
+6. **`lowPotencyFeedbackPending` 是否随 M1-B 加入 `LunState` 与 `LunStateCodec`？** 规格 §5.1（第 220 行）与 `docs/PROJECT-HANDOFF.md` §7.2 已把它列为字段，但当前 `LunState.cs` 没有；如果 M1-B 做 codec 时需要先定字段与校验规则。
+7. **文档状态收尾**：是否同意做一次只改文档的清理提交，覆盖第 9 节 10 条冲突（`README.md` 状态行、规格头部 / §9 进度、`project-plan.md` 现状表、`src/PlotExpansion/README.md`、`m1-implementation-plan.md` 文末、`decisions.md` O 列表）？在您确认前我不改。
+8. **自动保存方案**：`OnHandlingNightlyServicesLate` 若在 M1-C 实机中不能证明可靠，是否确认按约定“**只保留 F9 手动保存**、不启用自动保存”？
+9. **R-01–R-07 细节**（内部清查三档好感数值、例行评查一题版本、L3 / L5 物品池与周一刷入时点、服务 / 纸条 / 夜报文案、第八周 D55–D57 折算、D23 物品集合、未取物资叠加规则）是否现在补全，还是等对应批次前再定？
+10. **接下来是否按计划进入 M1-B**（在 M1-A rev2 审查 + 验收通过之后），还是先做 D-61 / T-14 的代码修订？
+
+---
+
+## 13. 统计与核对方法
+
+- 标签体系：本文用三种方括号标签（不确定 / 冲突 / 仅对话，未落盘）标注信息可靠性；“不确定”用于仓库 / 对话都没有答案、只能标未知的事项（如 `Newtonsoft.Json` 具体版本、T-15 精确 API、T-16 未决数值、R-01–R-07、ChatGPT 复核意见逐字原文与 `0b6ad2c` 是否已获独立审查）；“冲突”用于同一事项在仓库不同位置或对话与仓库之间存在两种对不上的说法（第 9 节 10 条）；“仅对话，未落盘”仅用于第 8 节列出的本机 / 会话侧信息。
+- 标注数量（正文条目，不含本统计段）：不确定 7 处；冲突 10 处；仅对话，未落盘 7 处。
+- 验证方式：`git fetch && git pull --ff-only origin main`、`git ls-files`、`git log`、全文读取上述源码与文档、`cmp` 根目录规格副本、核对 `tests/reports/m1-a-rev2/test-output.txt` 末尾统计。
+- 本次**未**改动任何 `.cs`、工程、`manifest.xml`；**未**编译、运行测试、部署、启动游戏、接触存档。本文件自身为唯一新增文件。

@@ -27,8 +27,8 @@ namespace PlotExpansion.Tests
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
-            Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1 离线单元测试（规则 + JSON 编解码严格校验）");
-            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs");
+            Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1 + M1-B-2 离线单元测试（规则 + JSON 编解码 + 会话守卫）");
+            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs");
             Console.WriteLine("测试工程：tests/PlotExpansion.Tests（net10.0，不依赖游戏运行，不读写存档；仅引游戏自带 Newtonsoft.Json.dll 到测试 bin）");
             Console.WriteLine("格式：[PASS/FAIL] 场景（输入） | 期望=... 实际=...");
             Console.WriteLine();
@@ -51,6 +51,11 @@ namespace PlotExpansion.Tests
             TestCodecMiscBoundaries();
             TestCodecSerializeValidation();
             TestCodecPendingAddictionDeltaThreeSources();
+            TestSessionGuardBeginAndValidate();
+            TestSessionGuardInvalidateAndNullStore();
+            TestSessionGuardTokenElementFailures();
+            TestSessionGuardEmptyRunIdAndStoreTransitions();
+            TestSessionGuardDelayedCallbacksAndRepeatedEvents();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -1743,6 +1748,277 @@ namespace PlotExpansion.Tests
                 DeathPending = true,
                 LunDead = true
             };
+        }
+
+        // ───────────────────────── M1-B-2：会话守卫（SaveSessionGuard，纯逻辑，可离线） ─────────────────────────
+
+        private sealed class GuardFakeStore
+        {
+            public string RunId;
+            public int SlotId;
+        }
+
+        private static string ValidateReason(SaveSessionGuard guard, SaveSessionToken token, object storeNow, string runIdNow)
+        {
+            string reason;
+            guard.TryValidate(token, storeNow, runIdNow, out reason);
+            return reason;
+        }
+
+        private static void TestSessionGuardBeginAndValidate()
+        {
+            Section("11. 会话守卫：签发与基本校验（G-01–G-03）");
+
+            SaveSessionGuard guard = new SaveSessionGuard();
+            Check("G-01 新建守卫 Generation=0", 0L, guard.Generation);
+            Check("G-01 新建守卫 Current=null", true, guard.Current == null);
+            GuardFakeStore storeA = new GuardFakeStore { RunId = "run-a", SlotId = 2 };
+            Check("G-01 无会话时 null 令牌 IsCurrent=false", false, guard.IsCurrent(null, storeA, "run-a"));
+            Check("G-01 无会话时 null 令牌原因=令牌为空", SaveSessionGuard.ReasonNullToken, ValidateReason(guard, null, storeA, "run-a"));
+
+            SaveSessionToken t1 = guard.BeginSession(storeA, "run-a", 2);
+            Check("G-02 BeginSession 返回非空令牌", true, t1 != null);
+            Check("G-02 首次 BeginSession Generation=1", 1L, guard.Generation);
+            Check("G-02 令牌代次=1", 1L, t1.Generation);
+            Check("G-02 令牌 RunId=run-a", "run-a", t1.RunId);
+            Check("G-02 令牌 SlotId=2", 2, t1.SlotId);
+            Check("G-02 令牌 Store 为同一引用", true, ReferenceEquals(t1.Store, storeA));
+            Check("G-02 Current 为同一令牌实例", true, ReferenceEquals(guard.Current, t1));
+            Check("G-02 当前令牌 IsCurrent=true", true, guard.IsCurrent(t1, storeA, "run-a"));
+            Check("G-02 当前令牌 TryValidate 原因为空", SaveSessionGuard.ReasonNone, ValidateReason(guard, t1, storeA, "run-a"));
+
+            storeA.RunId = "run-a-changed";
+            Check("G-02 令牌 RunId 不随 store 字段变化（不可变快照）", "run-a", t1.RunId);
+            storeA.RunId = "run-a";
+
+            SaveSessionToken t2 = guard.BeginSession(storeA, "run-a", 2);
+            Check("G-03 第二次 BeginSession Generation=2", 2L, guard.Generation);
+            Check("G-03 新令牌代次=2", 2L, t2.Generation);
+            Check("G-03 Current 替换为 t2", true, ReferenceEquals(guard.Current, t2));
+            Check("G-03 旧令牌 t1 立即失效", false, guard.IsCurrent(t1, storeA, "run-a"));
+            Check("G-03 旧令牌拒绝原因=代次不一致", SaveSessionGuard.ReasonGenerationMismatch, ValidateReason(guard, t1, storeA, "run-a"));
+            Check("G-03 新令牌 t2 有效", true, guard.IsCurrent(t2, storeA, "run-a"));
+
+            SaveSessionToken t3 = guard.BeginSession(storeA, "run-a", 2);
+            Check("G-03 第三次 BeginSession（相同参数）Generation=3", 3L, guard.Generation);
+            Check("G-03 t2 失效", false, guard.IsCurrent(t2, storeA, "run-a"));
+            Check("G-03 t3 有效", true, guard.IsCurrent(t3, storeA, "run-a"));
+        }
+
+        private static void TestSessionGuardInvalidateAndNullStore()
+        {
+            Section("12. 会话守卫：Invalidate / 重复停用 / null store 防护（G-04–G-05）");
+
+            SaveSessionGuard guard = new SaveSessionGuard();
+            GuardFakeStore store = new GuardFakeStore { RunId = "run-x", SlotId = 1 };
+            SaveSessionToken t1 = guard.BeginSession(store, "run-x", 1);
+
+            guard.Invalidate();
+            Check("G-04 Invalidate 后 Generation=2", 2L, guard.Generation);
+            Check("G-04 Invalidate 后 Current=null", true, guard.Current == null);
+            Check("G-04 Invalidate 后旧令牌 IsCurrent=false", false, guard.IsCurrent(t1, store, "run-x"));
+            Check("G-04 拒绝原因=无活动会话", SaveSessionGuard.ReasonNoActiveSession, ValidateReason(guard, t1, store, "run-x"));
+
+            guard.Invalidate();
+            Check("G-04 重复 Invalidate Generation=3", 3L, guard.Generation);
+            Check("G-04 重复 Invalidate 仍 Current=null", true, guard.Current == null);
+            Check("G-04 重复 Invalidate 后旧令牌仍失效", false, guard.IsCurrent(t1, store, "run-x"));
+            Check("G-04 重复 Invalidate 拒绝原因=无活动会话", SaveSessionGuard.ReasonNoActiveSession, ValidateReason(guard, t1, store, "run-x"));
+
+            SaveSessionToken t2 = guard.BeginSession(store, "run-x", 1);
+            Check("G-04 Invalidate 后重开会话 Generation=4", 4L, guard.Generation);
+            Check("G-04 重开会话 t2 有效", true, guard.IsCurrent(t2, store, "run-x"));
+            Check("G-04 重开会话旧令牌 t1 仍失效", false, guard.IsCurrent(t1, store, "run-x"));
+            Check("G-04 重开会话旧令牌原因=代次不一致", SaveSessionGuard.ReasonGenerationMismatch, ValidateReason(guard, t1, store, "run-x"));
+
+            bool threwNullStore = false;
+            try
+            {
+                guard.BeginSession(null, "run-x", 1);
+            }
+            catch (ArgumentNullException)
+            {
+                threwNullStore = true;
+            }
+
+            Check("G-05 BeginSession(null store) 抛 ArgumentNullException", true, threwNullStore);
+            Check("G-05 失败调用不改变 Generation", 4L, guard.Generation);
+            Check("G-05 失败调用不改变 Current", true, ReferenceEquals(guard.Current, t2));
+            Check("G-05 失败调用后 t2 仍有效", true, guard.IsCurrent(t2, store, "run-x"));
+
+            bool tokenNullStoreThrew = false;
+            try
+            {
+                new SaveSessionToken(1L, "run-x", 1, null);
+            }
+            catch (ArgumentNullException)
+            {
+                tokenNullStoreThrew = true;
+            }
+
+            Check("G-05 构造令牌 store=null 抛 ArgumentNullException", true, tokenNullStoreThrew);
+
+            SaveSessionGuard fresh = new SaveSessionGuard();
+            bool freshThrew = false;
+            try
+            {
+                fresh.BeginSession(null, "", 0);
+            }
+            catch (ArgumentNullException)
+            {
+                freshThrew = true;
+            }
+
+            Check("G-05 新守卫 null store 确实抛出异常", true, freshThrew);
+            Check("G-05 新守卫 null store 不改变 Generation=0", 0L, fresh.Generation);
+            Check("G-05 新守卫 null store 不改变 Current=null", true, fresh.Current == null);
+        }
+
+        private static void TestSessionGuardTokenElementFailures()
+        {
+            Section("13. 会话守卫：令牌各要素逐项校验（C-02，G-06–G-07）");
+
+            SaveSessionGuard guard = new SaveSessionGuard();
+            GuardFakeStore storeA = new GuardFakeStore { RunId = "run-a", SlotId = 1 };
+            GuardFakeStore storeB = new GuardFakeStore { RunId = "run-a", SlotId = 1 };
+            SaveSessionToken token = guard.BeginSession(storeA, "run-a", 1);
+
+            Check("G-06 活动会话下 null 令牌被拒", false, guard.IsCurrent(null, storeA, "run-a"));
+            Check("G-06 null 令牌原因=令牌为空", SaveSessionGuard.ReasonNullToken, ValidateReason(guard, null, storeA, "run-a"));
+
+            SaveSessionToken forgedGenNext = new SaveSessionToken(token.Generation + 1, token.RunId, token.SlotId, token.Store);
+            Check("G-06 伪造代次+1 被拒", false, guard.IsCurrent(forgedGenNext, storeA, "run-a"));
+            Check("G-06 伪造代次+1 原因=代次不一致", SaveSessionGuard.ReasonGenerationMismatch, ValidateReason(guard, forgedGenNext, storeA, "run-a"));
+            SaveSessionToken forgedGenZero = new SaveSessionToken(0L, token.RunId, token.SlotId, token.Store);
+            Check("G-06 伪造代次 0 被拒", false, guard.IsCurrent(forgedGenZero, storeA, "run-a"));
+            SaveSessionToken forgedGenPrev = new SaveSessionToken(token.Generation - 1, token.RunId, token.SlotId, token.Store);
+            Check("G-06 伪造代次-1 被拒", false, guard.IsCurrent(forgedGenPrev, storeA, "run-a"));
+
+            Check("G-06 传入不同 store 引用（同 runID）被拒", false, guard.IsCurrent(token, storeB, "run-a"));
+            Check("G-06 不同 store 引用原因=与当前存档对象不一致", SaveSessionGuard.ReasonStoreNowMismatch, ValidateReason(guard, token, storeB, "run-a"));
+            Check("G-06 传入 storeNow=null 被拒", false, guard.IsCurrent(token, null, "run-a"));
+            Check("G-06 storeNow=null 原因=与当前存档对象不一致", SaveSessionGuard.ReasonStoreNowMismatch, ValidateReason(guard, token, null, "run-a"));
+
+            SaveSessionToken forgedStore = new SaveSessionToken(token.Generation, token.RunId, token.SlotId, storeB);
+            Check("G-06 伪造 store 引用（即使传入 storeB）被拒", false, guard.IsCurrent(forgedStore, storeB, "run-a"));
+            Check("G-06 伪造 store 引用原因=与当前会话不一致", SaveSessionGuard.ReasonStoreMismatch, ValidateReason(guard, forgedStore, storeB, "run-a"));
+
+            SaveSessionToken forgedRunId = new SaveSessionToken(token.Generation, "run-b", token.SlotId, token.Store);
+            Check("G-06 伪造令牌 runID 被拒（传入原 run-a）", false, guard.IsCurrent(forgedRunId, storeA, "run-a"));
+            Check("G-06 伪造令牌 runID 原因=与当前会话不一致", SaveSessionGuard.ReasonTokenRunIdMismatch, ValidateReason(guard, forgedRunId, storeA, "run-a"));
+            Check("G-06 伪造令牌 runID 即使与传入 run-b 一致也被拒", false, guard.IsCurrent(forgedRunId, storeA, "run-b"));
+            Check("G-06 伪造令牌 runID（传入 run-b）原因=与当前会话不一致", SaveSessionGuard.ReasonTokenRunIdMismatch, ValidateReason(guard, forgedRunId, storeA, "run-b"));
+
+            Check("G-06 真实令牌但当前 runID 变化被拒", false, guard.IsCurrent(token, storeA, "run-b"));
+            Check("G-06 runID 变化原因=与当前存档不一致", SaveSessionGuard.ReasonRunIdMismatch, ValidateReason(guard, token, storeA, "run-b"));
+            Check("G-06 runIdNow=null 且令牌非空被拒", false, guard.IsCurrent(token, storeA, null));
+            Check("G-06 runIdNow=null 原因=与当前存档不一致", SaveSessionGuard.ReasonRunIdMismatch, ValidateReason(guard, token, storeA, null));
+            Check("G-07 runID 大小写敏感（RUN-A 被拒）", false, guard.IsCurrent(token, storeA, "RUN-A"));
+            Check("G-07 runID 大小写差异原因=与当前存档不一致", SaveSessionGuard.ReasonRunIdMismatch, ValidateReason(guard, token, storeA, "RUN-A"));
+            Check("G-07 runID 不去空白（run-a+空格 被拒）", false, guard.IsCurrent(token, storeA, "run-a "));
+        }
+
+        private static void TestSessionGuardEmptyRunIdAndStoreTransitions()
+        {
+            Section("14. 会话守卫：空 runID 过渡与换档 / 回主菜单（C-03/C-04/C-08/C-13 纯守卫部分，G-08–G-10）");
+
+            SaveSessionGuard guard = new SaveSessionGuard();
+            GuardFakeStore newGameStore = new GuardFakeStore { RunId = "", SlotId = 0 };
+            SaveSessionToken emptyToken = guard.BeginSession(newGameStore, null, 0);
+            Check("G-08 runId=null 规范化为空串", "", emptyToken.RunId);
+            Check("G-08 空 runID 令牌对空 runID 有效", true, guard.IsCurrent(emptyToken, newGameStore, ""));
+            Check("G-08 空 runID 令牌对 null runIdNow 按空串有效", true, guard.IsCurrent(emptyToken, newGameStore, null));
+            Check("G-08 空 runID 成功原因=空串", SaveSessionGuard.ReasonNone, ValidateReason(guard, emptyToken, newGameStore, ""));
+
+            newGameStore.RunId = "11111111-2222-3333-4444-555555555555";
+            Check("G-08 模拟 InitialSave 后旧空 runID 令牌被拒", false, guard.IsCurrent(emptyToken, newGameStore, newGameStore.RunId));
+            Check("G-08 空 runID 过渡拒绝原因=与当前存档不一致", SaveSessionGuard.ReasonRunIdMismatch, ValidateReason(guard, emptyToken, newGameStore, newGameStore.RunId));
+
+            SaveSessionToken refreshedToken = guard.BeginSession(newGameStore, newGameStore.RunId, 0);
+            Check("G-08 以新 runID 重签后 Generation=2", 2L, guard.Generation);
+            Check("G-08 重签令牌绑定 GUID", true, refreshedToken.RunId == newGameStore.RunId && refreshedToken.RunId.Length > 0);
+            Check("G-08 重签令牌有效", true, guard.IsCurrent(refreshedToken, newGameStore, newGameStore.RunId));
+            Check("G-08 空 runID 旧令牌彻底失效（即使传入空 runID）", false, guard.IsCurrent(emptyToken, newGameStore, ""));
+            Check("G-08 空 runID 旧令牌原因=代次不一致", SaveSessionGuard.ReasonGenerationMismatch, ValidateReason(guard, emptyToken, newGameStore, ""));
+
+            SaveSessionGuard guard2 = new SaveSessionGuard();
+            GuardFakeStore storeA = new GuardFakeStore { RunId = "run-a", SlotId = 1 };
+            GuardFakeStore storeB = new GuardFakeStore { RunId = "run-b", SlotId = 2 };
+            SaveSessionToken a = guard2.BeginSession(storeA, "run-a", 1);
+            SaveSessionToken b = guard2.BeginSession(storeB, "run-b", 2);
+            Check("G-09 换档后代次递增=2", 2L, guard2.Generation);
+            Check("G-09 旧令牌对新档被拒", false, guard2.IsCurrent(a, storeB, "run-b"));
+            Check("G-09 旧令牌对旧档视图也被拒（守卫已切到新会话）", false, guard2.IsCurrent(a, storeA, "run-a"));
+            Check("G-09 旧令牌新档拒绝原因=代次不一致", SaveSessionGuard.ReasonGenerationMismatch, ValidateReason(guard2, a, storeB, "run-b"));
+            Check("G-09 新档令牌有效", true, guard2.IsCurrent(b, storeB, "run-b"));
+
+            SaveSessionToken a2 = guard2.BeginSession(storeA, "run-a2", 1);
+            Check("G-09 同 store 不同 runID 换档：a2 有效、b 失效", "True|False|3", guard2.IsCurrent(a2, storeA, "run-a2") + "|" + guard2.IsCurrent(b, storeB, "run-b") + "|" + guard2.Generation);
+
+            GuardFakeStore storeA2 = new GuardFakeStore { RunId = "run-a2", SlotId = 1 };
+            SaveSessionToken a3 = guard2.BeginSession(storeA2, "run-a2", 1);
+            Check("G-09 同 runID 不同 store 引用：a3 有效、a2 失效", "True|False", guard2.IsCurrent(a3, storeA2, "run-a2") + "|" + guard2.IsCurrent(a2, storeA, "run-a2"));
+            Check("G-09 同 runID 不同 store 引用的 a2 拒绝原因=代次不一致", SaveSessionGuard.ReasonGenerationMismatch, ValidateReason(guard2, a2, storeA, "run-a2"));
+
+            SaveSessionGuard guard3 = new SaveSessionGuard();
+            GuardFakeStore menuStore = new GuardFakeStore { RunId = "run-m", SlotId = 1 };
+            SaveSessionToken m1 = guard3.BeginSession(menuStore, "run-m", 1);
+            Check("G-10 回主菜单 storeNow=null 被拒", false, guard3.IsCurrent(m1, null, "run-m"));
+            Check("G-10 ResetData 置空原因=与当前存档对象不一致", SaveSessionGuard.ReasonStoreNowMismatch, ValidateReason(guard3, m1, null, "run-m"));
+            guard3.Invalidate();
+            Check("G-10 离开会话 Invalidate：Generation=2 且 Current=null", "2|True", guard3.Generation + "|" + (guard3.Current == null));
+
+            GuardFakeStore menuStoreAgain = new GuardFakeStore { RunId = "run-m", SlotId = 1 };
+            SaveSessionToken m2 = guard3.BeginSession(menuStoreAgain, "run-m", 1);
+            Check("G-10 重新进入相同 runID/slot 新 store：旧令牌仍失效", false, guard3.IsCurrent(m1, menuStoreAgain, "run-m"));
+            Check("G-10 旧令牌对旧 store 视图也失效", false, guard3.IsCurrent(m1, menuStore, "run-m"));
+            Check("G-10 新令牌有效", true, guard3.IsCurrent(m2, menuStoreAgain, "run-m"));
+
+            guard3.Invalidate();
+            SaveSessionToken backToOld = guard3.BeginSession(menuStore, "run-m", 1);
+            Check("G-10 切回旧存档（相同 store 引用/runID）旧令牌不复活", "False|True", guard3.IsCurrent(m1, menuStore, "run-m") + "|" + guard3.IsCurrent(backToOld, menuStore, "run-m"));
+        }
+
+        private static void TestSessionGuardDelayedCallbacksAndRepeatedEvents()
+        {
+            Section("15. 会话守卫：延迟旧回调拒绝、重复生命周期事件与拒绝原因（C-03/C-05/C-06/C-07/C-09 纯守卫部分，G-11–G-12）");
+
+            SaveSessionGuard guard = new SaveSessionGuard();
+            GuardFakeStore store1 = new GuardFakeStore { RunId = "run-1", SlotId = 1 };
+            GuardFakeStore store2 = new GuardFakeStore { RunId = "run-2", SlotId = 2 };
+            SaveSessionToken capturedByOldCallback = guard.BeginSession(store1, "run-1", 1);
+            SaveSessionToken current = guard.BeginSession(store2, "run-2", 2); // 新会话建立（换档/新游戏）
+            Check("G-11 延迟旧回调携带旧令牌校验当前会话被拒", false, guard.IsCurrent(capturedByOldCallback, store2, "run-2"));
+            Check("G-11 延迟旧回调拒绝原因=代次不一致", SaveSessionGuard.ReasonGenerationMismatch, ValidateReason(guard, capturedByOldCallback, store2, "run-2"));
+            Check("G-11 延迟旧回调携带旧 store/旧 runID 也被拒", false, guard.IsCurrent(capturedByOldCallback, store1, "run-1"));
+            Check("G-11 新会话令牌保持有效（旧回调不影响新会话）", true, guard.IsCurrent(current, store2, "run-2"));
+
+            SaveSessionGuard repeat = new SaveSessionGuard();
+            GuardFakeStore repeatStore = new GuardFakeStore { RunId = "run-r", SlotId = 3 };
+            SaveSessionToken r1 = repeat.BeginSession(repeatStore, "run-r", 3);
+            SaveSessionToken r2 = repeat.BeginSession(repeatStore, "run-r", 3); // 模拟 OnGameLoadedNormal 重复触发
+            Check("G-12 重复同一生命周期事件：每次代次 +1", "2|True|False|True", repeat.Generation + "|" + (repeat.Current == r2) + "|" + repeat.IsCurrent(r1, repeatStore, "run-r") + "|" + repeat.IsCurrent(r2, repeatStore, "run-r"));
+            repeat.Invalidate(); // 模拟 OnDisable
+            repeat.Invalidate(); // 重复 OnDisable 幂等（不抛异常，代次继续单调）
+            Check("G-12 重复 OnDisable：代次单调递增至 4、无当前会话", "4|True", repeat.Generation + "|" + (repeat.Current == null));
+            Check("G-12 重复 OnDisable 后 r2 失效", false, repeat.IsCurrent(r2, repeatStore, "run-r"));
+            SaveSessionToken r3 = repeat.BeginSession(repeatStore, "run-r", 3);
+            Check("G-12 停用后再进入新会话：代次 5、r2 仍失效、r3 有效", "5|False|True", repeat.Generation + "|" + repeat.IsCurrent(r2, repeatStore, "run-r") + "|" + repeat.IsCurrent(r3, repeatStore, "run-r"));
+
+            // 七类拒绝原因互相区分（供服务层日志定位）
+            GuardFakeStore otherStore = new GuardFakeStore { RunId = "run-r", SlotId = 3 };
+            SaveSessionToken forgedStore = new SaveSessionToken(r3.Generation, r3.RunId, r3.SlotId, otherStore);
+            SaveSessionToken forgedRun = new SaveSessionToken(r3.Generation, "other-run", r3.SlotId, r3.Store);
+            HashSet<string> reasons = new HashSet<string>(StringComparer.Ordinal);
+            reasons.Add(ValidateReason(repeat, null, repeatStore, "run-r"));
+            reasons.Add(ValidateReason(new SaveSessionGuard(), r3, repeatStore, "run-r"));
+            reasons.Add(ValidateReason(repeat, r2, repeatStore, "run-r"));
+            reasons.Add(ValidateReason(repeat, forgedStore, otherStore, "run-r"));
+            reasons.Add(ValidateReason(repeat, forgedRun, repeatStore, "run-r"));
+            reasons.Add(ValidateReason(repeat, r3, null, "run-r"));
+            reasons.Add(ValidateReason(repeat, r3, repeatStore, "other-run"));
+            Check("G-12 七类拒绝原因互相区分且非空", 7, reasons.Count);
+            Check("G-12 拒绝原因不含空串", false, reasons.Contains(""));
         }
 
         // ───────────────────────── 工具 ─────────────────────────

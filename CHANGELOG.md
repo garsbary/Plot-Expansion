@@ -7,6 +7,16 @@
 
 ---
 
+## [0.1.0 · M1 · code · m1-b-2] · 2026-12-25 · M1-B-2 会话守卫 SaveSessionGuard（离线编译 + 测试通过；未接线、未部署；待审查验收）
+
+- **范围**：M1-B 第二批（方案 §5.2、§9 M1-B-2）；代码基线 `1cfa80d`（M1-B-1 已验收）。
+- **修改文件**：新增 `src/PlotExpansion/Core/SaveSessionGuard.cs`（`SaveSessionToken`：`Generation`/`RunId`/`SlotId`/`Store` 不可变，`runId=null` 规范化为空串，`store=null` 抛 `ArgumentNullException`；`SaveSessionGuard`：`BeginSession`/`Invalidate` 代次单调 +1，`IsCurrent`/`TryValidate` 逐项校验令牌非空、活动会话、代次、令牌 store 与当前会话、令牌 runID 与当前会话、传入 store 引用、传入 runID（`Ordinal`，`null` 按空串），拒绝时返回固定原因常量）；`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`（链接守卫源文件）；`tests/PlotExpansion.Tests/Program.cs`（保留原 401 + A 组 286，新增 G 组 102 条）；`tests/reports/m1-b-2/`（`report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt`）。
+- **验证结果**：MOD 工程 `dotnet build -c Release -p:SkipModInstall=true` **0 警告 0 错误**（未安装）；测试工程编译 **0 警告 0 错误**；离线测试 **PASS 789 / FAIL 0**（原 401 + A 286 + 守卫 102），覆盖签发/失效/重复事件/空 runID 过渡/换档/回主菜单/延迟旧回调拒绝/七类拒绝原因。
+- **明确未做 / 未验证**：未改 `Main.cs`、`LunRules.cs`、`DebugPanel.cs`、`LunState.cs`、`LunStateCodec.cs`、`PlotExpansion.csproj`、`manifest.xml`；未接入任何生命周期钩子；未实现 `LunStateService`（`TryMutate`/`TrySave`/`TryCopyState`、坏档锁定、空 runID 刷新均由 M1-B-3 完成）；未部署、未启动游戏、未接触存档；**无真实存档/落盘/钩子验证（归 M1-C）**；M1-B-3 未开始。
+- **后续**：待 ChatGPT 代码审查与创作者验收 M1-B-2 后，再决定是否进入 M1-B-3。
+
+---
+
 ## [0.1.0 · M1 · code · m1-b-1] · 2026-12-25 · M1-B-1 模型与 JSON 编解码（离线编译 + 测试通过；未部署、未实机；待审查验收）
 
 - **范围**：按已批准方案（`2fe9c91` / 方案基线 `6f84724`）实施 M1-B 第一批；代码基线 `0b6ad2c`。

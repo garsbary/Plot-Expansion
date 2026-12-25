@@ -618,6 +618,8 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 >
 > **2026-12-25 M1-B-1 实施（离线；待审查验收）**：批准后完成第一批：`LunState.cs` 加 `LowPotencyFeedbackPending` 与全部 `[JsonProperty]`、仅修两处旧注释；新增 `Core/LunStateCodec.cs`；两工程引用游戏 `Managed\Newtonsoft.Json.dll`（MOD `Private=false`，测试 `Private=true` 仅入忽略的 bin）；测试原 401 条 + 新 A 组 286 条。**编译 0 警告 0 错误；离线测试 PASS 687 / FAIL 0**（报告 `tests/reports/m1-b-1/`）。未改 `LunRules.cs`/`Main.cs`/`DebugPanel.cs`/`manifest.xml`；未部署、未启动、未接触存档；无真实存档/落盘验证；`TrySave`/服务/守卫属 M1-B-2/3 未开始。
 
+> **2026-12-25 M1-B-2 实施（离线；待审查验收）**：M1-B-1 已获创作者验收后开始第二批：新增 `Core/SaveSessionGuard.cs`（`SaveSessionToken` 不可变；`SaveSessionGuard` 代次单调 +1；`IsCurrent`/`TryValidate` 校验令牌非空、活动会话、代次、令牌 store/runID 与当前会话及传入值一致，`Ordinal`）；测试工程链接，保留原 401 + A 组 286，新增 G 组 102 条。**编译 0 警告 0 错误；离线测试 PASS 789 / FAIL 0**（报告 `tests/reports/m1-b-2/`）。未改 `Main.cs`/`LunRules.cs`/`DebugPanel.cs`/`LunState.cs`/`LunStateCodec.cs`/`manifest.xml`；未接生命周期钩子；`LunStateService`/事务式 `TryMutate`/`TrySave` 属 M1-B-3 未开始；未部署、未启动、未接触存档；无真实存档/落盘/钩子验证。
+
 | 优先级 | 事项 | 状态 / 门禁 | 依据 / 下一步 |
 |---|---|---|---|
 | **P0（下一步）** | **M1-B：状态持久化、JSON 编解码、坏档保护、会话防串档骨架** | **可进入准备与实施阶段，尚未开始**；M1-A rev2 已通过 ChatGPT 独立代码审查与创作者正式验收（离线 401 PASS / 0 FAIL；未实机） | 计划新增 `Core/LunStateCodec.cs`、`Core/SaveSessionGuard.cs`、`LunStateService.cs`；修改 `Main.cs` 接入生命周期钩子；`PlotExpansion.csproj` 加 `Newtonsoft.Json.dll` 引用；补离线测试与 `tests/reports/m1-b/`；详见 `docs/plans/m1-implementation-plan.md`、`docs/PROJECT-HANDOFF.md` §10.2；**先向创作者汇报准备步骤再开始** |

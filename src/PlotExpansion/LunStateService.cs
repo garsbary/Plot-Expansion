@@ -38,7 +38,7 @@ namespace PlotExpansion
     /// 手动保存（写前校验令牌；只写当前存档对象内存 modData，待游戏保存流程落盘）、会话令牌校验与停用。
     /// 不直接引用 ModHelper/PlayerStore；所有公开入口不向外抛异常。
     /// 正式状态对象为私有字段，不通过任何公开属性/字段暴露；外部只能通过 TryCopyState 取得独立副本，
-    /// 一切修改必须经 TryMutate（克隆→副本修改→完整校验→成功才替换）。
+    /// 一切修改必须经 TryMutate（克隆→副本修改→完整校验→独立提交对象→提交前会话/状态复核→成功才替换）。
     /// M1-B 不实现 F9 交互、不提供强制重置入口、不启用自动保存、不订阅夜切钩子。
     /// </summary>
     public sealed class LunStateService
@@ -300,8 +300,11 @@ namespace PlotExpansion
 
         /// <summary>
         /// 事务式修改：克隆当前状态 → 在副本上执行 mutate → 完整序列化/校验通过后，
-        /// 由已校验 JSON 再反序列化出独立提交对象替换正式状态并置 Dirty=true（不直接赋值传入委托的 working 引用）。
+        /// 由已校验 JSON 再反序列化出独立提交对象；正式提交前复核会话/存档对象/runID/加载状态与正式状态引用未被替换，
+        /// 通过后才替换正式状态并置 Dirty=true（不直接赋值传入委托的 working 引用）。
         /// 任何失败或异常：原 State / Dirty 完全不变。须活动、已加载、非坏档锁定且令牌有效。
+        /// 重入语义：允许外部委托内调用其他公开方法；若期间发生新会话/读档/停用或内层 TryMutate 替换了正式状态，
+        /// 外层提交前复核失败并拒绝提交，不覆盖新状态、不改动当前 Dirty、不写存储。
         /// </summary>
         public bool TryMutate(SaveSessionToken token, Action<LunState> mutate, out string error)
         {
@@ -335,6 +338,9 @@ namespace PlotExpansion
                     error = "状态尚未加载，无法修改";
                     return false;
                 }
+
+                string runIdAtStart = NormalizeRunId(getRunId(store));
+                LunState stateAtStart = state;
 
                 LunState working;
                 string cloneError;
@@ -376,6 +382,16 @@ namespace PlotExpansion
                     return false;
                 }
 
+                // 外部 mutate 委托执行期间可能调用服务其他公开方法（OnNewGameStarted/OnGameLoadedNormal/Shutdown/嵌套 TryMutate），
+                // 正式提交前完整复核；任一条件变化即拒绝提交，避免旧会话/旧副本覆盖当前有效状态。
+                string recheckError;
+                if (!TryVerifyCommitPreconditions(token, store, runIdAtStart, stateAtStart, out recheckError))
+                {
+                    error = "提交前复核失败，已拒绝提交（正式状态未变）：" + recheckError;
+                    Warn(error);
+                    return false;
+                }
+
                 // 全部成功才替换正式状态；原 State 在失败路径从未被触碰。
                 state = commit;
                 dirty = true;
@@ -389,6 +405,85 @@ namespace PlotExpansion
                 Error(error);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// TryMutate 正式提交前复核：服务仍活动、存档对象引用与 runID 未变、原令牌仍有效、
+        /// 状态仍为 Loaded 且非坏档锁定，并且正式状态仍是本次修改开始时捕获的原对象引用
+        /// （若发生内层 TryMutate 或生命周期事件替换状态则拒绝外层提交）。
+        /// 复核只读，不修改状态/Dirty/存储；不抛异常。
+        /// </summary>
+        private bool TryVerifyCommitPreconditions(
+            SaveSessionToken token,
+            object storeAtStart,
+            string runIdAtStart,
+            LunState stateAtStart,
+            out string error)
+        {
+            error = null;
+
+            if (!active)
+            {
+                error = "服务已停用";
+                return false;
+            }
+
+            object storeNow = GetStoreOrNullSafe();
+            if (storeNow == null)
+            {
+                error = "当前没有存档对象";
+                return false;
+            }
+
+            if (!ReferenceEquals(storeNow, storeAtStart))
+            {
+                error = "当前存档对象引用已变化";
+                return false;
+            }
+
+            string runIdNow;
+            try
+            {
+                runIdNow = NormalizeRunId(getRunId(storeNow));
+            }
+            catch (Exception ex)
+            {
+                error = "读取当前 runID 异常：" + ex.Message;
+                return false;
+            }
+
+            if (!string.Equals(runIdNow, runIdAtStart, StringComparison.Ordinal))
+            {
+                error = "当前 runID 已变化";
+                return false;
+            }
+
+            string guardReason;
+            if (!guard.TryValidate(token, storeNow, runIdNow, out guardReason))
+            {
+                error = "原会话令牌已失效（" + guardReason + "）";
+                return false;
+            }
+
+            if (status == LunStateLoadStatus.BadLocked)
+            {
+                error = "当前状态已坏档锁定";
+                return false;
+            }
+
+            if (status != LunStateLoadStatus.Loaded || state == null)
+            {
+                error = "当前状态未处于已加载状态";
+                return false;
+            }
+
+            if (!ReferenceEquals(state, stateAtStart))
+            {
+                error = "正式状态已被其他操作替换（检测到嵌套 TryMutate 或生命周期事件）";
+                return false;
+            }
+
+            return true;
         }
 
         /// <summary>

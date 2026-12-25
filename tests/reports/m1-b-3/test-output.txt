@@ -1114,6 +1114,14 @@ Plot Expansion · M1-A rev2 + M1-B-1/2/3 离线单元测试（规则 + JSON 编�
 [PASS] S-52 TrySave 写入的是提交对象内容（favor=20、exposure=4.5、visit=buy、opp0=open、stash=L3、Dirty=false、Set=1） | 期望=True|True|20|4.5|buy|black_injector|open|1|L3|False|1 实际=True|True|20|4.5|buy|black_injector|open|1|L3|False|1
 [PASS] S-53 校验失败回滚后修改失败 working 引用不影响正式状态/存储（favor=20、visit=buy、Dirty=false、Set 仍为 1、原文不变） | 期望=False|True|True|20|buy|False|1|True 实际=False|True|True|20|buy|False|1|True
 
+── 22. TryMutate 提交前复核：委托内生命周期变化/停用/嵌套重入不得覆盖当前有效状态 ──
+[PASS] S-60 委托内 OnNewGameStarted：外层拒绝、旧令牌失效、新令牌有效、新游戏默认状态保留、Dirty=false、Set=0 | 期望=False|False|True|True|Loaded|0|False|0|True 实际=False|False|True|True|Loaded|0|False|0|True
+[PASS] S-61 委托内 OnGameLoadedNormal：外层拒绝、旧令牌失效、新令牌有效、新读档状态保留、Dirty=false、Set=0 | 期望=True|False|False|True|Loaded|55|False|0|True 实际=True|False|False|True|Loaded|55|False|0|True
+[PASS] S-62 委托内 Shutdown：外层拒绝、服务保持停用、状态不可读、无存储写入 | 期望=False|False|NotLoaded|False|True|0|True|True 实际=False|False|NotLoaded|False|True|0|True|True
+[PASS] S-63 委托内嵌套 TryMutate：内层成功提交 favor=30，外层旧副本被拒、不覆盖内层、Dirty=true、Set=0 | 期望=True|False|30|True|0|True|True 实际=True|False|30|True|0|True|True
+[PASS] S-64 委托内嵌套 TryMutate 内层校验失败未替换状态：外层复核通过并提交 favor=40、Dirty=true、Set=0 | 期望=False|True|40|True|0|True 实际=False|True|40|True|0|True
+[PASS] S-65 正常 TryMutate 复核通过并成功提交（favor=42、Dirty=true、Set=0、无错误） | 期望=True|42|True|0|True 实际=True|42|True|0|True
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-总计：PASS 914 / FAIL 0
+总计：PASS 920 / FAIL 0
 结果：全部通过（退出码 0）

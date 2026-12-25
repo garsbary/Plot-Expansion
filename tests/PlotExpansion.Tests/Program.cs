@@ -62,6 +62,7 @@ namespace PlotExpansion.Tests
             TestServiceModIsolationSimulation();
             TestServiceStateEncapsulation();
             TestServiceMutateReferenceLeak();
+            TestServiceMutateReentrancyAndLifecycleGuards();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -2816,6 +2817,126 @@ namespace PlotExpansion.Tests
             Check("S-53 校验失败回滚后修改失败 working 引用不影响正式状态/存储（favor=20、visit=buy、Dirty=false、Set 仍为 1、原文不变）",
                 "False|True|True|20|buy|False|1|True",
                 failMutate + "|" + afterFailOk + "|" + (!string.IsNullOrEmpty(failErr)) + "|" + afterFail.Favor + "|" + afterFail.Visit.Kind + "|" + svc.IsDirty + "|" + ctx.Backend.SetCalls + "|" + (storedAfterFail == storedJson));
+        }
+
+        private static void TestServiceMutateReentrancyAndLifecycleGuards()
+        {
+            Section("22. TryMutate 提交前复核：委托内生命周期变化/停用/嵌套重入不得覆盖当前有效状态");
+
+            // A. mutate 委托内调用 OnNewGameStarted
+            ServiceContext ctxA = new ServiceContext();
+            ctxA.Store = new GuardFakeStore { RunId = "run-rl-a", SlotId = 1 };
+            LunStateService svcA = ctxA.CreateService();
+            svcA.OnGameLoadedNormal();
+            SaveSessionToken oldTokenA = svcA.CurrentToken;
+            string errA = null;
+            bool outerA = svcA.TryMutate(oldTokenA, s =>
+            {
+                s.Favor = 20;
+                svcA.OnNewGameStarted("reenter");
+            }, out errA);
+            SaveSessionToken newTokenA = svcA.CurrentToken;
+            LunState stateA = ReadServiceState(svcA);
+            Check("S-60 委托内 OnNewGameStarted：外层拒绝、旧令牌失效、新令牌有效、新游戏默认状态保留、Dirty=false、Set=0",
+                "False|False|True|True|Loaded|0|False|0|True",
+                outerA + "|" + svcA.IsTokenCurrent(oldTokenA) + "|" + (newTokenA != null) + "|" + svcA.IsTokenCurrent(newTokenA)
+                + "|" + svcA.Status + "|" + stateA.Favor + "|" + svcA.IsDirty + "|" + ctxA.Backend.SetCalls
+                + "|" + (errA != null && errA.Contains("提交前复核失败") && errA.Contains("原会话令牌已失效")));
+
+            // B. mutate 委托内调用 OnGameLoadedNormal
+            ServiceContext ctxB = new ServiceContext();
+            string seedB;
+            string seedBErr;
+            bool seedBOk = LunStateCodec.TrySerialize(new LunState { Favor = 55, Exposure = 2.5 }, out seedB, out seedBErr);
+            ctxB.Backend.Seed(LunStateService.ModDataNamespace, LunStateService.StateKey, seedB);
+            ctxB.Store = new GuardFakeStore { RunId = "run-rl-b", SlotId = 2 };
+            LunStateService svcB = ctxB.CreateService();
+            svcB.OnGameLoadedNormal();
+            SaveSessionToken oldTokenB = svcB.CurrentToken;
+            string errB = null;
+            bool outerB = svcB.TryMutate(oldTokenB, s =>
+            {
+                s.Favor = 20;
+                svcB.OnGameLoadedNormal();
+            }, out errB);
+            SaveSessionToken newTokenB = svcB.CurrentToken;
+            LunState stateB = ReadServiceState(svcB);
+            Check("S-61 委托内 OnGameLoadedNormal：外层拒绝、旧令牌失效、新令牌有效、新读档状态保留、Dirty=false、Set=0",
+                "True|False|False|True|Loaded|55|False|0|True",
+                seedBOk + "|" + outerB + "|" + svcB.IsTokenCurrent(oldTokenB) + "|" + (newTokenB != null && svcB.IsTokenCurrent(newTokenB))
+                + "|" + svcB.Status + "|" + stateB.Favor + "|" + svcB.IsDirty + "|" + ctxB.Backend.SetCalls
+                + "|" + (errB != null && errB.Contains("提交前复核失败") && errB.Contains("原会话令牌已失效")));
+
+            // C. mutate 委托内调用 Shutdown
+            ServiceContext ctxC = new ServiceContext();
+            ctxC.Store = new GuardFakeStore { RunId = "run-rl-c", SlotId = 3 };
+            LunStateService svcC = ctxC.CreateService();
+            svcC.OnGameLoadedNormal();
+            SaveSessionToken oldTokenC = svcC.CurrentToken;
+            string errC = null;
+            bool outerC = svcC.TryMutate(oldTokenC, s =>
+            {
+                s.Favor = 20;
+                svcC.Shutdown();
+            }, out errC);
+            Check("S-62 委托内 Shutdown：外层拒绝、服务保持停用、状态不可读、无存储写入",
+                "False|False|NotLoaded|False|True|0|True|True",
+                outerC + "|" + svcC.IsActive + "|" + svcC.Status + "|" + svcC.IsDirty + "|" + (svcC.CurrentToken == null)
+                + "|" + ctxC.Backend.SetCalls + "|" + (ReadServiceState(svcC) == null)
+                + "|" + (errC != null && errC.Contains("提交前复核失败") && errC.Contains("服务已停用")));
+
+            // D. mutate 委托内嵌套调用 TryMutate（内层成功提交）
+            ServiceContext ctxD = new ServiceContext();
+            ctxD.Store = new GuardFakeStore { RunId = "run-rl-d", SlotId = 4 };
+            LunStateService svcD = ctxD.CreateService();
+            svcD.OnGameLoadedNormal();
+            SaveSessionToken tokenD = svcD.CurrentToken;
+            string innerErrD = null;
+            bool innerOkD = false;
+            string outerErrD = null;
+            bool outerD = svcD.TryMutate(tokenD, s =>
+            {
+                s.Favor = 10;
+                innerOkD = svcD.TryMutate(tokenD, inner => inner.Favor = 30, out innerErrD);
+            }, out outerErrD);
+            LunState stateD = ReadServiceState(svcD);
+            Check("S-63 委托内嵌套 TryMutate：内层成功提交 favor=30，外层旧副本被拒、不覆盖内层、Dirty=true、Set=0",
+                "True|False|30|True|0|True|True",
+                innerOkD + "|" + outerD + "|" + stateD.Favor + "|" + svcD.IsDirty + "|" + ctxD.Backend.SetCalls
+                + "|" + (outerErrD != null && outerErrD.Contains("提交前复核失败") && outerErrD.Contains("正式状态已被其他操作替换"))
+                + "|" + (innerErrD == null));
+
+            // D2. 嵌套 TryMutate 内层失败（未替换正式状态）：外层可继续正常提交
+            ServiceContext ctxD2 = new ServiceContext();
+            ctxD2.Store = new GuardFakeStore { RunId = "run-rl-d2", SlotId = 5 };
+            LunStateService svcD2 = ctxD2.CreateService();
+            svcD2.OnGameLoadedNormal();
+            SaveSessionToken tokenD2 = svcD2.CurrentToken;
+            string innerErrD2 = null;
+            bool innerFailD2 = true;
+            string outerErrD2 = null;
+            bool outerD2 = svcD2.TryMutate(tokenD2, s =>
+            {
+                s.Favor = 40;
+                innerFailD2 = svcD2.TryMutate(tokenD2, inner => inner.Favor = 101, out innerErrD2);
+            }, out outerErrD2);
+            LunState stateD2 = ReadServiceState(svcD2);
+            Check("S-64 委托内嵌套 TryMutate 内层校验失败未替换状态：外层复核通过并提交 favor=40、Dirty=true、Set=0",
+                "False|True|40|True|0|True",
+                innerFailD2 + "|" + outerD2 + "|" + stateD2.Favor + "|" + svcD2.IsDirty + "|" + ctxD2.Backend.SetCalls
+                + "|" + (outerErrD2 == null && !string.IsNullOrEmpty(innerErrD2)));
+
+            // E. 正常 TryMutate 仍成功
+            ServiceContext ctxE = new ServiceContext();
+            ctxE.Store = new GuardFakeStore { RunId = "run-rl-e", SlotId = 6 };
+            LunStateService svcE = ctxE.CreateService();
+            svcE.OnGameLoadedNormal();
+            string errE = null;
+            bool okE = svcE.TryMutate(svcE.CurrentToken, s => s.Favor = 42, out errE);
+            LunState stateE = ReadServiceState(svcE);
+            Check("S-65 正常 TryMutate 复核通过并成功提交（favor=42、Dirty=true、Set=0、无错误）",
+                "True|42|True|0|True",
+                okE + "|" + stateE.Favor + "|" + svcE.IsDirty + "|" + ctxE.Backend.SetCalls + "|" + (errE == null));
         }
 
         private static LunState ReadServiceState(LunStateService service)

@@ -294,6 +294,7 @@
 
 - **M1-B（状态持久化、JSON 编解码与会话防串档骨架）**：尚未开始，可以进入准备和实施阶段。计划包含：
   - `src/PlotExpansion/Core/LunStateCodec.cs`：JSON 序列化 / 反序列化与严格校验（含 M1-A rev2 新增字段：`lastExposureTickDay >= 0`、`pendingAddictionReduction >= 0`、`visit.reductionItemIds` 非 null 且元素非空；以及 2026-12-25 §5.1 新增 `lowPotencyFeedbackPending`（bool 默认 false）；**缺失字段取默认值、不视坏档；非法 JSON / 超范围 / 非法枚举 / 未知 schema 明确返回失败且不修改输入**）；
+  - **`lowPotencyFeedbackPending` 的 M1-B 归属（2026-12-25 澄清）**：该字段按规格 §5.1（第 220 / 302 / 436 / 511 行）是**顶层、跨来访持久化字段**（bool，默认 false；不是 `visit` 临时快照）；M1-B 仅在 `LunState` 状态模型与 `LunStateCodec` 中纳入该字段（默认值 false、旧档缺省取 false 不视坏档、序列化 / 反序列化 / 校验 / 往返测试），**不实现**购买梦尘 / 芬太片时置 true、下一次来访播专门台词与清 false 等业务逻辑——这些属 M4 购买 / 来访对话流程（规格 §9 M4 行）。
   - `src/PlotExpansion/Core/SaveSessionGuard.cs`：会话令牌与代次 / `runID` / store 引用校验；**旧存档回调不能写入新存档**；
   - `src/PlotExpansion/LunStateService.cs`：游戏侧读写档、坏档锁定、会话绑定、`ModHelper` 调用；
   - 接线 `Main.cs` 生命周期钩子（`OnGameLoadedNormal`、`OnNewGameStarted` 等）；工程引用游戏目录 `Newtonsoft.Json.dll`（`Private=false`，不打包）；
@@ -313,7 +314,7 @@
 ### 7.4 尚未经过游戏实机验证的事项
 
 - M1-A rev2 的全部规则改动目前只有离线单测，**未在游戏内验证**：日切钩子调用时 `dayCounter` 与 tick 水位实际行为、新游戏 / 读档后状态与 `runID` 生命周期、真实成交物品的 `ChemicalProductHelper.GetPurity(item)` 返回值、F9 面板保存 / 读取 / 坏档锁定 / 强制重置。
-- **2026-12-25 新规则全部未进入代码、未编译、未测试、未实机验证**：常规止痛药池/特殊购买判定、化学成品检测（真实纯度/不信标签/不可识别成分）、成型机示例、欣快度 ≥1000 与低药效反馈、毒性 ≥750 死亡判定、移除掺药水、`lowPotencyFeedbackPending` 字段、真实物品 identifier 修正均属 M4 及后续；当前规则层只有旧的治疗药查表与三源成瘾计数。
+- **2026-12-25 新规则全部未进入代码、未编译、未测试、未实机验证**：常规止痛药池/特殊购买判定、化学成品检测（真实纯度/不信标签/不可识别成分）、成型机示例、欣快度 ≥1000 与低药效反馈的业务判定、毒性 ≥750 死亡判定、移除掺药水、真实物品 identifier 修正均属 M4 及后续；`lowPotencyFeedbackPending` 字段本身归 M1-B 的状态模型与编解码（尚未开始；仅数据，不含业务逻辑），其购买触发与来访反馈 / 清理属 M4；当前规则层只有旧的治疗药查表与三源成瘾计数。
 - `tests/test-log.md` 中 T-02 起（事件拦截、存档写入、伦警官线全部 T-11–T-25、屠夫线 T-31–T-38、跨线 T-41–T-44）均仍为“未验证”。
 
 ---
@@ -368,7 +369,7 @@
 | **D-54** | 每日越界 tick 持久化去重：`lastExposureTickDay`（int 默认 0）；`day > lastExposureTickDay` 才执行并无条件写回当日；白线 / pre / 冻结日 / 已达 30 也推进水位；同日重复、回拨不执行；跨多日只执行一次不补算；`day < 1` 无效 | 2026-12-24 / 创作者 | `9707584`、`cd64ac4` | 已在 M1-A rev2 实现（`LunState.LastExposureTickDay` + `ApplyDailyExposureTick`） |
 | **D-55** | 奥克莫吸只认可交易注射器 `pink_alt_injector` 且实际纯度 ≥45%（掺兑级 `cut_product` 及以上）才 −1；`liquid_nomore` 是瓶内液体成分、不是独立物品 ID；同次来访合规注射器多支只 −1 一次；未达门槛不占去重名额 | 2026-12-24 / 创作者 | `cd6e221`（核实）、`decisions.md` D-55 | 已在 M1-A rev2 按 purity 参数实现；游戏侧真实物品接入未做（M4） |
 | **D-57** | 购买机制与化学成品检测：常规「止痛药」池 4 件（`pink_injector`、`pure_white_injector`、`dream_dust`、`fanta_pill`）；特殊 `pink_alt_injector`、`black_injector`；检测固定范围 `dream_dust`/`fanta_pill`/`pink_alt_injector`，只测真实纯度、不信改标签、不识别成分；成型机配方只定 ID、药效由原液成分决定；移除掺药水 7 容器 | 2026-12-25 / 创作者 | 本次文档提交、`decisions.md` D-57、规格 Q-14 | 未进入代码（M4） |
-| **D-58** | 欣快度成瘾与低药效反馈：梦尘/芬太片按实际欣快度，≥1000 有效、<1000 不增加、750–999 记录 `lowPotencyFeedbackPending` 下次来访反馈并清理；购买环节最多 +1 不按数量/ID 累加；三源独立与增加优先不变 | 2026-12-25 / 创作者 | 本次文档提交、`decisions.md` D-58、规格 Q-15 | 未进入代码（M4）；`LunState` 尚无 `lowPotencyFeedbackPending`（M1-B 编解码计划纳入） |
+| **D-58** | 欣快度成瘾与低药效反馈：梦尘/芬太片按实际欣快度，≥1000 有效、<1000 不增加、750–999 记录 `lowPotencyFeedbackPending` 下次来访反馈并清理；购买环节最多 +1 不按数量/ID 累加；三源独立与增加优先不变 | 2026-12-25 / 创作者 | 本次文档提交、`decisions.md` D-58、规格 Q-15 | 未进入代码（M4）；`LunState` 尚无 `lowPotencyFeedbackPending`：该字段归 M1-B 状态模型与编解码（仅字段，默认 false，旧档缺省 false），购买触发与来访反馈/清理属 M4 |
 | **D-59** | 毒性死亡阈值：实际毒性 ≥750 触发死亡结局、<750 暂不触发；不得改回原版 1000；不新增 750 以下中毒/不适状态；欣快度与毒性独立；事件本体沿用 Q-10 暂留空（待确认） | 2026-12-25 / 创作者 | 本次文档提交、`decisions.md` D-59、规格 Q-16 | 未进入代码（M11/M4；`IsToxic` 恰为 ≥750） |
 | **D-60** | 奥克莫吸治疗三条件：真实纯度≥45% 且实际欣快度=0 且实际毒性=0 才 −1；否则无治疗效果；同次来访同 ID 最多一次；`black_injector` 特殊允许购买、不检测、−10 保留 | 2026-12-25 / 创作者 | 本次文档提交、`decisions.md` D-60、规格 Q-14 | 部分：现有规则层只判 purity≥45 的离线模型；三项条件与真实 ID 待 M4 修正 |
 | **D-61** | 成瘾度每周总增加上限 +2：D23 分线后灰线每个自然周（周一–周日）累计增加最多 +2；购买/上缴/越权三源仍独立、各上限 +1，单源 +1、两源 +2、三源全有效仍只 +2；未用额度不结转、不产生负额度、不影响下周；不得以来源顺序/数量/ID 绕过；增加优先于减少不变——额度已满后第三来源的有效增加行为仍使本次所有减少不生效、不抵消、不结转，下一次周五重新判断；分线/成瘾档/每日越界/清查/减少数值与去重不变 | 2026-12-25 / 创作者 | 本次文档同步、`decisions.md` D-61、规格 §5.1 / Q-12 | **未进入代码**（当前 `0b6ad2c` 仍为旧 +3；仅文档同步，未编译/测试/部署/实机验证） |
@@ -408,7 +409,7 @@
 ### 10.2 M1-B 任务范围（按既定规格推进，尚未开始）
 
 - **任务目标**：
-  1. 实现 `LunStateCodec`：§5.1 全部字段 JSON 序列化 / 反序列化；默认值完整；缺失字段取默认（不视坏档）；非法 JSON / 超范围 / 非法枚举 / 未知 schema / 越界步长非法等返回失败且不修改输入；包含 M1-A rev2 新字段校验（`lastExposureTickDay >= 0`、`pendingAddictionReduction >= 0`、`visit.reductionItemIds` 非 null、元素非空）。
+  1. 实现 `LunStateCodec`：§5.1 全部字段 JSON 序列化 / 反序列化；默认值完整；缺失字段取默认（不视坏档）；非法 JSON / 超范围 / 非法枚举 / 未知 schema / 越界步长非法等返回失败且不修改输入；包含 M1-A rev2 新字段校验（`lastExposureTickDay >= 0`、`pendingAddictionReduction >= 0`、`visit.reductionItemIds` 非 null、元素非空）以及顶层 `lowPotencyFeedbackPending`（bool，默认 false；旧档缺省 false；**仅字段与编解码，不实现购买触发 / 来访反馈 / 清理逻辑，属 M4**）。
   2. 实现 `SaveSessionGuard`：会话令牌（代次 + `runID` + `PlayerStore` 引用）；新游戏 / 读档 / 停用使旧令牌失效。
   3. 实现 `LunStateService`：使用 `ModHelper.SetModData("plot_expansion_lun", "lun_state_v1", json)` / `GetModData` / `HasModData`；接入 `OnGameLoadedNormal`、`OnNewGameStarted` 等生命周期；坏档锁定（保留原文、禁止保存、等待 F9 提示）；主菜单或未进档调用时安全返回 / 日志，不写入。
   4. 更新工程引用游戏目录 `Newtonsoft.Json.dll`（`Private=false`，不打包、不入库），补充离线测试与 `tests/reports/m1-b/` 原始输出及报告。
@@ -449,6 +450,7 @@
 | 2026-12-25 | 创作者正式确认购买机制与药物检测规则（常规止痛药池 4 件、特殊购买 2 件、化学成品真实纯度检测与固定范围、成型机原液规则、欣快度≥1000 成瘾与低药效反馈、毒性≥750 死亡、奥克莫吸三条件、移除掺药水）；并要求检查现有资料/技术 API | 重写 §3.1，更新 §3.2–§3.4、§3.6、§3.8、§4 现状备注、§5.1 基线备注、§7.2–§7.4、§8（#5、#12–#14）、§9.2（新增 D-57–D-60）、§9.3（新增撤回 4 条）、§11；同步规格（F-14–F-17B、§4.1、§5.1、U-14、U-19/U-20/U-21、Q-13–Q-16、T-12–T-16、M4/M11）、variables.md、decisions.md（D-57–D-60）、len.md、story-flow.html 规则摘要、test-log T-14、CHANGELOG；根目录副本同步。**仅文档：未改 `.cs`、未编译/测试/部署/实机、未接触存档；M1-A rev2 仍待审查验收，M1-B 未开始** | 本次文档提交（SHA 见 Git 历史） |
 | 2026-12-25 | 创作者正式确认成瘾度每周总增加上限 +2（D-61），并整理 T-16 待确认清单、修正附录 A 过时表述 | 新增 D-61；更新 §3.1、§3.2、§3.8、§4 现状备注、§5.1 备注、§7.3、§8（#12–#13）、§9.2（D-51/D-53 注记、新增 D-61）、§9.3（撤回 +3）、§11；同步规格（顶部注记、F-17/F-29、§5.1 规则与 9 条测试用例、U-14/U-20/U-21、Q-12/Q-13/Q-16、T-16、M1 表）、`variables.md`、`decisions.md`（D-20/D-51/D-53/D-56/D-58 注记、新增 D-61、撤回表）、`len.md`、`story-flow.html`、`tests/test-log.md` T-17、`CHANGELOG.md`、两份 M1 计划加 D-61 历史注记（不改旧记录）；根目录工作副本同步。**仅文档：未改 `.cs`、未编译/测试/部署/实机、未接触存档；M1-A rev2 仍待审查验收，M1-B 未开始** | 本次文档提交（SHA 见 Git 历史） |
 | 2026-12-25 | 创作者正式验收 M1-A rev2；最终交接文档补全与一致性检查（新窗口交接准备） | 同步 M1-A rev2 正式验收状态（ChatGPT 独立代码审查通过、创作者验收通过、小D报告编译 0 警告 0 错误与离线 401 PASS / 0 FAIL、未实机验证）；新增 §3.9 未确认构想；更新 §1、§4、§5.1–§5.3、§6、§7.1–§7.2、§8（#9、#15）、§10.1–§10.2、§11、附录 A/B；同步 `README.md`、规格状态行、`m1-implementation-plan.md` 状态、`project-plan.md` 现状表、`src/PlotExpansion/README.md`、`CHANGELOG.md`；补全 `docs/HANDOFF-小D.md`（验收状态、M1-B 边界、未确认构想、互相链接、新窗口启动清单）。**仅文档：未改任何 `.cs`、未编译/测试/部署/启动游戏/接触存档；M1-B 尚未开始** | 本次文档提交（SHA 见 Git 历史） |
+| 2026-12-25 | 澄清 `lowPotencyFeedbackPending` 的 M1-B 数据结构归属（核对正式规格 / M1-B 计划 / 变量表；仅文档） | 在 §7.2、§7.4、§8 D-58、§10.2、附录 B 明确：M1-B 仅将该顶层 bool 字段纳入 `LunState` / `LunStateCodec`（默认 false，旧档缺省 false，仅字段与编解码），**不实现**购买触发、下次来访反馈台词与清理（属 M4）；同步 `docs/HANDOFF-小D.md`（§3.2、§4.3、§9 已澄清非冲突、§10.1、§12、§13）。**未改 `.cs` / 测试 / 规格正文，未编译 / 测试 / 部署 / 实机；无待创作者决定的冲突** | 本次文档提交（SHA 见 Git 历史） |
 > 维护规则：以后每次完成开发批次、创作者确认新规则 / 修改规则、开发阶段变化、新 commit 被审查、测试结果变化、发现新风险、下一步变化时，都必须检查并更新本文件。更新时在 §11 追加一行，保留旧决定与撤回记录，不得把“助手自测”写成“ChatGPT 审查通过”或“实机验证通过”，不得删除未验证事项。
 
 ---
@@ -494,6 +496,6 @@
 2. **历史计划与报告**（`docs/plans/m1-addiction-tick-revision-plan.md`、`docs/plans/m1-implementation-plan.md` §五当时规则文本、`tests/reports/m1-a*`）保留旧 `item_*` 写法、旧水检测 / +3 口径 / 治疗条件 / 死亡判定等历史记录，不回改；现行规范为规格 §5.1 / Q-13–Q-16、`variables.md`、`decisions.md` D-56–D-61 与本文档。
 3. **`docs/story/story-flow.html`** 为设计视觉稿，2026-12-24 / 2026-12-25 仅同步规则摘要文字，seed JSON 结构仍为 21 泳道 / 182 节点 / 165 边；部分历史节点文字可能仍含旧表述，不作为实现状态来源。
 4. **`tests/test-log.md`** 只记录游戏内实际观察结果；M1-A rev2 仅离线测试通过，未实机验证，故 T-02 起仍为“未验证”，M1-C 实机验收后才新增 / 更新条目。
-5. **代码与现行规则的差异**（`LunRules.cs` 常量仍为 `item_*`、仍为旧 +3 模型；`LunState.cs` 尚无 `lowPotencyFeedbackPending`）已在 §8 与 `HANDOFF-小D.md` §9 标记，待后续代码修订或确认。
+5. **代码与现行规则的差异**（`LunRules.cs` 常量仍为 `item_*`、仍为旧 +3 模型）已在 §8 与 `HANDOFF-小D.md` §9 标记，待后续代码修订或确认。`lowPotencyFeedbackPending` 在 `LunState.cs` 尚无属于 M1-B 尚未开始（非设计冲突）：按规格 §5.1 与 M1-B 计划“严格按 §5.1”，M1-B 仅将顶层 bool 字段纳入状态模型 / 编解码（默认 false），购买触发与下次来访反馈 / 清理属 M4。
 
 > 维护规则：以后每次完成开发批次、创作者确认新规则 / 修改规则、开发阶段变化、新 commit 被审查、测试结果变化、发现新风险、下一步变化时，都必须检查并更新本文件（并在 §11 追加一行）；与 `docs/HANDOFF-小D.md` 保持互链和不矛盾的状态口径。

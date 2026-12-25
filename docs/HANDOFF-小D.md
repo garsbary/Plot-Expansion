@@ -194,7 +194,7 @@ tests/
 - `RoutineReviewState`：`ScheduledDay = 0`、`Done = false`、`Result = ""`、`Applied = false`。
 - `ReviewFlags`：`LunReviewGood = false`、`LunReviewWarn = false`、`LunReviewedAtRank = 0`。
 - 取值静态类：`LunPhases` = `"pre"` / `"post"`；`LunLines` = `""`（未定线）/ `"white"` / `"grey"`；`OpportunityStates` = `"locked"` / `"open"` / `"done"` / `"missed"`。
-- **注意**：`LunState.cs` 里**没有** `lowPotencyFeedbackPending` 字段（规格 §5.1 状态表已列出该字段；见第 9 节冲突第 4 条）。
+- **`lowPotencyFeedbackPending` 归属（2026-12-25 澄清）**：`LunState.cs` 当前没有该字段，是因为 M1-B 尚未开始（字段尚未落盘），**不是设计冲突**。按规格 §5.1 与 M1-B 计划“数据结构严格按 §5.1”，M1-B 应把它作为**顶层状态字段**纳入 `LunState` 与 `LunStateCodec`（bool，默认 false；旧档缺字段取 false、不视坏档；不放进 `visit`）；购买触发与下次来访反馈/清理属 **M4 业务流程**，M1-B 不实现。详见第 9 节「已澄清（非冲突）」。
 
 ### 3.3 规则层公开 API（`src/PlotExpansion/Core/LunRules.cs`，635 行）
 
@@ -328,7 +328,7 @@ tests/
 | 成瘾减少：赛纳普斯 | `−10` | 成瘾 | D-52、D-55；规格 Q-12 | 是（代码 10，但常量 ID 为旧写法） |
 | 成瘾减少：奥克莫吸注射器 | `−1`，须同时真实纯度 `≥45%`、实际欣快度 `=0`、实际毒性 `=0` | 成瘾 / 条件 | D-55、D-60；规格 Q-14 | 部分（代码只判纯度 ≥45 与 ID；无欣快/毒性条件） |
 | 成瘾减少去重 | 同一来访同一物品 ID 最多计一次；不同 ID 分别计；不跨来访 | — | D-52、D-55；`LunRules.cs` 370–410 | 是（代码，`Visit.ReductionItemIds`） |
-| 低药效阈值 | 实际欣快度 `≥1000` 有效；`<1000` 不增加；`750–999` 记录 `lowPotencyFeedbackPending=true`，下次来访专门台词反馈后清理 | 欣快度 | D-58、Q-15；规格 §5.1 第 272 行 | 仅文档（代码无 `lowPotencyFeedbackPending`、无欣快度逻辑） |
+| 低药效阈值 | 实际欣快度 `≥1000` 有效；`<1000` 不增加；`750–999` 记录 `lowPotencyFeedbackPending=true`，下次来访专门台词反馈后清理 | 欣快度 | D-58、Q-15；规格 §5.1 第 220 / 272 / 302 行 | 设计已定；字段属 M1-B 状态模型/编解码（尚未落盘，仅数据，无业务逻辑）；触发/反馈/清理属 M4；当前代码均无 |
 | 欣快度等级阈值 | `GetEuphoriaLevel`：0 = `<750`、1 = `750–999`、2 = `1000–1599`、3 = `1600–2199`、4 = `≥2200` | 等级 | 规格 §4.1 第 184 行；`docs/systems/variables.md` 第 83 行 | 仅文档（反编译结论） |
 | 毒性死亡阈值（MOD 自定义） | 实际毒性 `≥750` 触发死亡结局；`<750` 暂不触发 | 毒性 | D-59、Q-16；规格 §5.1 F-17B、F-33 | 仅文档（M11 / M4 实现；事件本体留空） |
 | 原版毒性 API | `ChemicalFeedbackHelper.IsToxic(item)` = 总量 `≥750`；`IsLethal(item)` = 总量 `≥1000`（**不得用于 MOD 死亡判定**）；`GetLethalDose` = `floor(总量 / 1000)` | — | 规格 §4.1 第 184 行 | 仅文档（反编译核实） |
@@ -375,7 +375,7 @@ tests/
 | `tests/test-log.md` | 游戏内验证记录（只记实际游戏内看到的结果） | 进行中 | M0-01–M0-08 通过；T-02 起全部“未验证”；T-14 / T-17 已于 2026-12-25 同步文字 |
 | `tests/screenshots/m0-*.png` | M0 实机验证截图 4 张 | 完成 | `m0-f8-logs.png`、`m0-f9-panel.png`、`m0-mod-detail.png`、`m0-mod-scan.png` |
 | `docs/specs/len-v0.1-implementation-spec.md` | 伦警官线 v0.1 实现规格（825 行） | 进行中 | 状态行已同步 M1-A rev2 审查+验收通过；正文 §4.1 / §5.1 / Q / T 已到 D-61 |
-| `docs/decisions/decisions.md` | 已定决定 D-01–D-61、待定 O-01–O-08、撤回表 | 进行中 | 头部已更新到 D-61；O 列表与 Q 答复有重叠（冲突第 5 条） |
+| `docs/decisions/decisions.md` | 已定决定 D-01–D-61、待定 O-01–O-08、撤回表 | 进行中 | 头部已更新到 D-61；O 列表与 Q 答复有重叠（冲突第 4 条） |
 | `docs/systems/variables.md` | 全局变量与数值说明（219 行） | 进行中 | 已同步 D-61、购买分类、检测、阈值、死亡判定 |
 | `docs/character/len.md` | 伦警官线规则与台词设计（181 行） | 进行中 | 已同步 2026-12-25 规则；7 个晋升机会为设计全貌，v0.1 代码只 6 个 |
 | `docs/character/butcher.md` | 屠夫线设计定稿 | 完成（设计） | 代码未开始；不在 M1 |
@@ -562,8 +562,7 @@ tests/
 1. 【冲突】**任务模板假设 vs 仓库事实**：模板要求 MC 版本 / 加载器 / `gradle.properties` / `mods.toml` 或 `fabric.mod.json` / Java 源码 / 已注册物品、机器、菜单、BlockEntity、网络包、配方；本仓库实际是《深空当铺》C# / `netstandard2.1` 模组，`git ls-files` 无任何 Java / Gradle / `mods.toml` / `fabric.mod.json` 文件，游戏内只注册了 1 个 `IMod` 入口 + 1 个 F9 面板 + 3 个按钮。**以仓库为准**：模板字段不适用。
 2. 【冲突】**治疗药物品 ID（代码 vs 文档 / 记忆）**：`LunRules.cs:45` `SanapusItemId = "item_black_injector"`、`LunRules.cs:51` `OkomoxiInjectorItemId = "item_pink_alt_injector"`，`LunState.cs:71` 注释也写 `item_pink_alt_injector`；测试 `Program.cs:18-19` 同样用 `item_*`。仓库文档（规格 §4.1 / T-14、D-57、`variables.md` 第 58 行）与记忆均说已反编译核实真实 `GameItem.identifier` 是裸 ID `black_injector` / `pink_alt_injector`，`item_*` 只是本地化键前缀。当前代码若直接用于真实游戏，查表将永不命中。**文档为准；代码待 M4 前修正**（`docs/PROJECT-HANDOFF.md` §8 #5）。
 3. 【冲突】**成瘾每周总增加上限（代码 vs 现行规则）**：`LunRules.cs:42` `MaxAddictionGainPerVisit = 3`；`TryAccrueAddiction` 允许三源各 +1、合计 +3；`CommitPendingAddiction` 直接 `gain`（可到 +3），没有每周 +2 夹取，也没有 D-61 的“前两来源达 +2 后第三来源仍属有效增加”的语义；`LunState.cs:63-66` 注释仍写“合计最多 +3”。现行文档（D-61、规格 §5.1 第 281 / 295 行、`variables.md` §1.3）明确每周累计最多 +2、原 +3 撤回。`docs/PROJECT-HANDOFF.md` §5.1 / §8 #12 已注明“未进入代码”。**文档为准；代码仍是旧 +3 模型，待另行获准修订**。
-4. 【冲突】**`lowPotencyFeedbackPending`（规格有、代码无）**：规格 §5.1 状态表（第 220 行）、F-17A、U-14 / U-21、§5.1 规则（第 272 / 302 行）与 `variables.md` §1.3 都已把 `lowPotencyFeedbackPending`（bool，默认 false）列为状态字段，`docs/PROJECT-HANDOFF.md` §7.2 也把它列进 M1-B `LunStateCodec` 计划；但 `LunState.cs` 没有这个字段（全仓库 `src/` 与 `tests/` 中 grep 不到）。**规格为准（设计已定），代码未落盘；M1-B 是否同步加入需确认**。
-5. 【冲突】**`decisions.md` 的 O-01–O-08 待定列表 vs 规格 Q 答复**：`docs/decisions/decisions.md` 第 136–147 行仍列 O-01–O-08 为“待定”，但其中 O-02（不卖武器判定）、O-03（盘查预警是否提前）、O-04（越权成瘾品口径）等已被规格 §6.1 Q-03 / Q-07 / Q-11 等答复覆盖；`docs/PROJECT-HANDOFF.md` 附录 B 明确说“不要直接把 O 列表当作全部未决问题，也不要未经确认删除旧 O 条目”。**需创作者确认统一清理；未确认前不要据 O 列表重开讨论**。
+4. 【冲突】**`decisions.md` 的 O-01–O-08 待定列表 vs 规格 Q 答复**：`docs/decisions/decisions.md` 第 136–147 行仍列 O-01–O-08 为“待定”，但其中 O-02（不卖武器判定）、O-03（盘查预警是否提前）、O-04（越权成瘾品口径）等已被规格 §6.1 Q-03 / Q-07 / Q-11 等答复覆盖；`docs/PROJECT-HANDOFF.md` 附录 B 明确说“不要直接把 O 列表当作全部未决问题，也不要未经确认删除旧 O 条目”。**需创作者确认统一清理；未确认前不要据 O 列表重开讨论**。
 
 ### 9.1 本次已消解的状态冲突（2026-12-25 一致性收尾）
 
@@ -574,6 +573,18 @@ tests/
 - ~~`docs/project-plan.md` 现状表过期~~ → 已更新 Mod 工程与伦警官线资产状态。
 - ~~`src/PlotExpansion/README.md` 仅描述 M0~~ → 已补充 M1-A rev2 `Core/` 规则内核（未接入、未实机）。
 - ~~`docs/plans/m1-implementation-plan.md` 文末旧段~~ → 顶部状态已同步验收；§五已加 2026-12-25 历史注记，旧规则仅作历史记录，不回改。
+
+### 9.2 已澄清（非冲突）：`lowPotencyFeedbackPending` 的 M1-B 归属（2026-12-25）
+
+先前把“规格有字段、`LunState.cs` 无字段”列为冲突、把“M1-B 是否同步加入”列为待确认，属表述过度。核对正式规格与 M1-B 计划后，**现有正式规格已足以得出结论，无需创作者再决定**：
+
+- **M1-B 应在状态模型与 JSON 编解码中纳入该字段（仅数据结构）**：
+  - 规格 §5.1 状态表第 220 行将 `lowPotencyFeedbackPending` 列为顶层状态字段：bool、默认 false、“旧档缺字段默认 false”；§5.1 第 302 / 436 / 511 行明确它跨来访持久化、不是 `visit` 临时快照（不得随 `visit` 清空）。
+  - 规格 §9 M1 行（第 732 行）把 M1 范围定为“状态表 §5.1（JSON 序列化）”；`docs/plans/m1-implementation-plan.md` 第 62 行规划 `LunStateCodec.cs`，第 83 行写明“数据结构（严格按 §5.1）”，第 109 行规定缺失字段用默认值、不视为坏档。
+  - 该计划正文的字段枚举写于 2026-12-23，早于 `lowPotencyFeedbackPending` 于 2026-12-25 加入规格 §5.1；其“严格按 §5.1”与现行规格优先，故 M1-B 的 `LunState.cs`、`LunStateCodec.cs` 应包含：顶层 `bool lowPotencyFeedbackPending`（默认 false）；旧档缺字段取 false 不视坏档；序列化 / 反序列化 / 校验 / 往返测试覆盖；不放入 `visit`。
+- **M1-B 不实现低药效反馈的实际业务逻辑**：
+  - 购买 `dream_dust` / `fanta_pill` 且实际欣快度 750–999 时置 `true`、下一次伦警官来访播专门台词后清 `false`，属于购买流程 / 来访对话；规格 §9 M4 行（第 735 行）明确把“梦尘-芬太片实际欣快度成瘾 +1 与低药效反馈”列在 **M4**。
+  - M1-B 范围仅状态持久化、JSON 编解码、坏档保护与会话防串档骨架，不做顾客、对话、菜单、剧情数值变动（M1-B 计划“本阶段明确不做”）；因此 M1-B 不写欣快度读取、不写购买触发、不写反馈台词与清理逻辑，只提供字段与持久化。
 
 > 范围差异说明（不按冲突计）：`docs/character/len.md` / `docs/decisions/decisions.md` §八 的设计表列 **7 个晋升机会**（含 ⑦ 屠夫巡逻），而 v0.1 代码 `OpportunityCount = 6`、`AdvancementOpportunityCount = 6`、`DefaultPatrolOpp7 = "disabled"`，规格 Q-04 明确 v0.1 不加入 ⑦；这是 v0.1 范围裁剪，非矛盾。
 
@@ -586,7 +597,7 @@ tests/
 M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2。具体范围与边界：
 
 1. 规划文件：`src/PlotExpansion/Core/LunStateCodec.cs`、`src/PlotExpansion/Core/SaveSessionGuard.cs`、`src/PlotExpansion/LunStateService.cs`（均尚未存在），并接线 `Main.cs` 生命周期钩子（`OnGameLoadedNormal`、`OnNewGameStarted` 等）与工程引用游戏目录 `Newtonsoft.Json.dll`（`Private=false`，不打包）。
-2. **缺失字段默认值**：旧档缺少字段时按规格默认值补齐，不视为坏档；`LunStateCodec` 须覆盖 §5.1 全部字段。
+2. **缺失字段默认值**：旧档缺少字段时按规格默认值补齐，不视为坏档；`LunStateCodec` 须覆盖 §5.1 全部字段。其中 `lowPotencyFeedbackPending` 为顶层 bool（默认 false，旧档缺省 false），仅纳入模型与编解码；**不实现**购买触发、下次来访反馈/清理等业务逻辑（属 M4，见第 9 节 9.2）。
 3. **非法输入处理**：非法 JSON、超范围、非法枚举、未知 schema（以及非法越界步长等）必须明确返回失败且**不修改输入 / 原文**。
 4. **坏档保护**：读档失败必须**保留原文、禁止自动覆盖**；锁定后禁止保存与修改，等待 F9 显示“坏档锁定”（F9 面板扩展属 M1-C）。
 5. **强制重置**：**只有用户二次确认强制重置，才允许覆盖坏档**；并记录重置前存储原文与操作日志（F9 交互属 M1-C）。
@@ -603,7 +614,7 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 | P1 | **M1-C：F9 面板（M1 四类功能）、部署、`mod-scan`、独立测试存档实机验收、更新 `tests/test-log.md`、M1 整体验收** | 未开始 | M1-B 完成并验收后；`docs/PROJECT-HANDOFF.md` §7.2、§10.2 |
 | P2 | 修正 `LunRules.cs` 的 `item_*` 常量为真实裸 ID `black_injector` / `pink_alt_injector` 并补测试 | 未获准、未开始（文档已标 T-14） | “M4 前必须修正”（`docs/PROJECT-HANDOFF.md` §8 #5）；下一次 `.cs` 改动前需确认 |
 | P2 | D-61 规则层修订（结算正向增加每周最多 +2，并保留第三来源有效增加优先语义） | 未获准、未开始 | `docs/PROJECT-HANDOFF.md` §8 #12；与 M1-B 分开还是合并需确认 |
-| P2 | 2026-12-25 购买 / 检测 / 低药效 / 毒性死亡规则进入代码 | 未开始（属 M4 / M11） | 规格 Q-14–Q-16、F-17 / F-17A / F-17B / F-33、T-14–T-16；`lowPotencyFeedbackPending` 字段未落盘 |
+| P2 | 2026-12-25 购买 / 检测 / 低药效 / 毒性死亡规则进入代码 | 未开始（属 M4 / M11） | 规格 Q-14–Q-16、F-17 / F-17A / F-17B / F-33、T-14–T-16；`lowPotencyFeedbackPending` 字段按 M1-B 纳入模型/编解码（仅数据），购买触发与下次来访反馈/清理属 M4 |
 | P2 | 文档状态统一清理：M1-A 相关状态行已在本轮统一；剩余 `decisions.md` O 列表需创作者确认 | 部分完成 | `docs/PROJECT-HANDOFF.md` 附录 B；O 列表不擅自删改 |
 | P3 | 未确认构想（内部清查当天额外减少 1 顾客；购房前后 1–2 周灰线节奏；MOD 叙事目标） | 仅对话构想/原则，未确认、未入规格、未实现 | 见第 8 节；待创作者确认并写入规格后再开发；不得自行实现 |
 | P3 | R-01–R-07 细节（内部清查三档好感、评查题目版本、L3/L5 物品池与周一刷入时点、文案、第八周折算、D23 物品集合、未取物资叠加规则）、⑦ 屠夫巡逻日、死亡事件本体实现阶段 | 待确认 | 规格 §6.1 / §6.2、`docs/PROJECT-HANDOFF.md` §3.8；不阻断 M0–M8 |
@@ -623,7 +634,7 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 | 6 | **来访状态生命周期**：`CommitPendingAddiction` 不主动清空 `Visit`；若调用方忘记清空，`purchaseAddiction` / `contrabandAddiction` / `overturnAddiction` / `reductionItemIds` 会残留，影响下一次结算 | 规则与代码契约已明确；尚无游戏调用方 | M2 / M4 接入时：每次来访新建 `VisitSnapshot`，结束统一置空；仅实际成交才调用增减；越级 0 不得记录越权来源；测试覆盖跨来访残留 |
 | 7 | **离线测试 ≠ 真实游戏**：401 条断言只是纯规则测试，不覆盖 JSON、钩子、真实物品实例、F9、存档恢复 | 仅离线通过；游戏内部署仍是 M0 版 DLL | M1-B 增 codec / guard 单测；M1-C 独立测试档实机验证并更新 `test-log.md`；不得把离线通过写成实机通过 |
 | 8 | **每日 tick 时序与水位**：需要 `dayCounter` 已是新一天且 ≥1；重复回调 / 读档重入 / 跨日 | 规则已离线实现（401 条通过）；日切调用路径未接入、未实测 | M1-C 实机观察同日多次回调、跨天、读档重入时水位与 exposure；M2 调度器保证“周五先 tick 后判定” |
-| 9 | **文档状态不一致**：M1-A 验收相关状态行已在本轮统一（README / 规格 / `project-plan` / 计划文末 / `src/PlotExpansion/README.md`）；`decisions.md` O 列表与规格 Q 答复仍重叠 | 主要状态行已一致；O 列表待创作者确认清理（第 9 节冲突第 5 条） | 不擅自删旧决定；以 `0b6ad2c`、rev2 报告、规格 §5.1、D-61 为准 |
+| 9 | **文档状态不一致**：M1-A 验收相关状态行已在本轮统一（README / 规格 / `project-plan` / 计划文末 / `src/PlotExpansion/README.md`）；`decisions.md` O 列表与规格 Q 答复仍重叠 | 主要状态行已一致；O 列表待创作者确认清理（第 9 节冲突第 4 条） | 不擅自删旧决定；以 `0b6ad2c`、rev2 报告、规格 §5.1、D-61 为准 |
 | 10 | **构建 / 环境约束**：游戏运行中无法覆盖已部署 DLL；依赖本机 `local.props` 的 `GameDir`；SDK 在用户目录 | M0 已验证 `-p:SkipModInstall=true` 可只编译不部署、`-p:Deterministic=true` 可复现；`local.props` 已忽略 | 部署前确保游戏关闭；不强杀；不提交 `local.props` / DLL / `bin/` / `obj/`；离线测试不依赖游戏进程 |
 | 11 | **Git / 推送**：仓库为公开；直连 github 可能超时；使用 SSH over 443 | 已配置 `ssh.github.com:443` 与专用 key；此前推送正常 | 继续普通 commit + push；不 force push、不提交凭据或本机路径；每次提交附实际 `.cs`、测试原始输出与报告 |
 | 12 | **2026-12-25 规则与 D-61 未进代码** | 仅设计文档同步；`LunRules.cs` 为旧 +3 模型；无购买流程（M4） | M4 按规格 Q-14–Q-16、T-14–T-16 实现；D-61 需另行获准修订规则层并补测试；T-16 未确认项先等创作者答复 |
@@ -649,21 +660,20 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 3. **T-15（技术待核实）**：精确“实际欣快度 = 0 / 实际毒性 = 0”的读取 API 或安全算法，是否由小D反编译 / 实测确认？确认前代码不得把“等级 0 / `IsToxic` false”当 0。
 4. **T-14 / 旧 ID 修复时机**：是否批准在 M1-B 顺手把 `LunRules.cs` 常量改成裸 ID `black_injector` / `pink_alt_injector` 并更新 `Program.cs` 测试？还是留到 M4 前？
 5. **D-61 规则层修订**：是否批准修订 `LunRules.CommitPendingAddiction` / 相关常量，把每周正向增加夹到 +2 并保留“前两来源已满、第三来源仍属有效增加”的语义？与 M1-B 同批做，还是作为单独 `M1-A rev3` 批次？
-6. **`lowPotencyFeedbackPending` 是否随 M1-B 加入 `LunState` 与 `LunStateCodec`？** 规格 §5.1（第 220 行）与 `docs/PROJECT-HANDOFF.md` §7.2 已把它列为字段，但当前 `LunState.cs` 没有；如果 M1-B 做 codec 时需要先定字段与校验规则。
-7. **剩余文档冲突**：M1-A 相关状态行已在本次清理；`decisions.md` 的 O-01–O-08 列表是否按规格 Q 答复统一清理（保留 O-01/O-05 等仍暂缓项）？未确认前不改 O 条目。
-8. **自动保存方案**：`OnHandlingNightlyServicesLate` 若在 M1-C 实机中不能证明可靠，是否确认按约定“**只保留 F9 手动保存**、不启用自动保存”？
-9. **R-01–R-07 细节**（内部清查三档好感数值、例行评查一题版本、L3 / L5 物品池与周一刷入时点、服务 / 纸条 / 夜报文案、第八周 D55–D57 折算、D23 物品集合、未取物资叠加规则）是否现在补全，还是等对应批次前再定？
-10. **D-61 / T-14 是否与 M1-B 同批修订**：D-61 每周 +2 上限与 `item_*` 真实 ID 修正，是随 M1-B 同批做，还是单独作为 `M1-A rev3` 批次？
-11. **内部清查经营惩罚构想**：是否要正式立项确认“清查当天额外减少 1 名顾客”？若要做，需先核实顾客生成机制、特殊/事件顾客影响与仅限清查当天的范围。
-12. **购房前后灰线节奏构想**：是否要把“购房前约 1–2 周五级服务机会、购房后约 1–2 周帮助戒断回白机会”落成正式时间表和触发规格？
-13. **MOD 叙事目标**：是否将“让原版 NPC 反复出场、关系发展，即使玩家不再需要其功能也可能继续关心”作为正式叙事设计原则写入规格/原则文档？
+6. **剩余文档冲突**：M1-A 相关状态行已在本次清理；`decisions.md` 的 O-01–O-08 列表是否按规格 Q 答复统一清理（保留 O-01/O-05 等仍暂缓项）？未确认前不改 O 条目。
+7. **自动保存方案**：`OnHandlingNightlyServicesLate` 若在 M1-C 实机中不能证明可靠，是否确认按约定“**只保留 F9 手动保存**、不启用自动保存”？
+8. **R-01–R-07 细节**（内部清查三档好感数值、例行评查一题版本、L3 / L5 物品池与周一刷入时点、服务 / 纸条 / 夜报文案、第八周 D55–D57 折算、D23 物品集合、未取物资叠加规则）是否现在补全，还是等对应批次前再定？
+9. **D-61 / T-14 是否与 M1-B 同批修订**：D-61 每周 +2 上限与 `item_*` 真实 ID 修正，是随 M1-B 同批做，还是单独作为 `M1-A rev3` 批次？
+10. **内部清查经营惩罚构想**：是否要正式立项确认“清查当天额外减少 1 名顾客”？若要做，需先核实顾客生成机制、特殊/事件顾客影响与仅限清查当天的范围。
+11. **购房前后灰线节奏构想**：是否要把“购房前约 1–2 周五级服务机会、购房后约 1–2 周帮助戒断回白机会”落成正式时间表和触发规格？
+12. **MOD 叙事目标**：是否将“让原版 NPC 反复出场、关系发展，即使玩家不再需要其功能也可能继续关心”作为正式叙事设计原则写入规格/原则文档？
 
 ---
 
 ## 13. 统计与核对方法
 
-- 标签体系：本文用三种方括号标签（不确定 / 冲突 / 仅对话，未落盘）标注信息可靠性；“不确定”用于仓库 / 对话都没有答案、只能标未知的事项（如 `Newtonsoft.Json` 具体版本、T-15 精确 API、T-16 未决数值、R-01–R-07、ChatGPT 审查原文/复核意见逐字原文）；“冲突”用于同一事项在仓库不同位置或对话与仓库之间存在两种对不上的说法（第 9 节 5 条）；“仅对话，未落盘”用于第 8 节列出的本机 / 会话侧信息与未确认构想。
-- 标注数量（正文条目，不含本统计段）：不确定 7 处；冲突 5 处；仅对话，未落盘 10 处（含 3 项未确认构想/叙事原则）。
+- 标签体系：本文用三种方括号标签（不确定 / 冲突 / 仅对话，未落盘）标注信息可靠性；“不确定”用于仓库 / 对话都没有答案、只能标未知的事项（如 `Newtonsoft.Json` 具体版本、T-15 精确 API、T-16 未决数值、R-01–R-07、ChatGPT 审查原文/复核意见逐字原文）；“冲突”用于同一事项在仓库不同位置或对话与仓库之间存在两种对不上的说法（第 9 节 4 条）；“仅对话，未落盘”用于第 8 节列出的本机 / 会话侧信息与未确认构想。
+- 标注数量（正文条目，不含本统计段）：不确定 7 处；冲突 4 处；仅对话，未落盘 10 处（含 3 项未确认构想/叙事原则）。`lowPotencyFeedbackPending` 原列为冲突第 4 条，2026-12-25 已按正式规格澄清并移入第 9.2 节（非冲突）。
 - 验证方式：`git fetch && git pull --ff-only origin main`、`git ls-files`、`git log`、全文读取上述源码与文档、`cmp` 根目录规格副本、核对 `tests/reports/m1-a-rev2/test-output.txt` 末尾统计。2026-12-25 本次补全由创作者提供 M1-A rev2 正式验收结论（ChatGPT 独立代码审查通过、创作者验收通过），已写入 `docs/PROJECT-HANDOFF.md` 与本文件；仓库内无独立审查原文。
 - 本次**未**改动任何 `.cs`、测试程序、工程配置或 `manifest.xml`；**未**编译、运行测试、部署、启动游戏、接触存档。本次仅修改文档。
 

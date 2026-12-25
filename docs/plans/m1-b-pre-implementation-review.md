@@ -1,7 +1,7 @@
 # M1-B 实施前技术核查与详细实施方案（修订版 · 待审查）
 
-> 修订日期：2026-12-25（第三轮修订，按创作者/ChatGPT 对 `4f2a344` 的审查意见：仅三项定点修订，不重写全文）
-> 仓库基线：`main` @ `4f2a344659769b5d46ca67b9bf5f244a2e305c61`（M1-B 方案 rev2）；代码基线仍为 `0b6ad2c`（M1-A rev2）
+> 修订日期：2026-12-25（第四轮修订，按创作者/ChatGPT 对 `6f84724` 的审查意见：仅更新基线并澄清 `TrySave` 持久化语义，不重写方案；第三轮 R1–R3 内容已通过审查，未改动）
+> 仓库基线：`main` @ `6f8472473281e41160dd9ff7b78888ecbc697775`（第四轮文档修订前基线；M1-B 方案 rev3 第三轮定点修订在此提交）；代码基线仍为 `0b6ad2c`（M1-A rev2）
 > 状态：**仅技术调查、方案修订与文档同步；M1-B 未获编码批准、尚未开始；本文所有实现方案/校验边界/接口命名/分批建议均为小D的技术建议，不构成创作者已确认剧情/数值规则。**
 > 本轮未修改任何 `.cs`、测试程序、工程配置或 `manifest.xml`；未编译、未运行测试、未部署、未启动游戏、未接触存档。
 
@@ -9,7 +9,7 @@
 
 ## 0. 基线与环境核查
 
-- 分支：`main`；HEAD：`4f2a344`（`docs(M1-B): revise pre-implementation review (Q1-Q7, modData isolation, ES3 lifecycle)`）；与 `origin/main` 一致；工作区仅剩 3 份未跟踪的中文设定/规格工作副本（按既有约定不入库），无未提交的已跟踪改动。
+- 分支：`main`；HEAD：`6f84724`（`docs(M1-B): third-round point revisions (delta 0-3, strict JSON guarantees, reduction id dedupe)`；第三轮 R1–R3 已通过审查）；与 `origin/main` 一致；工作区仅剩 3 份未跟踪的中文设定/规格工作副本（按既有约定不入库），无未提交的已跟踪改动。
 - 环境：.NET SDK `10.0.405`；`src/PlotExpansion/local.props` 存在（`GameDir` 指向本机游戏目录，不入库）。
 - 游戏内已部署 DLL 仍为 M0 版（7,680 字节，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`）；`Managed` 目录内 `Newtonsoft.Json.dll` 为程序集 `Newtonsoft.Json` 版本 `13.0.0.0`（691,712 字节）。
 - 已按当前 GitHub `main` 重新读取：`docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md`、`docs/plans/m1-implementation-plan.md`、`docs/plans/m1-b-pre-implementation-review.md`、`docs/specs/len-v0.1-implementation-spec.md`、`docs/systems/variables.md`、`docs/decisions/decisions.md`；当前 `LunState.cs`、`LunRules.cs`、`Main.cs`、`DebugPanel.cs`、两个 `.csproj`、`Program.cs`（结构与既有 10 组测试）。
@@ -387,11 +387,19 @@ public interface ISaveBackend
 | `SaveSessionToken CurrentToken { get; }` | 当前会话令牌；无会话/已停用为 null |
 | `bool TryCopyState(SaveSessionToken token, out LunState copy, out string error)` | 供 M1-C 只读查看/测试：校验 token/活跃/Loaded；用 `TrySerialize→TryDeserialize` 深拷贝返回，调用方改副本不影响正式状态 |
 | `bool TryMutate(SaveSessionToken token, Action<LunState> mutate, out string error)` | **事务式**：① 活跃、store 存在、刷新空 runID、令牌有效；② `Status==Loaded` 且未锁且 `State!=null`；③ 用编解码往返克隆出 `working`；④ `mutate(working)`（异常→整体失败）；⑤ `Codec.TrySerialize(working)` 完整校验（失败→整体失败）；⑥ 全部成功才 `State=working; Dirty=true`。任何失败/异常：`working` 丢弃，原 `State`/`Dirty` 完全不变 |
-| `bool TrySave(SaveSessionToken token, out string error)` | 手动保存（M1-B 仅 API，不接 UI/不自动调用）：① 活跃、store 存在、刷新空 runID、校验 token；② 必须 Loaded 且非 BadLocked；③ `Codec.TrySerialize(State)` 成功；④ 写前再次校验 token；⑤ `backend.Set(ns,key,json)`（异常→捕获、返回 false、`RawText` 不变、`Dirty` 保持）；⑥ 成功后 `RawText=json; Dirty=false`。BadLocked 永久拒绝直到后续 M1-C 授权重置（M1-B 不提供重置入口） |
+| `bool TrySave(SaveSessionToken token, out string error)` | 手动保存（M1-B 仅 API，不接 UI/不自动调用）：① 活跃、store 存在、刷新空 runID、校验 token；② 必须 Loaded 且非 BadLocked；③ `Codec.TrySerialize(State)` 成功；④ 写前再次校验 token；⑤ `backend.Set(ns,key,json)`（异常→捕获、返回 false、`RawText` 不变、`Dirty` 保持）；⑥ 成功后 `RawText=json; Dirty=false`。**返回 `true` 的含义仅限：`SetModData` 调用未抛异常、JSON 已写入当前 `PlayerStore.modData` 内存对象，等待游戏保存流程落盘；不代表磁盘存档已写入**（详见下方“持久化语义”）。BadLocked 永久拒绝直到后续 M1-C 授权重置（M1-B 不提供重置入口） |
 | `void Shutdown()` | 活跃置 false；`guard.Invalidate()`；清空 `State`/令牌/引用；**不调用 backend.Set**；幂等 |
 
+- **持久化语义（第四轮澄清，必读）**：
+  - `ModHelper.SetModData(ns, key, value)` 只把值写入当前 `PlayerStore.modData` **内存字典**（键 `ns:key`），**不写存档文件**；其返回类型为 `void`，无成功/失败返回值。
+  - 存档落盘由游戏自身的保存流程完成：`PlayerStore.SaveGame()` → `WriteSlotFile`（ES3 写 `"playerStore"` 等）→ 存档文件（见 §3.1）。
+  - 因此 `TrySave` 返回 `true` **仅表示**：令牌/状态校验通过、`backend.Set` 调用未抛异常、JSON 已写入当前游戏存档对象（内存 `modData`），**等待后续游戏保存流程落盘**；它**不能证明**磁盘存档已写入、也不能证明下一次读档必然读回。
+  - `Dirty=false` 仅表示 MOD 状态已交给游戏存档对象（与服务内存副本一致），**不代表磁盘落盘已确认**。
+  - 若写入后游戏未保存即退出/崩溃，该内存值会随未保存的游戏进度一起丢失；不得称为“已保存”。
+  - M1-B **不新增自动保存、不修改游戏保存钩子或保存流程**；持久化结果必须由 **M1-C 实机**按“实际保存 → 退出 → 重新启动/重新加载”路径验证（见 §8）。
+  - 日志与测试报告用词：写“已写入当前存档对象（内存 `modData`），待游戏保存落盘 / 未验证磁盘持久化”，**不得**写“已保存到磁盘”“落盘成功”“持久化已验证”。
 - **调用关系**：`Main.OnEnable` → 创建服务/适配器 → 订阅 2 钩子；钩子调用 `OnGameLoadedNormal`/`OnNewGameStarted`；M1-C 按钮（未实现）→ 取 `CurrentToken` → `TryCopyState`/`TryMutate`/`TrySave`；旧延迟回调（未来 M2 起）创建时捕获 `token` → 之后带同一 `token` 调 `TryMutate`/`TrySave`，过期即拒。
-- **错误处理**：所有公开入口不向外抛异常（内部 try/catch 记日志、返回 false/空）；`ModHelper.SetModData` 无返回值，无法感知写入失败（void），以日志与实际读回为准；`backend.Get` 抛异常按“不可读”锁定处理，不覆盖。读取失败/异常/锁定后均不写。
+- **错误处理**：所有公开入口不向外抛异常（内部 try/catch 记日志、返回 false/空）；`ModHelper.SetModData` 返回 void，成功返回只代表 API 调用未报告错误/未抛异常，**无法感知内存写入是否被游戏保存流程采纳、更无法感知落盘**；`backend.Get` 抛异常按“不可读”锁定处理，不覆盖。读取失败/异常/锁定后均不写。
 
 ### 5.4 `Main.cs` 生命周期接线
 
@@ -495,6 +503,7 @@ public interface ISaveBackend
 | C-11 | `TryCopyState` 返回副本修改后 | 正式 `State` 不受影响 | 修改副本再核对 | 防止外部直接改内部状态 |
 | C-12 | 无局 / 主菜单：`getStoreOrNull()` 返回 null 时调用 `OnGameLoadedNormal` / `OnNewGameStarted` / `TrySave`（带旧 token） | 不抛异常、backend 零调用、返回 false/日志“请先进入存档” | Fake store=null | 主菜单安全 |
 | C-13 | 旧 `PlayerStore` 回主菜单模拟：store 置空后再恢复新 store（新引用） | 旧 token 始终 false；新会话重建后才可操作 | 断言 | ResetData 场景 |
+| C-14 | **持久化语义与报告口径**：FakeBackend 记录 `Set` 调用并维护“内存字典”与模拟“磁盘快照”两份（`Set` 只改内存，不触碰磁盘快照）；正常状态调 `TrySave` 成功后观察返回值、`Dirty`、日志文本、Fake 内存/磁盘 | `TrySave=true`、`Dirty=false`、内存字典含新 JSON、**模拟磁盘快照未变**；服务返回/日志仅表述“已写入当前存档对象（待游戏保存落盘）”，日志不含“磁盘成功/落盘成功/已持久化”等字样；测试报告注明“仅验证到内存 `modData` 写入，落盘与重读归 M1-C” | 断言返回值/`Dirty`/日志文本/Fake 两快照差异 | 不把内存写入当磁盘保存；不新增自动保存/不改游戏保存流程 |
 
 ### D. MOD 数据隔离（离线可模拟部分；真实机制需 M1-C/独立测试 MOD）
 
@@ -519,7 +528,7 @@ public interface ISaveBackend
 | `src/PlotExpansion/PlotExpansion.csproj` | 修改（M1-B-1） | 增加 `Newtonsoft.Json` 引用（`Private=false`） |
 | `tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj` | 修改（M1-B-1） | 链接 4 个源文件；引用 `Newtonsoft.Json.dll`（`Private=true`，`GameDir` 报错检查） |
 | `tests/PlotExpansion.Tests/Program.cs` | 修改（M1-B-1/2/3） | 保留现有 10 组 401 条；新增 A/B/C/D 测试组 |
-| `tests/reports/m1-b-1/`、`m1-b-2/`、`m1-b-3/` | 新增 | 每批 `report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt` |
+| `tests/reports/m1-b-1/`、`m1-b-2/`、`m1-b-3/` | 新增 | 每批 `report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt`；报告必须注明：离线 `src` 层 `TrySave` 仅验证到 `SetModData` 对应接口写入（内存 `modData` 语义），**未验证、也不声称磁盘落盘或重读成功**（归 M1-C 实机） |
 | `CHANGELOG.md`、交接文档 | 修改 | 每批完成后追加记录；不提前标 M1-B 完成 |
 | 明确不动 | — | `LunRules.cs`（旧 +3 / `item_*` / 无 D-61）、`DebugPanel.cs`、`manifest.xml`、`.gitignore`（已覆盖）、剧情规则/数值、正式存档、部署目录；不实现任何 M2/M4 业务 |
 
@@ -535,6 +544,7 @@ public interface ISaveBackend
 
 **仅由反汇编推断 / 需 M1-C 实机验证**：
 - ES3 对 public 字段（`modData`/`runID`/`saveSlotId`）的实际恢复效果与默认序列化配置（未反编译 ES3 第三方库本身）；`OnGameLoadedNormal` 时三者确实可用的确认；`OnHandlingNightlyServicesLate` 触发时机与安全性（M1-B 不订阅）；真实 `ModHelper` 与多 MOD 隔离的实机表现（D 组）。
+- **持久化链路**：`SetModData` 仅写当前 `PlayerStore.modData` 内存对象（void，无错误返回）→ 落盘依赖游戏自身 `PlayerStore.SaveGame()`/`WriteSlotFile` 流程；`TrySave=true` 与 `Dirty=false` 不证明磁盘已写入；实际“保存 → 退出 → 重新启动/重新加载”后值是否仍在，必须由 **M1-C 实机**验证。
 - 离线测试通过不代表真实存档 API/钩子已验证。§4.1.1 的三层实现（`StrictJsonText` 扫描、`JObject.Load` 设置、`reader.Read()` 复查）需在 M1-B-1 离线测试逐项实测确认；测试前视为“设计保证”。
 
 **仍需确认/决定 / 未解决技术问题**：
@@ -546,6 +556,7 @@ public interface ISaveBackend
 6. **`reductionItemIds` 重复判定边界**：按 `Ordinal` 精确比较（`"a"` 与 `"a "`/`"A"` 视为不同字符串）；在无物品 ID 白名单前不进行语义归一化。若需大小写/别名归一化请明确物品 ID 规范。
 7. **跨字段不变量**：M1-B 维持不做跨字段语义校验（`rank` 与 `opps` 一致性、`line=white` 与 `addiction` 等）；如需强制请作为规格新增条文另行确认。
 8. **M1-C 实机门禁**：`OnGameLoadedNormal` 时 `modData`/`runID`/`saveSlotId` 已恢复、新游戏空 `runID` 刷新、`OnHandlingNightlyServicesLate` 是否启用自动保存、多 MOD 实机隔离（D-04），均待 M1-C 实测，不因本轮文档通过而改变。
+9. **持久化落盘验证（M1-C）**：按“实际保存 → 退出游戏 → 重新启动并加载同一存档槽”验证 `modData` 中 JSON 仍在且可被 `LunStateCodec` 读回；同时验证未保存退出/崩溃时不误称已保存。M1-B 不新增自动保存、不改保存钩子、不提前实现 M1-C。
 
 ---
 
@@ -557,11 +568,12 @@ public interface ISaveBackend
 |---|---|---|
 | **M1-B-1 · 模型与编解码** | `LunState.cs`（新增字段 + `[JsonProperty]` + 按 Q4 修两处注释）；`Core/LunStateCodec.cs`（含 `StrictJsonText`）；`PlotExpansion.csproj` 与测试工程引用/链接；A 组测试 | 两工程编译 0 警告 0 错误；原有 10 组 401 条全过 + A 组全过；键集合/全字段往返/默认值/fail-closed 未知字段/schema/根类型/null/越界/枚举/集合/原文不变均覆盖；**A-09a–A-09e 各自独立证明重复键/注释/尾随逗号/根后内容/非 JSON 方言被拒；A-14 证明 `pendingAddictionDelta` 仅 `0–3`、3 不被改写、4/99 被拒；A-17 证明重复 `reductionItemIds` 被拒且不自动去重；A-20 证明三源临时记录 3 往返不变**；未改 `Main.cs`/`DebugPanel.cs`/`LunRules.cs`；未部署 |
 | **M1-B-2 · 会话守卫** | `Core/SaveSessionGuard.cs`；C 组中令牌/代次/引用/空 runID 过渡（纯 guard 部分）测试 | 编译 0/0；`IsCurrent` 全部条件正反用例通过；`BeginSession`/`Invalidate` 代次单调、旧令牌失效；未接线钩子、无部署 |
-| **M1-B-3 · 服务与接线** | `LunStateService.cs`；`Main.cs` 适配器 + 2 钩子订阅/退订 + `Shutdown`；B/C/D 服务级测试；`tests/reports/m1-b-3/` | 编译 0/0（MOD `-p:SkipModInstall=true`）；全量测试 PASS（401 + 新增）/FAIL 0；静态核查 `Main.cs` 仅 2 钩子、`OnDisable` 不写档、`TryMutate` 事务式、坏档无覆盖入口、未知字段拒绝；未部署；普通 commit + push；交 ChatGPT 审查与创作者验收 |
+| **M1-B-3 · 服务与接线** | `LunStateService.cs`；`Main.cs` 适配器 + 2 钩子订阅/退订 + `Shutdown`；B/C/D 服务级测试；`tests/reports/m1-b-3/` | 编译 0/0（MOD `-p:SkipModInstall=true`）；全量测试 PASS（401 + 新增）/FAIL 0；静态核查 `Main.cs` 仅 2 钩子、`OnDisable` 不写档、`TryMutate` 事务式、坏档无覆盖入口、未知字段拒绝；**C-14 证明日志/报告只声明“写入当前存档对象（内存 modData）”、不宣称落盘；报告显式列“未验证：磁盘持久化/重读（M1-C）”**；未部署；普通 commit + push；交 ChatGPT 审查与创作者验收 |
 
 ---
 
 ## 10. 汇报与链接口径
 
 - 自本轮起，每次任务完成后向创作者发回**提交记录网址**（commit URL）；代码提交批次同时按六项汇报并附修改 `.cs` 与测试/编译报告直链。
-- 本轮（仅文档修订）六项中：修改的 `.cs` = 无（仅文档）；编译输出 = 不适用（未编译）；测试 = 不适用（未运行）；游戏运行日志 = 不适用（未部署未启动）；未验证 = M1-B 全部代码与实机项。
+- 持久化口径：任何汇报/报告/日志不得把 `TrySave` 的“写入当前存档对象（内存 `modData`）”表述为“已保存到磁盘/落盘成功/持久化验证通过”；磁盘落盘与重读一律标为 **M1-C 待验证**。
+- 本轮（仅文档修订）六项中：修改的 `.cs` = 无（仅文档）；编译输出 = 不适用（未编译）；测试 = 不适用（未运行）；游戏运行日志 = 不适用（未部署未启动）；未验证 = M1-B 全部代码与实机项（含磁盘持久化）。

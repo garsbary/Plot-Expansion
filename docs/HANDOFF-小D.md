@@ -613,6 +613,8 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 > **同日 rev2（按审查意见修订，仅文档）**：已覆盖 Q1–Q7 处理结论；新增 `ModHelper` 存档隔离取证（`modId + ":" + key`，共享 `PlayerStore.modData` 字典、无访问控制、按前缀枚举/清理；不建议新增 JSON `modId` 字段，待审查确认）与 ES3 读档取证（`WriteSlotFile` 保存 `"playerStore"`；`LoadInto("playerStore")` 在 `OnGameLoadedInit` 之后、`OnGameLoadedEarly` 之前；故 M1-B 不订阅 Init、采用 `OnGameLoadedNormal`；ES3 默认成员序列化行为与实机时点仍待 M1-C 验证）；Q6 服务改为事务式 `TryMutate(token, ...)`（克隆→副本修改→校验→替换）+ `TrySave(token, ...)`；新增逐字段 A/B/C 校验表与离线测试计划表；未改代码。
 >
 > **同日 rev3（第三轮定点修订，仅文档）**：按对 `4f2a344` 的审查只改三处：① `pendingAddictionDelta` 校验 `0–3`（B）；② §4.1.1 JSON 严格解析技术保证（`Newtonsoft.Json 13.0.0.0` 证据 + 三层防线 + 测试 A-09a–e）；③ `visit.reductionItemIds` 重复 ID 直接拒绝（B）；审查接受 `patrolOpp7` 仅 `"disabled"` 与不新增 JSON `modId`。**仍未改代码、未编译/测试/部署/实机；M1-B 待批准**。
+>
+> **同日 rev4（第四轮文档澄清，仅文档）**：R1–R3 已通过审查；① 方案基线更新为 `6f84724`（代码基线仍 `0b6ad2c`）；② 明确 `TrySave` 只把 JSON 写入当前 `PlayerStore.modData` 内存对象（`ModHelper.SetModData` 为 void），落盘归游戏 `PlayerStore.SaveGame()`/`WriteSlotFile`；`TrySave=true`/`Dirty=false` 不代表磁盘已写入，日志/报告不得写成保存成功；M1-C 实机按“保存→退出→重新加载”验证；新增测试 C-14；不新增自动保存/不改保存钩子。**未改代码；M1-B 待批准**。
 
 | 优先级 | 事项 | 状态 / 门禁 | 依据 / 下一步 |
 |---|---|---|---|

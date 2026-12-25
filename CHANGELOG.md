@@ -7,6 +7,16 @@
 
 ---
 
+## [0.1.0 · M1 · docs · m1-b-review-rev4] · 2026-12-25 · M1-B 方案第四轮文档澄清（基线更新 + TrySave 持久化语义；仅文档，待审查；代码未修改）
+
+- **修订原因**：创作者/ChatGPT 审查 `6f84724` 后要求仅做两项文档澄清，不重写方案、不改已通过的 R1–R3。
+- **修改文件**：`docs/plans/m1-b-pre-implementation-review.md`；同步本 `CHANGELOG.md`、`docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md`。**仅文档**。
+- **基线更新**：方案头部与 §0 的仓库基线由 `4f2a344` 更新为 `6f8472473281e41160dd9ff7b78888ecbc697775`；代码基线仍为 `0b6ad2c`（未改动）。
+- **`TrySave` 持久化语义**：明确 `ModHelper.SetModData` 只写当前 `PlayerStore.modData` 内存对象（返回 void，无错误返回）；落盘由游戏自身 `PlayerStore.SaveGame()`/`WriteSlotFile` 负责；`TrySave=true` 仅表示 JSON 已写入当前存档对象、等待游戏保存流程落盘，**不代表磁盘已写入**；`Dirty=false` 仅表示状态已交给游戏存档对象，**不代表落盘确认**；M1-B 不新增自动保存/不改保存钩子；持久化由 **M1-C 实机**按“保存→退出→重启→重新加载”验证；日志与报告不得把内存写入写成磁盘保存成功（新增测试 C-14，更新 §5.3、§7、§8、§9、§10）。
+- **纪律**：未修改任何 `.cs`、测试程序、工程配置、`manifest.xml`；未编译、未测试、未部署、未启动游戏、未接触存档；R1–R3 内容未改动；M1-B 尚未开始、未获编码批准。
+
+---
+
 ## [0.1.0 · M1 · docs · m1-b-review-rev3] · 2026-12-25 · M1-B 实施前方案第三轮定点修订（R1–R3；仅文档，待审查；代码未修改）
 
 - **修订原因**：创作者/ChatGPT 审查 `4f2a344` 后要求只做三项定点修订，不重写全文：① `pendingAddictionDelta` 范围改为 `0–3`（B）；② 补足 JSON 严格解析的技术保证与独立测试；③ `visit.reductionItemIds` 重复成员按 B 类直接拒绝。其余方案与已接受事项保持不变。

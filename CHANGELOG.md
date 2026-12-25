@@ -7,6 +7,17 @@
 
 ---
 
+## [0.1.0 · M1 · code · m1-b-3-rev3] · 2026-12-25 · M1-B-3 三次审查修订：TryMutate 提交前复核会话/状态（防委托内生命周期变化与重入；离线编译 + 测试通过；未部署、未实机；等待审查验收）
+
+- **状态记录**：M1-B-1（`1cfa80d`）与 M1-B-2（`15056b7`）**已由创作者验收**；M1-B-3（原提交 `7611fc7` + 修订 `d1a63bd` + 二次修订 `74598d3` + 本次三次修订 `fe04d4f`）**等待代码审查和创作者验收**；M1-C 尚未开始。
+- **问题与修复**：按对 `74598d3` 的审查意见，外部 `Action<LunState> mutate` 委托执行期间可调用 `OnNewGameStarted`/`OnGameLoadedNormal`/`Shutdown` 或嵌套 `TryMutate`，原实现委托返回后直接提交外层 `commit`，可能覆盖新会话/新读档/内层已提交状态或破坏停用语义。修改 `src/PlotExpansion/LunStateService.cs`：保留独立提交对象引用隔离；在正式提交前调用 `TryVerifyCommitPreconditions` 复核——服务仍 `active`、当前 store 引用与开始时一致、当前 `runID` 与开始时一致、原令牌 `guard.TryValidate` 仍有效、状态仍 `Loaded` 且非 `BadLocked`、内部正式 `state` 仍与开始时捕获的原对象引用相同。任一失败返回 false、不提交外层 working、不修改当前状态/Dirty、不写存储并返回明确原因。重入语义：允许内层 `TryMutate` 正常提交；内层成功替换状态后外层被拒；内层失败未替换状态时外层可继续提交。未改 `LunRules.cs`、`LunState.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`Main.cs`。
+- **测试**：`tests/PlotExpansion.Tests/Program.cs` 保留全部原有 914 条断言，新增第 22 组 `TestServiceMutateReentrancyAndLifecycleGuards`（S-60–S-65）6 条：委托内 `OnNewGameStarted`、`OnGameLoadedNormal`、`Shutdown`、嵌套 `TryMutate`（内层成功 / 内层失败）及正常提交路径。
+- **验证结果**：MOD 与测试工程编译 **0 警告 0 错误**；离线测试 **PASS 920 / FAIL 0**（原 401 + A 286 + G 102 + S 131）；未部署、未启动游戏、未接触真实存档；真实存档、生命周期钩子与磁盘持久化仍未实机验证（M1-C）。
+- **提交**：代码/测试/报告 `fe04d4fc2d88f1966a800daee67aedbab427b8f7`（`fe04d4f`）；文档同步提交 SHA 见 Git 历史。
+- **后续**：待 ChatGPT 代码审查与创作者验收；通过后再由创作者决定是否进入 M1-C。
+
+---
+
 ## [0.1.0 · M1 · code · m1-b-3-rev2] · 2026-12-25 · M1-B-3 二次审查修订：消除 TryMutate 提交对象引用泄漏（离线编译 + 测试通过；未部署、未实机；等待审查验收）
 
 - **状态记录**：M1-B-1（`1cfa80d`）与 M1-B-2（`15056b7`）**已由创作者验收**；M1-B-3（原提交 `7611fc7` + 审查修订 `d1a63bd` + 本次二次修订 `74598d3`）**等待代码审查和创作者验收**；M1-C 尚未开始。

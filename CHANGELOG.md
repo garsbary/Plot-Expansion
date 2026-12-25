@@ -7,6 +7,18 @@
 
 ---
 
+## [0.1.0 · M1 · docs · m1-b-review] · 2026-12-25 · M1-B 实施前技术核查与详细实施方案（仅文档，待审查；代码未修改）
+
+- **本次产出**：`docs/plans/m1-b-pre-implementation-review.md`（M1-B 实施前技术核查与详细实施方案，待创作者审查批准；仅调研/设计，不构成已确认规则）。
+- **环境与基线核查**：`main` @ `317d878`；工作区干净；游戏内部署仍是 M0 版 DLL（7,680 字节，SHA256 `81e6524e…60c46`）；游戏 `Managed` 目录 `Newtonsoft.Json.dll` 版本 `13.0.0.0`（691,712 字节）；MOD/测试工程均尚未引用它。
+- **代码与规格差异**：`LunState` 已覆盖 §5.1 全部子对象与 26/27 个顶层字段，**缺顶层 `lowPotencyFeedbackPending`（bool，默认 false）**；`LunState.cs` 两处旧口径注释（+3 / `item_pink_alt_injector`）仅文字、无行为；`LunRules.cs` 旧常量/旧 +3 模型属后续批次，不在 M1-B 改动。`.gitignore` 已包含 `tests/**/bin/`、`tests/**/obj/`（原计划该项已过期）。
+- **反编译核查（只读 `Assembly-CSharp.dll`，未启动游戏）**：`ModHelper.SetModData/GetModData/HasModData/RemoveModData` 与 `ModDataStore` 行为（无局时 Set 仅告警不写入）；`PlayerStore.Instance` 会懒创建，须用 `HasInstance`/`IsInstanceExist()` 探测；`PlayerStore.ResetData` 在回主菜单时清空实例；`OnNewGameStarted` 在 `InitialSave`（才生成 `runID`/`saveSlotId`）之前触发；`LoadGame` 钩子顺序 Init→Early→Normal→Late；`EndNight` 的 Early→Late 顺序；`ModHook.SafeInvoke` 逐处理器捕获异常。
+- **方案内容（待批准）**：`LunState` 补字段与 JSON 字段映射；`LunStateCodec` 严格 JToken 解析/校验/往返；`SaveSessionGuard`（代次 + `runID` + store 引用）；`LunStateService`（纯逻辑 + 注入 `ModHelper`/`PlayerStore` 适配器，便于离线测试）；`Main.cs` 仅订阅 `OnGameLoadedNormal` / `OnNewGameStarted`，不订阅夜切、不启用自动保存、不改 F9 面板；离线测试组 1–21 计划。
+- **待创作者确认 Q1–Q7**：未知字段拒绝或忽略；规格未写明的校验边界清单；`[JsonProperty]` 或 codec 手写映射；是否修正 `LunState.cs` 两处注释；服务分层是否同意纯逻辑+适配器；是否预留 `TryMutate` / `IsTokenCurrent`；测试工程引用本机 `Newtonsoft.Json.dll` 是否接受。
+- **纪律与六项汇报口径**：本次仅文档修改；未改任何 `.cs`、测试程序、工程配置、`manifest.xml`；未编译、未测试、未部署、未启动游戏、未接触存档。以后每次提交代码须同时提供：修改的 `.cs`、GitHub 提交、编译输出、测试输入与实际输出、游戏运行日志、尚未验证部分；实际 `.cs` 与测试结果一并推送 GitHub。
+
+---
+
 ## [0.1.0 · M1 · docs · handoff-final] · 2026-12-25 · M1-A rev2 正式验收状态同步与最终交接文档补全（代码未修改）
 
 - **创作者正式验收状态（2026-12-25）**：M1-A rev2 commit `0b6ad2cf4e0596c4e938b0c66e99f63c6cff67a9`（短 `0b6ad2c`）；ChatGPT 独立代码审查通过；创作者正式验收通过；小D报告编译 0 警告 0 错误、离线测试 PASS 401 / FAIL 0；**游戏实机验证尚未进行**；M1-B 可以进入准备和实施阶段（尚未开始，须按既定规格推进）；M1-C 未开始；不代表 M1-B/M1-C/M2 已完成。

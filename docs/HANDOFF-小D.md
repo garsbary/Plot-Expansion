@@ -607,6 +607,8 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 9. **禁止范围**：M1-B 不得提前实现 M2 的顾客、对话、日程和剧情功能；不得提前进入 M1-C 的 F9 面板改造、部署、`mod-scan` 或游戏内验证。
 
 > 以上为已有正式规格 / `docs/PROJECT-HANDOFF.md` §7.2、§10.2 的要求汇总；具体实现步骤仍须先向创作者汇报并获准。
+>
+> **2026-12-25 晚（M1-B 准备，仅文档）**：小D已提交 [`docs/plans/m1-b-pre-implementation-review.md`](plans/m1-b-pre-implementation-review.md)（M1-B 实施前技术核查与详细实施方案，**待创作者审查批准；M1-B 尚未开始、未编码**）。核查要点（均为只读反汇编，未启动游戏）：`LunState` 缺顶层 `lowPotencyFeedbackPending`；`PlayerStore.Instance` 会懒创建（必须用 `HasInstance`/`IsInstanceExist()`）；`OnNewGameStarted` 在 `InitialSave` 生成 `runID` 之前触发；`OnGameLoadedNormal` 时 `modData/runID` 是否已恢复仍需 M1-C 实测；`OnHandlingNightlyServicesLate` 在 M1-B 不订阅、不启用自动保存。方案中的 Q1–Q7（未知字段、校验边界、映射方式、旧注释、服务分层、预留入口、测试 DLL 引用）均为**待确认技术建议**，不构成已确认规则；实现步骤未获批准前不编码。
 
 | 优先级 | 事项 | 状态 / 门禁 | 依据 / 下一步 |
 |---|---|---|---|

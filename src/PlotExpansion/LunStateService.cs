@@ -37,6 +37,8 @@ namespace PlotExpansion
     /// 负责读档/新游戏会话建立、坏档锁定（保留原文、禁止保存/修改）、事务式修改（克隆→副本修改→完整校验→成功才替换）、
     /// 手动保存（写前校验令牌；只写当前存档对象内存 modData，待游戏保存流程落盘）、会话令牌校验与停用。
     /// 不直接引用 ModHelper/PlayerStore；所有公开入口不向外抛异常。
+    /// 正式状态对象为私有字段，不通过任何公开属性/字段暴露；外部只能通过 TryCopyState 取得独立副本，
+    /// 一切修改必须经 TryMutate（克隆→副本修改→完整校验→成功才替换）。
     /// M1-B 不实现 F9 交互、不提供强制重置入口、不启用自动保存、不订阅夜切钩子。
     /// </summary>
     public sealed class LunStateService
@@ -114,12 +116,6 @@ namespace PlotExpansion
             get { return status; }
         }
 
-        /// <summary>当前正式状态（BadLocked / NotLoaded 时为 null；只读引用，修改请走 TryMutate）。</summary>
-        public LunState State
-        {
-            get { return state; }
-        }
-
         /// <summary>原始存档文本（读档失败/坏档锁定时保留原文；写档成功后为最新写入的 JSON；新游戏未写前为 null）。</summary>
         public string RawText
         {
@@ -146,7 +142,7 @@ namespace PlotExpansion
 
         /// <summary>
         /// 读档完成回调（订阅 <c>OnGameLoadedNormal</c>）：取当前存档对象并签发新会话令牌；
-        /// 无模组数据 → 内存默认状态、不写回；有数据 → 严格解析/校验；失败 → 坏档锁定（保留原文、State=null、禁止修改与保存）。
+        /// 无模组数据 → 内存默认状态、不写回；有数据 → 严格解析/校验；失败 → 坏档锁定（保留原文、内部状态清空、禁止修改与保存）。
         /// 所有异常内部捕获，不向外抛出。
         /// </summary>
         public void OnGameLoadedNormal()

@@ -7,6 +7,16 @@
 
 ---
 
+## [0.1.0 · M1 · code · m1-b-3-rev] · 2026-12-25 · M1-B-3 审查修订：删除公开 State 属性，正式状态仅经 TryCopyState 副本读取 / TryMutate 修改（离线编译 + 测试通过；未部署、未实机；等待审查验收）
+
+- **状态记录**：M1-B-1（`1cfa80d`）与 M1-B-2（`15056b7`）**已由创作者验收**；M1-B-3（原提交 `7611fc7` + 本次审查修订）**等待代码审查和验收**；M1-C 尚未开始。
+- **修改文件**：`src/PlotExpansion/LunStateService.cs`（删除公开 `State` 属性；`state` 仅私有字段，外部只能经 `TryCopyState` 取得独立副本、经 `TryMutate` 修改；类注释同步）；`tests/PlotExpansion.Tests/Program.cs`（原测试中 38 处服务 `State` 读取改走 `ReadServiceState`→`TryCopyState` 副本；新增第 20 组 `TestServiceStateEncapsulation` 10 条 S-40–S-42）；`tests/reports/m1-b-3/`（报告与原始构建 / 测试输出更新为修订后结果）；`CHANGELOG.md`、`docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md`。
+- **未改**：`LunRules.cs`、`LunState.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`Main.cs`、`DebugPanel.cs`、工程配置、`manifest.xml`；业务规则、生命周期钩子设计、持久化口径、自动保存均未变。
+- **验证结果**：MOD 工程与测试工程编译均 **0 警告 0 错误**；离线测试 **PASS 909 / FAIL 0**（原 401 + A 286 + G 102 + S 110 + 新增第 20 组 10）；未部署、未启动游戏、未接触存档；真实存档、生命周期钩子与磁盘持久化仍未实机验证（M1-C）。
+- **后续**：待 ChatGPT 代码审查与创作者验收；通过后再由创作者决定是否进入 M1-C。
+
+---
+
 ## [0.1.0 · M1 · code · m1-b-3] · 2026-12-25 · M1-B-3 状态服务与生命周期接线（离线编译 + 测试通过；未部署、未实机；待审查验收）
 
 - **范围**：M1-B 第三批（方案 §5.3、§5.4、§9 M1-B-3）；前序代码基线 `15056b7`（M1-B-2）。

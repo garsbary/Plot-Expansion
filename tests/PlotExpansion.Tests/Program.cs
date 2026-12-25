@@ -61,6 +61,7 @@ namespace PlotExpansion.Tests
             TestServiceSessionIsolationAndShutdown();
             TestServiceModIsolationSimulation();
             TestServiceStateEncapsulation();
+            TestServiceMutateReferenceLeak();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -2703,6 +2704,118 @@ namespace PlotExpansion.Tests
             lockedMutateRejected = !badSvc.TryMutate(badSvc.CurrentToken, s => s.Favor = 1, out lockErr);
             Check("S-42 坏档锁定后无法经副本/修改取得或触碰正式状态", "True|True|True",
                 lockedCopyRejected + "|" + lockedMutateRejected + "|" + (ReadServiceState(badSvc) == null));
+        }
+
+        private static void TestServiceMutateReferenceLeak()
+        {
+            Section("21. TryMutate 提交副本隔离：委托保存的 working 引用及其嵌套对象/集合不能影响正式状态");
+
+            ServiceContext ctx = new ServiceContext();
+            ctx.Store = new GuardFakeStore { RunId = "run-leak", SlotId = 1 };
+            LunStateService svc = ctx.CreateService();
+            svc.OnGameLoadedNormal();
+            SaveSessionToken token = svc.CurrentToken;
+            string err = null;
+
+            LunState leakedWorking = null;
+            VisitSnapshot leakedVisit = null;
+            Opportunity[] leakedOpps = null;
+            Opportunity leakedOpp = null;
+            List<StashDelivery> leakedStash = null;
+            PendingReport leakedPending = null;
+            bool mutateOk = svc.TryMutate(token, s =>
+            {
+                s.Favor = 20;
+                s.Exposure = 4.5;
+                s.PendingAddictionDelta = 2;
+                s.Visit = new VisitSnapshot
+                {
+                    Day = 3,
+                    Kind = "buy",
+                    Phase = "buy",
+                    ReductionItemIds = new List<string> { "black_injector" }
+                };
+                s.Opps[0].State = OpportunityStates.Open;
+                s.Opps[0].Day = 3;
+                s.PendingReport = new PendingReport { OppId = 1, Weekday = 5 };
+                s.StashDeliveries.Add(new StashDelivery { Kind = "L3", DeliverDay = 4, PoolVersion = 1, Seed = 7 });
+                leakedWorking = s;
+                leakedVisit = s.Visit;
+                leakedOpps = s.Opps;
+                leakedOpp = s.Opps[0];
+                leakedStash = s.StashDeliveries;
+                leakedPending = s.PendingReport;
+            }, out err);
+
+            LunState afterCommit;
+            bool afterCommitOk = svc.TryCopyState(token, out afterCommit, out err);
+            Check("S-50 TryMutate 成功提交并可经 TryCopyState 读回（favor=20、exposure=4.5、visit=buy、opp0=open/3、pending=1/5、stash=1、delta=2、Dirty=true、Set=0）",
+                "True|True|20|4.5|buy|3|black_injector|open|3|1|5|1|2|True|0",
+                mutateOk + "|" + afterCommitOk + "|" + afterCommit.Favor + "|" + Fmt(afterCommit.Exposure) + "|" + afterCommit.Visit.Kind + "|" + afterCommit.Visit.Day + "|" + JoinIds(afterCommit) + "|" + afterCommit.Opps[0].State + "|" + afterCommit.Opps[0].Day + "|" + afterCommit.PendingReport.OppId + "|" + afterCommit.PendingReport.Weekday + "|" + afterCommit.StashDeliveries.Count + "|" + afterCommit.PendingAddictionDelta + "|" + svc.IsDirty + "|" + ctx.Backend.SetCalls);
+
+            // 通过保存下来的 working 引用及其嵌套对象/集合引用继续篡改。
+            leakedWorking.Favor = 100;
+            leakedWorking.Exposure = 29.5;
+            leakedWorking.PendingAddictionDelta = 3;
+            leakedWorking.LowPotencyFeedbackPending = true;
+            leakedWorking.Phase = LunPhases.Post;
+            leakedWorking.Line = LunLines.Grey;
+            leakedVisit.Day = 99;
+            leakedVisit.Kind = "tampered";
+            leakedVisit.Phase = "tampered";
+            leakedVisit.ReductionItemIds.Clear();
+            leakedVisit.ReductionItemIds.Add("tampered");
+            leakedVisit.ReductionItemIds.Add("tampered");
+            leakedOpp.State = OpportunityStates.Done;
+            leakedOpp.Day = 88;
+            leakedOpps[1].State = OpportunityStates.Missed;
+            leakedOpps[1].Day = 77;
+            leakedOpps[0] = new Opportunity { State = OpportunityStates.Done, Day = 55 };
+            leakedStash.Clear();
+            leakedStash.Add(new StashDelivery { Kind = "tampered", DeliverDay = 99, PoolVersion = 2, Seed = 0 });
+            leakedPending.OppId = 6;
+            leakedPending.Weekday = 1;
+
+            LunState afterLeakEdit;
+            bool afterLeakOk = svc.TryCopyState(token, out afterLeakEdit, out err);
+            Check("S-51 修改保存的 working/Visit/Opps/Opp/Stash/PendingReport 引用后正式状态完全不变",
+                "True|20|4.5|pre|False|buy|3|buy|black_injector|6|open|3|locked|0|1|5|1|L3|4|1|7|2",
+                afterLeakOk + "|" + afterLeakEdit.Favor + "|" + Fmt(afterLeakEdit.Exposure) + "|" + afterLeakEdit.Phase + "|" + afterLeakEdit.LowPotencyFeedbackPending
+                + "|" + afterLeakEdit.Visit.Kind + "|" + afterLeakEdit.Visit.Day + "|" + afterLeakEdit.Visit.Phase + "|" + JoinIds(afterLeakEdit)
+                + "|" + afterLeakEdit.Opps.Length + "|" + afterLeakEdit.Opps[0].State + "|" + afterLeakEdit.Opps[0].Day
+                + "|" + afterLeakEdit.Opps[1].State + "|" + afterLeakEdit.Opps[1].Day
+                + "|" + afterLeakEdit.PendingReport.OppId + "|" + afterLeakEdit.PendingReport.Weekday
+                + "|" + afterLeakEdit.StashDeliveries.Count + "|" + afterLeakEdit.StashDeliveries[0].Kind + "|" + afterLeakEdit.StashDeliveries[0].DeliverDay
+                + "|" + afterLeakEdit.StashDeliveries[0].PoolVersion + "|" + afterLeakEdit.StashDeliveries[0].Seed + "|" + afterLeakEdit.PendingAddictionDelta);
+            Check("S-51 修改泄漏引用后 Dirty 保持 true、存储写入次数保持 0", "True|0", svc.IsDirty + "|" + ctx.Backend.SetCalls);
+
+            bool saveOk = svc.TrySave(token, out err);
+            string storedJson = ctx.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.StateKey);
+            LunState storedState = null;
+            string storedReadErr = null;
+            bool storedReadOk = storedJson != null && LunStateCodec.TryDeserialize(storedJson, out storedState, out storedReadErr);
+            Check("S-52 TrySave 写入的是提交对象内容（favor=20、exposure=4.5、visit=buy、opp0=open、stash=L3、Dirty=false、Set=1）",
+                "True|True|20|4.5|buy|black_injector|open|1|L3|False|1",
+                saveOk + "|" + storedReadOk + "|" + storedState.Favor + "|" + Fmt(storedState.Exposure) + "|" + storedState.Visit.Kind + "|" + JoinIds(storedState)
+                + "|" + storedState.Opps[0].State + "|" + storedState.StashDeliveries.Count + "|" + storedState.StashDeliveries[0].Kind + "|" + svc.IsDirty + "|" + ctx.Backend.SetCalls);
+
+            // 失败回滚路径：委托保存 working 引用后校验失败，之后修改该引用也不影响正式状态与存储。
+            string failErr = null;
+            LunState failedWorking = null;
+            bool failMutate = svc.TryMutate(token, s =>
+            {
+                s.Favor = 101;
+                failedWorking = s;
+            }, out failErr);
+            failedWorking.Favor = 5;
+            failedWorking.Exposure = 1.0;
+            failedWorking.Visit = new VisitSnapshot { Day = 1, Kind = "tampered" };
+            LunState afterFail;
+            bool afterFailOk = svc.TryCopyState(token, out afterFail, out err);
+            string storedAfterFail = ctx.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.StateKey);
+            Check("S-53 校验失败回滚后修改失败 working 引用不影响正式状态/存储（favor=20、visit=buy、Dirty=false、Set 仍为 1、原文不变）",
+                "False|True|True|20|buy|False|1|True",
+                failMutate + "|" + afterFailOk + "|" + (!string.IsNullOrEmpty(failErr)) + "|" + afterFail.Favor + "|" + afterFail.Visit.Kind + "|" + svc.IsDirty + "|" + ctx.Backend.SetCalls + "|" + (storedAfterFail == storedJson));
         }
 
         private static LunState ReadServiceState(LunStateService service)

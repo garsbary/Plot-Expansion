@@ -299,7 +299,8 @@ namespace PlotExpansion
         }
 
         /// <summary>
-        /// 事务式修改：克隆当前状态 → 在副本上执行 mutate → 完整序列化/校验通过后才替换正式状态并置 Dirty=true。
+        /// 事务式修改：克隆当前状态 → 在副本上执行 mutate → 完整序列化/校验通过后，
+        /// 由已校验 JSON 再反序列化出独立提交对象替换正式状态并置 Dirty=true（不直接赋值传入委托的 working 引用）。
         /// 任何失败或异常：原 State / Dirty 完全不变。须活动、已加载、非坏档锁定且令牌有效。
         /// </summary>
         public bool TryMutate(SaveSessionToken token, Action<LunState> mutate, out string error)
@@ -364,8 +365,19 @@ namespace PlotExpansion
                     return false;
                 }
 
+                // 校验通过后，从已校验 JSON 再创建独立提交对象再替换正式状态；
+                // 不直接赋值 working：外部委托可保存 working 及其嵌套对象/集合的引用，直接赋值会绕过后续校验与 Dirty 标记修改正式状态。
+                LunState commit;
+                string commitError;
+                if (!LunStateCodec.TryDeserialize(validatedJson, out commit, out commitError) || commit == null)
+                {
+                    error = "提交状态副本创建失败，已回滚（原状态未变）：" + (commitError ?? "未知错误");
+                    Warn(error);
+                    return false;
+                }
+
                 // 全部成功才替换正式状态；原 State 在失败路径从未被触碰。
-                state = working;
+                state = commit;
                 dirty = true;
                 error = null;
                 Info("状态修改已应用（仅内存副本生效，Dirty=true，尚未写入存档对象）");

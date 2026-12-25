@@ -1107,6 +1107,13 @@ Plot Expansion · M1-A rev2 + M1-B-1/2/3 离线单元测试（规则 + JSON 编�
 [PASS] S-42 无有效令牌无法取得副本（防止绕过令牌读取/修改正式状态） | 期望=False|True|True 实际=False|True|True
 [PASS] S-42 坏档锁定后无法经副本/修改取得或触碰正式状态 | 期望=True|True|True 实际=True|True|True
 
+── 21. TryMutate 提交副本隔离：委托保存的 working 引用及其嵌套对象/集合不能影响正式状态 ──
+[PASS] S-50 TryMutate 成功提交并可经 TryCopyState 读回（favor=20、exposure=4.5、visit=buy、opp0=open/3、pending=1/5、stash=1、delta=2、Dirty=true、Set=0） | 期望=True|True|20|4.5|buy|3|black_injector|open|3|1|5|1|2|True|0 实际=True|True|20|4.5|buy|3|black_injector|open|3|1|5|1|2|True|0
+[PASS] S-51 修改保存的 working/Visit/Opps/Opp/Stash/PendingReport 引用后正式状态完全不变 | 期望=True|20|4.5|pre|False|buy|3|buy|black_injector|6|open|3|locked|0|1|5|1|L3|4|1|7|2 实际=True|20|4.5|pre|False|buy|3|buy|black_injector|6|open|3|locked|0|1|5|1|L3|4|1|7|2
+[PASS] S-51 修改泄漏引用后 Dirty 保持 true、存储写入次数保持 0 | 期望=True|0 实际=True|0
+[PASS] S-52 TrySave 写入的是提交对象内容（favor=20、exposure=4.5、visit=buy、opp0=open、stash=L3、Dirty=false、Set=1） | 期望=True|True|20|4.5|buy|black_injector|open|1|L3|False|1 实际=True|True|20|4.5|buy|black_injector|open|1|L3|False|1
+[PASS] S-53 校验失败回滚后修改失败 working 引用不影响正式状态/存储（favor=20、visit=buy、Dirty=false、Set 仍为 1、原文不变） | 期望=False|True|True|20|buy|False|1|True 实际=False|True|True|20|buy|False|1|True
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-总计：PASS 909 / FAIL 0
+总计：PASS 914 / FAIL 0
 结果：全部通过（退出码 0）

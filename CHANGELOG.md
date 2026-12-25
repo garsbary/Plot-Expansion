@@ -7,6 +7,15 @@
 
 ---
 
+## [0.1.0 · M1 · docs · m1-c-plan] · 2026-12-26 · M1-C 实施前技术调查与详细实施方案（纯文档；待审查与创作者批准；未编码/部署/实机）
+
+- **基线**：代码基线 `fe04d4f`（`fe04d4fc2d88f1966a800daee67aedbab427b8f7`），文档基线 `c1f537c`；M1-A rev2 与 M1-B-1/2/3 均已通过 ChatGPT 代码审查与创作者验收，**尚未游戏实机验证**；游戏内仍为 M0 版 DLL（7,680 字节，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`）；**M1-C 尚未开始，未获编码/部署/实机批准**；M2 及后续禁止提前开发。
+- **新增文档**：`docs/plans/m1-c-implementation-plan.md`（M1-C 实施前技术调查报告 + 详细实施方案）：只读核查 F9 官方 API（`AddDebugPanel`/`AddDebugFunction` 仅无参 `Action` 按钮、最多 6 自定义分类、模组面板挂 Special 列、`RemoveDebugFunctions` 一并清面板、回调异常由官方捕获、`dev.txt` 启用条件）；现状 F9 缺口；`Main.cs`/`LunStateService.cs`/`ModHelperSaveBackend` 接线与持久化链路；生命周期顺序（读档 `OnGameLoadedNormal`、新游戏 `OnNewGameStarted`→`InitialSave`、结束一天 `OnHandlingNightlyServicesLate`→`BeginDay`→`SaveGame`、`OnDisable`）；`OnHandlingNightlyServicesLate` 专项调查（仅 `PlayerStore.EndNight` 触发，位于 `dayCounter++` 与 `SaveGame` 之前；game over 分支不 `SaveGame`；静态推断待实机，建议首批不启用自动保存、另列可选 M1-C-3）；独立测试存档目录与“整目录备份→仅测试新档→还原→SHA256 校验”流程；设计（F9 4 分类按钮、受控 `TryForceReset`、两击确认、日志口径、安全不变量）；分批 M1-C-1～M1-C-4 及验收标准；离线与实机场景 T-C-01～T-C-23；8 项待创作者决定事项（D-C-1～D-C-8）。
+- **同步文档**：`CHANGELOG.md`、`docs/PROJECT-HANDOFF.md`（§10.1 提示 + §11 记录）、`docs/HANDOFF-小D.md`（§10.1）、`docs/plans/m1-implementation-plan.md`（顶部注记）；**未修改任何 `.cs`、测试程序、工程配置、`manifest.xml` 或游戏文件**。
+- **验证状态**：**仅文档调查与方案；未编译、未运行测试、未部署、未启动游戏、未接触存档**；方案与其中的实现细节/按钮/分批/测试均为小D技术建议，待 ChatGPT 审查与创作者批准；**批准前不得开始 M1-C 编码、部署或实机操作**。
+
+---
+
 ## [0.1.0 · M1 · docs · m1-b-accepted] · 2026-12-26 · M1-B-3 通过代码审查与创作者验收；M1-B 全部完成并同步为 M1-C 做准备（纯文档）
 
 - **状态记录**：M1-A rev2（`0b6ad2c`）ChatGPT 代码审查通过、创作者验收通过；M1-B-1（`1cfa80d`，离线 687 PASS / 0 FAIL）ChatGPT 代码审查通过、创作者验收通过；M1-B-2（`15056b7`，离线 789 PASS / 0 FAIL）ChatGPT 代码审查通过、创作者验收通过；**M1-B-3 最新提交 `fe04d4fc2d88f1966a800daee67aedbab427b8f7`（`fe04d4f`）于 2026-12-26 通过 ChatGPT 代码审查并由创作者正式验收通过**（离线测试 920 PASS / 0 FAIL；MOD 工程与测试工程均 0 警告 0 错误；报告 `tests/reports/m1-b-3/report.md`）。

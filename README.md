@@ -2,17 +2,19 @@
 
 《深空当铺》（Probably Stolen）的非官方剧情 mod 设计仓库：给原版剧情较薄的角色（屠夫、伦警官、通缉犯）补长期剧情与互动，并为买下店铺后的后期提供新目标。
 
-> **当前阶段：M0 工程骨架完成（2026-12-23）；M1 进行中（2026-12-24：M1-A 初版待按成瘾/每日 tick 修订更新并重新验收，M1-B/M1-C 未开始）**
-> 伦警官线 **v14** 定稿（2026-12-24 成瘾规则补充修订） · 屠夫线定稿 · `src/PlotExpansion/` 可编译可加载（仅日志 + F9 面板，无剧情） · 游戏内验证见 `tests/test-log.md`
+> **当前阶段：M0 工程骨架完成并实机验证（2026-12-23）；M1 进行中：M1-A rev2 已通过 ChatGPT 独立代码审查与创作者正式验收（`0b6ad2c`，离线测试 PASS 401 / FAIL 0；未实机验证）；M1-B 可进入准备与实施阶段（尚未开始）；M1-C 未开始**
+> 伦警官线 **v14** 定稿（含 2026-12-24 / 2026-12-25 规则修订，D-57–D-61） · 屠夫线定稿 · `src/PlotExpansion/` 可编译可加载；游戏内实际部署仍为 M0 版（日志 + F9 面板，无剧情），M1-A rev2 纯规则内核尚未接入入口 · 游戏内验证见 `tests/test-log.md`
 
 ## 快速入口
 
 | 想了解 | 看这里 |
 |---|---|
+| **项目权威交接文档**（规则、阶段、验收状态） | [docs/PROJECT-HANDOFF.md](docs/PROJECT-HANDOFF.md) |
+| **小D技术交接文档**（代码、提交、测试证据、新窗口清单） | [docs/HANDOFF-小D.md](docs/HANDOFF-小D.md) |
 | 项目目标、阶段与优先级 | [docs/project-plan.md](docs/project-plan.md) |
 | 伦警官线 v0.1 实现规格与开发计划 | [docs/specs/len-v0.1-implementation-spec.md](docs/specs/len-v0.1-implementation-spec.md) |
 | M1 实施计划（存档与规则内核，已确认） | [docs/plans/m1-implementation-plan.md](docs/plans/m1-implementation-plan.md) |
-| M1 成瘾/每日 tick 修订最小代码改动方案（已批准；M1-A rev2 已实施待验收） | [docs/plans/m1-addiction-tick-revision-plan.md](docs/plans/m1-addiction-tick-revision-plan.md) |
+| M1 成瘾/每日 tick 修订最小代码改动方案（已批准；M1-A rev2 已实施并验收） | [docs/plans/m1-addiction-tick-revision-plan.md](docs/plans/m1-addiction-tick-revision-plan.md) |
 | 伦警官线（v14 完整规则） | [docs/character/len.md](docs/character/len.md) |
 | 屠夫线（来访、委托、举报后三阶段） | [docs/character/butcher.md](docs/character/butcher.md) |
 | 乔治奥 / 索耶 / 埃莉诺 / 杰克逊 | [docs/character/others.md](docs/character/others.md) |
@@ -29,7 +31,7 @@
 
 ```
 docs/    设计资料（策划可读，不含实现细节）与程序实现规格（docs/specs/）
-src/     实际进入游戏的 mod 源码（M0：PlotExpansion 工程骨架）
+src/     实际进入游戏的 mod 源码（M0 工程骨架 + M1-A rev2 纯规则内核；M1-B 尚未开始）
 tests/   游戏内验证记录
 ```
 

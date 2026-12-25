@@ -1,6 +1,6 @@
-# PlotExpansion（M0 工程骨架）
+# PlotExpansion（M0 工程骨架 + M1-A rev2 规则内核）
 
-这是《深空当铺》剧情扩展模组的 C# 工程，当前只完成 **M0：工程骨架**。
+这是《深空当铺》剧情扩展模组的 C# 工程。**M0 工程骨架已完成并实机验证**（游戏内当前部署的仍是 M0 版 DLL）；**M1-A rev2 纯数据模型与规则（`Core/LunState.cs`、`Core/LunRules.cs`）已实现，通过 ChatGPT 独立代码审查与创作者正式验收、离线测试 401 PASS / 0 FAIL，但尚未接入 `Main.cs` / `DebugPanel.cs`，未部署、未实机验证**。M1-B（存档系统）尚未开始。
 
 ## M0 包含什么
 
@@ -8,7 +8,7 @@
 - `manifest.xml`：模组 ID `plot_expansion`、程序集 `PlotExpansion.dll`、游戏版本 `1.0.1`（本机 1.0.1.5）。
 - F9 调试面板：`DebugPanel.cs`（3 个只读/测试按钮，不修改任何游戏数据）。
 - 构建后自动把 DLL 与 `manifest.xml` 复制到 `<游戏安装目录>\Mods\PlotExpansion\`。
-- **不包含**任何伦警官剧情、顾客、对话、存档字段或交易逻辑（M1 起再加）。
+- 当前入口与部署形态**不包含**任何伦警官剧情、顾客、对话、存档读写或交易逻辑；`Core/` 下的 M1-A rev2 规则内核尚未接入入口。M1-B / M1-C 及后续阶段再加。
 
 ## 构建
 

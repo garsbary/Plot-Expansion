@@ -7,7 +7,8 @@ namespace PlotExpansion
     /// Plot Expansion 模组入口。
     /// M1-C-1：F9 调试面板为 M1 版（状态 / 修改 / 存档 / 测试四类，接入状态服务）；先创建状态服务再注册面板；
     /// 仅订阅 OnGameLoadedNormal / OnNewGameStarted 两个生命周期钩子；OnDisable 先 Shutdown、再退订、最后卸载面板；
-    /// 不订阅夜切钩子、不启用自动保存、不实现顾客/对话/剧情。
+    /// 按审查修订 R5 持有默认关闭的 <see cref="TestModeGate"/>：仅内存、不持久化，每次 OnEnable 重新创建为未启用；
+    /// 强制重置由服务复核门禁，坏档注入委托独立复核门禁与唯一固定载荷；不订阅夜切钩子、不启用自动保存。
     /// </summary>
     public sealed class Main : IMod
     {
@@ -23,6 +24,7 @@ namespace PlotExpansion
         private DebugPanel debugPanel;
         private ModHelperSaveBackend saveBackend;
         private LunStateService stateService;
+        private TestModeGate testModeGate;
         private bool hooksSubscribed;
 
         /// <summary>加载器在主菜单阶段调用：只保存清单与日志器，不碰游戏状态。</summary>
@@ -32,8 +34,8 @@ namespace PlotExpansion
             Manifest = manifest;
             Log = new ModLog(manifest);
 
-            Log.Log("Init：Plot Expansion v" + manifest.ModVersion + "（M1-C 调试面板与受控强制重置；M1-C-1 已实现，尚未验收、尚未实机验证）");
-            Log.Log("Init：本阶段不含顾客/对话/剧情，不订阅夜切钩子、不启用自动保存；写入仅到当前存档对象内存 modData，磁盘落盘由游戏保存流程负责。");
+            Log.Log("Init：Plot Expansion v" + manifest.ModVersion + "（M1-C 调试面板、受控强制重置与测试模式门禁；M1-C-1 已实现，尚未验收、尚未实机验证）");
+            Log.Log("Init：本阶段不含顾客/对话/剧情，不订阅夜切钩子、不启用自动保存；写入仅到当前存档对象内存 modData，磁盘落盘由游戏保存流程负责；测试模式默认关闭（仅内存、不持久化）。");
         }
 
         /// <summary>启用模组：先创建状态服务，再创建并注册 F9 调试面板（失败则其内部不注册任何按钮），最后订阅两个生命周期钩子。</summary>
@@ -78,6 +80,7 @@ namespace PlotExpansion
             UnsubscribeLifecycleHooks();
             stateService = null;
             saveBackend = null;
+            testModeGate = null;
 
             if (debugPanel != null)
             {
@@ -85,7 +88,7 @@ namespace PlotExpansion
                 debugPanel = null;
             }
 
-            Log.Log("OnDisable：顺序为 Shutdown（令牌失效、内存清空、未写入存档）→ 退订 OnGameLoadedNormal / OnNewGameStarted（不订阅夜切钩子）→ 卸载 F9 面板；未写入存档（OnDisable 不自动保存）。");
+            Log.Log("OnDisable：顺序为 Shutdown（令牌失效、测试模式关闭、内存清空、未写入存档）→ 退订 OnGameLoadedNormal / OnNewGameStarted（不订阅夜切钩子）→ 卸载 F9 面板；未写入存档（OnDisable 不自动保存）。");
         }
 
         private void EnsureStateService()
@@ -96,6 +99,7 @@ namespace PlotExpansion
             }
 
             saveBackend = new ModHelperSaveBackend();
+            testModeGate = new TestModeGate();
             stateService = new LunStateService(
                 saveBackend,
                 GetStoreOrNull,
@@ -103,9 +107,11 @@ namespace PlotExpansion
                 GetSlotId,
                 message => Log.Log(message),
                 message => Log.Warning(message),
-                message => Log.Error(message));
+                message => Log.Error(message),
+                testModeGate);
 
-            Log.Log("OnEnable：状态服务已创建（命名空间=" + LunStateService.ModDataNamespace + "，键=" + LunStateService.StateKey + "）；仅写当前存档对象内存，不自动保存。");
+            Log.Log("OnEnable：状态服务已创建（命名空间=" + LunStateService.ModDataNamespace + "，键=" + LunStateService.StateKey
+                + "）；仅写当前存档对象内存，不自动保存；测试模式门禁默认关闭（IsEnabled=" + testModeGate.IsEnabled + "，仅内存、不持久化）。");
         }
 
         private void SubscribeLifecycleHooks()
@@ -180,8 +186,12 @@ namespace PlotExpansion
         }
 
         /// <summary>
-        /// 仅供 F9 测试分类“注入坏档并重新读取”使用的受控测试写入委托：先确认当前存在存档对象
-        /// （PlayerStore.HasInstance，避免懒创建），再经同一 ModHelperSaveBackend 写固定非法测试载荷到当前存档对象内存 modData；
+        /// 仅供 F9 测试分类“注入坏档并重新读取”使用的受控测试写入委托（审查修订 R5：独立复核门禁，不信任调用方）：
+        /// 1) 服务/门禁必须存在且服务活动；2) 当前存在存档对象（PlayerStore.HasInstance，避免懒创建）且后端可用；
+        /// 3) 当前存在有效会话令牌；4) 门禁必须已人工显式启用且绑定的 store/runID/slotId/令牌引用与代次完全一致；
+        /// 5) 载荷必须逐字符等于唯一批准固定非法载荷 <see cref="TestModeGate.ApprovedBadPayload"/>（拒绝任意原始字符串）；
+        /// 6) 仅 Loaded 状态允许注入。
+        /// 任一不满足都直接拒绝且不调用后端 Set；全部通过后经同一 ModHelperSaveBackend 写固定载荷到当前存档对象内存 modData，
         /// 不修改服务内存状态、不写磁盘；随后由 F9 立即调用服务正式 OnGameLoadedNormal() 走读取/锁定路径。
         /// 不接受任意命名空间/键参数，不向其他调用方暴露。
         /// </summary>
@@ -190,6 +200,13 @@ namespace PlotExpansion
             error = null;
             try
             {
+                if (stateService == null || testModeGate == null || !stateService.IsActive)
+                {
+                    error = "状态服务或测试模式门禁不可用（服务尚未创建或已停用）";
+                    Log.Warning("F9 测试注入被拒绝：" + error + "；未写入任何数据、未调用后端 Set。");
+                    return false;
+                }
+
                 if (!PlayerStore.HasInstance)
                 {
                     error = "当前没有存档对象（PlayerStore 实例不存在）";
@@ -202,8 +219,34 @@ namespace PlotExpansion
                     return false;
                 }
 
-                saveBackend.Set(LunStateService.ModDataNamespace, LunStateService.StateKey, raw);
-                Log.Warning("F9 测试注入：已向当前存档对象内存 modData 写入固定非法坏档载荷（仅限测试存档副本；仅写内存、未落盘），随后将重新读取进入坏档锁定路径。");
+                object store = PlayerStore.Instance;
+                SaveSessionToken token = stateService.CurrentToken;
+                if (store == null || token == null)
+                {
+                    error = "当前无有效会话令牌（请先进入存档）";
+                    Log.Warning("F9 测试注入被拒绝：" + error + "；未写入任何数据、未调用后端 Set。");
+                    return false;
+                }
+
+                string runId = GetRunId(store);
+                int slotId = GetSlotId(store);
+                string gateError;
+                if (!testModeGate.TryAuthorizeTestWrite(store, runId, slotId, token, raw, out gateError))
+                {
+                    error = gateError;
+                    Log.Warning("F9 测试注入被拒绝（门禁/固定载荷校验失败）：" + gateError + "；未写入任何数据、未调用后端 Set。");
+                    return false;
+                }
+
+                if (stateService.Status != LunStateLoadStatus.Loaded)
+                {
+                    error = "当前状态为 " + stateService.Status + "（仅 Loaded 状态允许注入坏档）";
+                    Log.Warning("F9 测试注入被拒绝：" + error + "；未写入任何数据、未调用后端 Set。");
+                    return false;
+                }
+
+                saveBackend.Set(LunStateService.ModDataNamespace, LunStateService.StateKey, TestModeGate.ApprovedBadPayload);
+                Log.Warning("F9 测试注入：测试模式门禁校验通过，已向当前存档对象内存 modData 写入固定非法坏档载荷（仅限独立测试存档副本；仅写内存、未落盘），随后将重新读取进入坏档锁定路径并自动关闭测试模式。");
                 return true;
             }
             catch (Exception ex)

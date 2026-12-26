@@ -34,6 +34,7 @@
     <Compile Include="..\..\src\PlotExpansion\Core\LunStateCodec.cs" Link="Core\LunStateCodec.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\SaveSessionGuard.cs" Link="Core\SaveSessionGuard.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\PanelActionConfirm.cs" Link="Core\PanelActionConfirm.cs" />
+    <Compile Include="..\..\src\PlotExpansion\Core\TestModeGate.cs" Link="Core\TestModeGate.cs" />
     <Compile Include="..\..\src\PlotExpansion\LunStateService.cs" Link="LunStateService.cs" />
   </ItemGroup>
 

@@ -1,5 +1,5 @@
 Plot Expansion · M1-A rev2 + M1-B-1/2/3 + M1-C-1 离线单元测试（规则 + JSON 编解码 + 会话守卫 + 状态服务 + 强制重置 + 确认状态机 + 内存重读语义）
-被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、Core/PanelActionConfirm.cs、LunStateService.cs
+被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、Core/PanelActionConfirm.cs、Core/TestModeGate.cs、LunStateService.cs
 测试工程：tests/PlotExpansion.Tests（net10.0，不依赖游戏运行，不读写存档；仅引游戏自带 Newtonsoft.Json.dll 到测试 bin）
 格式：[PASS/FAIL] 场景（输入） | 期望=... 实际=...
 
@@ -1328,6 +1328,49 @@ Plot Expansion · M1-A rev2 + M1-B-1/2/3 + M1-C-1 离线单元测试（规则 + 
 [PASS] S-105c null 令牌调用 TryCopyState/TryMutate/TrySave/TryForceReset 全部 false、错误含“令牌” | 期望=False|False|False|False|True|True|True|True 实际=False|False|False|False|True|True|True|True
 [PASS] S-105c null 令牌调用：无写入/无读取、状态/Dirty/令牌未变、空输出 | 期望=0|0|0|True|True|7|True|ValueString|False|True|True 实际=0|0|0|True|True|7|True|ValueString|False|True|True
 
+── 26. 测试模式门禁 TestModeGate（R5：默认关闭、显式启用、会话绑定失效、固定载荷限制、写入路径复核） ──
+[PASS] S-110 新门禁默认关闭：IsEnabled=false、BoundSlotId=0、BoundRunId 空、BoundGeneration=0、EnableCount=0 | 期望=False|0|True|0|0 实际=False|0|True|0|0
+[PASS] S-110 默认关闭 TryAuthorize=false、原因含“测试模式未启用” | 期望=False|True 实际=False|True
+[PASS] S-110 默认关闭 TryAuthorizeTestWrite（固定载荷）同样拒绝、原因含“测试模式未启用” | 期望=False|True 实际=False|True
+[PASS] S-110 TryEnable 目标无效（store=null / token=null）拒绝且保持关闭 | 期望=False|False|False|0 实际=False|False|False|0
+[PASS] S-110 Disable 对未启用门禁幂等且不抛异常 | 期望=False|0 实际=False|0
+[PASS] S-111 批准载荷逐字符等于固定非法 JSON（D-C-7） | 期望=True|{"schema":1,"favor":-1} 实际=True|{"schema":1,"favor":-1}
+[PASS] S-111 IsApprovedPayload：唯一批准常量=true | 期望=True 实际=True
+[PASS] S-111 IsApprovedPayload 拒绝 null/空串/空白/其他合法 JSON/前后缀/改序/换行/追加等任意变体 | 期望=True 实际=True
+[PASS] S-112 TryEnable 身份不一致（store 引用/runID/slotId）全部拒绝、原因含“启用目标无效”、保持关闭 | 期望=False|False|False|False|True 实际=False|False|False|False|True
+[PASS] S-112 显式启用成功：IsEnabled=true、绑定 slotId/runID/代次、EnableCount=1、error=null | 期望=True|True|3|run-e|4|1|True 实际=True|True|3|run-e|4|1|True
+[PASS] S-112 启用后 TryAuthorize 与固定载荷 TryAuthorizeTestWrite 均通过（error=null） | 期望=True|True|True|True 实际=True|True|True|True
+[PASS] S-113 启用后任意载荷（其他 JSON/空串/null）经 TryAuthorizeTestWrite 一律拒绝并给出固定载荷错误 | 期望=False|False|False|True 实际=False|False|False|True
+[PASS] S-113 载荷拒绝不关闭门禁，随后批准载荷仍可通过 | 期望=True|True 实际=True|True
+[PASS] S-114 store 引用变化：拒绝、原因含“测试模式已失效”、门禁自动关闭 | 期望=False|True|False 实际=False|True|False
+[PASS] S-114 runID 变化：拒绝、原因含“测试模式已失效”、门禁自动关闭 | 期望=False|True|False 实际=False|True|False
+[PASS] S-114 slotId 变化：拒绝、原因含“测试模式已失效”、门禁自动关闭 | 期望=False|True|False 实际=False|True|False
+[PASS] S-114 令牌代次变化：拒绝、原因含“测试模式已失效”、门禁自动关闭 | 期望=False|True|False 实际=False|True|False
+[PASS] S-114 同字段不同令牌引用（非启用时当前令牌）：拒绝、含“测试模式已失效”、自动关闭 | 期望=False|True|False 实际=False|True|False
+[PASS] S-114 令牌为 null：拒绝、含“测试模式已失效”、自动关闭 | 期望=False|True|False 实际=False|True|False
+[PASS] S-114 存档对象为 null：拒绝、含“测试模式已失效”、自动关闭 | 期望=False|True|False 实际=False|True|False
+[PASS] S-115 服务门禁默认关闭：ctx.Gate.IsEnabled=false、IsTestModeEnabled(token)=false | 期望=False|False 实际=False|False
+[PASS] S-115 默认关闭强制重置拒绝：false、错误含“测试模式未启用”、replacedRaw=null | 期望=False|True|True 实际=False|True|True
+[PASS] S-115 拒绝路径零后端调用（Set=0/Get=0/Has=0） | 期望=0|0|0 实际=0|0|0
+[PASS] S-115 拒绝后状态/原文/Presence/Dirty/LoadError/令牌/门禁全部不变 | 期望=True|Loaded|13|True|ValueString|False|True|True|False 实际=True|Loaded|13|True|ValueString|False|True|True|False
+[PASS] S-116 BadLocked 默认关闭同样拒绝：false、含“测试模式未启用”、replacedRaw=null、Set/Get/Has=0 | 期望=False|True|True|0|0|0 实际=False|True|True|0|0|0
+[PASS] S-116 拒绝后仍 BadLocked、无 state、原文保留、LoadError/Dirty/令牌不变、门禁关闭 | 期望=BadLocked|True|True|ValueString|True|False|True|False 实际=BadLocked|True|True|ValueString|True|False|True|False
+[PASS] S-117 未读档/无令牌 TryEnableTestMode 拒绝（false、错误含“令牌”、门禁保持关闭） | 期望=False|True|False 实际=False|True|False
+[PASS] S-117 过期令牌 TryEnableTestMode 拒绝（含“会话令牌无效”、门禁保持关闭） | 期望=False|True|False 实际=False|True|False
+[PASS] S-117 Loaded 显式启用成功：IsTestModeEnabled(token2)=true、门禁绑定该令牌、IsTestModeEnabled(旧令牌)=false | 期望=True|True|True|True|False 实际=True|True|True|True|False
+[PASS] S-117 显式启用后强制重置成功（Set=2、replacedRaw=seedJson、默认 JSON、新令牌有效、旧令牌失效） | 期望=True|True|True|2|True|Loaded|True|ValueString|False|False|True 实际=True|True|True|2|True|Loaded|True|ValueString|False|False|True
+[PASS] S-117 重置成功换发令牌后门禁自动关闭：ctx.Gate.IsEnabled=false、IsTestModeEnabled(新令牌)=false | 期望=False|False 实际=False|False
+[PASS] S-117 重新显式启用（新令牌）后再次重置成功（初始 enableOk、Set=2、再次自动关闭） | 期望=True|True|True|2|False 实际=True|True|True|2|False
+[PASS] S-118 BadLocked 显式启用成功且重置成功（Loaded、replacedRaw=坏原文、Set=2、门禁自动关闭） | 期望=True|True|True|True|Loaded|True|2|False 实际=True|True|True|True|Loaded|True|2|False
+[PASS] S-118 Shutdown 后 TryEnableTestMode 拒绝（含“服务已停用”、零后端调用、门禁关闭） | 期望=False|True|0|0|0|False 实际=False|True|0|0|0|False
+[PASS] S-119 重新读取（OnGameLoadedNormal）自动关闭门禁：门禁 false、IsTestModeEnabled(新令牌)=false | 期望=False|False 实际=False|False
+[PASS] S-119 重新读取后未重新启用即重置：拒绝含“测试模式未启用”、Set=0、状态仍为原 seed | 期望=False|True|0|True 实际=False|True|0|True
+[PASS] S-119 新游戏（OnNewGameStarted）自动关闭门禁且 IsTestModeEnabled=false | 期望=False|False 实际=False|False
+[PASS] S-119 手动关闭：首次返回 true、再次 false；之后重置拒绝含“测试模式未启用”、Set=0、令牌未变 | 期望=True|False|False|True|0|True 实际=True|False|False|True|0|True
+[PASS] S-119 Shutdown 自动关闭门禁（Context.Gate.IsEnabled=false） | 期望=False 实际=False
+[PASS] S-120 门禁被关闭后 TryForceReset 拒绝：false、含“测试模式未启用”、Set/Get/Has=0、字段不变 | 期望=False|True|0|0|0|True|Loaded|False 实际=False|True|0|0|0|True|Loaded|False
+[PASS] S-121 LunStateService 缺少 TestModeGate（null）构造抛出 ArgumentNullException（fail-closed） | 期望=True 实际=True
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-总计：PASS 1120 / FAIL 0
+总计：PASS 1161 / FAIL 0
 结果：全部通过（退出码 0）

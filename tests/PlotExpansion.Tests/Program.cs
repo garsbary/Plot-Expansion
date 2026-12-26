@@ -29,7 +29,7 @@ namespace PlotExpansion.Tests
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
             Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1/2/3 + M1-C-1 离线单元测试（规则 + JSON 编解码 + 会话守卫 + 状态服务 + 强制重置 + 确认状态机 + 内存重读语义）");
-            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、Core/PanelActionConfirm.cs、LunStateService.cs");
+            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、Core/PanelActionConfirm.cs、Core/TestModeGate.cs、LunStateService.cs");
             Console.WriteLine("测试工程：tests/PlotExpansion.Tests（net10.0，不依赖游戏运行，不读写存档；仅引游戏自带 Newtonsoft.Json.dll 到测试 bin）");
             Console.WriteLine("格式：[PASS/FAIL] 场景（输入） | 期望=... 实际=...");
             Console.WriteLine();
@@ -67,6 +67,7 @@ namespace PlotExpansion.Tests
             TestServiceForceReset();
             TestPanelActionConfirmState();
             TestDirtyRereadMemorySemantics();
+            TestTestModeGate();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -2175,6 +2176,7 @@ namespace PlotExpansion.Tests
         private sealed class ServiceContext
         {
             public readonly FakeSaveBackend Backend = new FakeSaveBackend();
+            public readonly TestModeGate Gate = new TestModeGate();
             public GuardFakeStore Store;
             public readonly List<string> Infos = new List<string>();
             public readonly List<string> Warnings = new List<string>();
@@ -2189,7 +2191,8 @@ namespace PlotExpansion.Tests
                     s => ((GuardFakeStore)s).SlotId,
                     Infos.Add,
                     Warnings.Add,
-                    Errors.Add);
+                    Errors.Add,
+                    Gate);
             }
 
             public string AllLogs()
@@ -2470,7 +2473,8 @@ namespace PlotExpansion.Tests
                 s => ((GuardFakeStore)s).SlotId,
                 ctx.Infos.Add,
                 ctx.Warnings.Add,
-                ctx.Errors.Add);
+                ctx.Errors.Add,
+                ctx.Gate);
             svcReload.OnGameLoadedNormal();
             Check("S-15 新服务实例读回刚写入的 JSON（favor=60、Loaded、非脏）", "Loaded|60|False", svcReload.Status + "|" + ReadServiceState(svcReload).Favor + "|" + svcReload.IsDirty);
             Check("S-15 新服务实例签发新令牌且不与旧服务令牌互通", "True|True", (svcReload.CurrentToken != null) + "|" + (!ReferenceEquals(svcReload.CurrentToken, token)));
@@ -3016,6 +3020,19 @@ namespace PlotExpansion.Tests
             return ctx;
         }
 
+        /// <summary>
+        /// 测试夹具辅助（R5）：在具体用例中显式启用测试模式（默认关闭），供既有 TryForceReset 成功/失败路径用例
+        /// 通过门禁到达其原本要验证的业务分支；门禁本身（默认关闭拒绝、绑定失败拒绝、固定载荷限制）由第 26 组独立覆盖。
+        /// </summary>
+        private static void EnableTestModeForFixture(LunStateService svc)
+        {
+            string error;
+            if (!svc.TryEnableTestMode(svc.CurrentToken, out error))
+            {
+                throw new InvalidOperationException("测试夹具启用测试模式失败：" + error);
+            }
+        }
+
         private static string SerializeOrNull(LunState state)
         {
             string json;
@@ -3122,6 +3139,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken oldToken = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 Check("S-70 重置前：Loaded、ValueString、RawText=seedJson、Dirty=false", "Loaded|ValueString|True|False",
                     svc.Status + "|" + svc.RawTextPresence + "|" + (svc.RawText == seedJson) + "|" + svc.IsDirty);
 
@@ -3183,6 +3201,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken oldToken = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 Check("S-71 初始为 BadLocked/ValueString/原 LoadError 非空", "BadLocked|ValueString|True|True",
                     svc.Status + "|" + svc.RawTextPresence + "|" + string.Equals(svc.RawText, badJson, StringComparison.Ordinal) + "|" + (!string.IsNullOrEmpty(svc.LoadError)));
 
@@ -3230,6 +3249,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken token0 = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 string mutateErr;
                 bool mutated = svc.TryMutate(token0, s => { s.Favor = 77; s.Exposure = 3.5; }, out mutateErr);
                 Check("S-72 准备：TryMutate 成功、Dirty=true、RawText 仍为存储原文", "True|True|True",
@@ -3287,6 +3307,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc2 = ctx2.CreateService();
                 svc2.OnGameLoadedNormal();
                 SaveSessionToken token = svc2.CurrentToken;
+                EnableTestModeForFixture(svc2);
                 FieldInfo statusField = typeof(LunStateService).GetField("status", BindingFlags.NonPublic | BindingFlags.Instance);
                 statusField.SetValue(svc2, LunStateLoadStatus.NotLoaded);
                 ctx2.Backend.ResetCalls();
@@ -3307,6 +3328,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken oldToken = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 svc.Shutdown();
                 ctx.Backend.ResetCalls();
                 string replacedRaw;
@@ -3332,6 +3354,7 @@ namespace PlotExpansion.Tests
                 SaveSessionToken token1 = svc.CurrentToken;
                 svc.OnGameLoadedNormal();
                 SaveSessionToken token2 = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 Check("S-75 准备：两次读档令牌换代、token1 已过期", "True|True|True",
                     (token2 != null && token2.Generation > token1.Generation) + "|" + (!svc.IsTokenCurrent(token1)) + "|" + svc.IsTokenCurrent(token2));
 
@@ -3374,6 +3397,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc1 = ctx1.CreateService();
                 svc1.OnNewGameStarted("new-game");
                 SaveSessionToken tokenEmpty = svc1.CurrentToken;
+                EnableTestModeForFixture(svc1);
                 Check("S-76 准备：新游戏空 runID 会话（Loaded、令牌 RunId 为空）", "True|Loaded|True",
                     (tokenEmpty != null) + "|" + svc1.Status + "|" + (tokenEmpty != null && tokenEmpty.RunId.Length == 0));
                 ctx1.Backend.ResetCalls();
@@ -3390,6 +3414,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc2 = ctx2.CreateService();
                 svc2.OnNewGameStarted("new-game-2");
                 SaveSessionToken tokenOldEmpty = svc2.CurrentToken;
+                EnableTestModeForFixture(svc2);
                 ctx2.Store.RunId = "run-generated";
                 ctx2.Backend.ResetCalls();
                 string replaced2;
@@ -3402,6 +3427,7 @@ namespace PlotExpansion.Tests
                     svc2.CurrentToken.RunId + "|" + (svc2.CurrentToken.Generation > tokenOldEmpty.Generation) + "|" + svc2.IsTokenCurrent(tokenOldEmpty) + "|" + svc2.IsTokenCurrent(svc2.CurrentToken));
                 string replaced3;
                 string error3;
+                EnableTestModeForFixture(svc2);
                 bool ok3 = svc2.TryForceReset(svc2.CurrentToken, out replaced3, out error3);
                 Check("S-76 刷新后的 CurrentToken 重试成功（Set=2、Status=Loaded）", "True|True|2|Loaded",
                     ok3 + "|" + (error3 == null) + "|" + ctx2.Backend.SetCalls + "|" + svc2.Status);
@@ -3415,6 +3441,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken token = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 ctx.Backend.ResetCalls();
                 string replacedRaw;
                 string error;
@@ -3439,6 +3466,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken token = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 ctx.Backend.ResetCalls();
                 ctx.Backend.ThrowOnSetKeys.Add(ns + ":" + snapshotKey);
                 string replacedRaw;
@@ -3464,6 +3492,7 @@ namespace PlotExpansion.Tests
                 string loadErrU = svcU.LoadError;
                 ctxU.Backend.ThrowOnHas = false;
                 SaveSessionToken tokenU = svcU.CurrentToken;
+                EnableTestModeForFixture(svcU);
                 ctxU.Backend.ResetCalls();
                 ctxU.Backend.ThrowOnSetKeys.Add(ns + ":" + snapshotKey);
                 string replacedU;
@@ -3482,6 +3511,7 @@ namespace PlotExpansion.Tests
                 svcV.OnGameLoadedNormal();
                 string loadErrV = svcV.LoadError;
                 SaveSessionToken tokenV = svcV.CurrentToken;
+                EnableTestModeForFixture(svcV);
                 ctxV.Backend.ResetCalls();
                 ctxV.Backend.ThrowOnSetKeys.Add(ns + ":" + snapshotKey);
                 string replacedV;
@@ -3501,6 +3531,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken token = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 ctx.Backend.ResetCalls();
                 ctx.Backend.ThrowOnGetKeys.Add(ns + ":" + snapshotKey);
                 string replacedRaw;
@@ -3519,6 +3550,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc2 = ctx2.CreateService();
                 svc2.OnGameLoadedNormal();
                 SaveSessionToken token2 = svc2.CurrentToken;
+                EnableTestModeForFixture(svc2);
                 ctx2.Backend.ResetCalls();
                 ctx2.Backend.GetOverrides[ns + ":" + snapshotKey] = "tampered-payload";
                 string replaced2;
@@ -3540,6 +3572,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken token = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 ctx.Backend.ResetCalls();
                 ctx.Backend.ThrowOnSetKeys.Add(ns + ":" + stateKey);
                 string replacedRaw;
@@ -3565,6 +3598,7 @@ namespace PlotExpansion.Tests
                 svcB.OnGameLoadedNormal();
                 string loadErrB = svcB.LoadError;
                 SaveSessionToken tokenB = svcB.CurrentToken;
+                EnableTestModeForFixture(svcB);
                 ctxB.Backend.ResetCalls();
                 ctxB.Backend.ThrowOnSetKeys.Add(ns + ":" + stateKey);
                 string replacedB;
@@ -3586,6 +3620,7 @@ namespace PlotExpansion.Tests
                 Check("S-81 准备：无键读档→Loaded、RawText=null、Presence=KeyAbsent、Dirty=false", "Loaded|True|KeyAbsent|False",
                     svc.Status + "|" + (svc.RawText == null) + "|" + svc.RawTextPresence + "|" + svc.IsDirty);
                 SaveSessionToken oldToken = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 ctx.Backend.ResetCalls();
                 string replacedRaw;
                 string error;
@@ -3612,6 +3647,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken token0 = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 string replacedRaw;
                 string error;
                 bool ok = svc.TryForceReset(token0, out replacedRaw, out error);
@@ -3665,6 +3701,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken token0 = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 string replacedRaw;
                 string error;
                 svc.TryForceReset(token0, out replacedRaw, out error);
@@ -3698,6 +3735,7 @@ namespace PlotExpansion.Tests
                 LunStateService svcFail = ctxFail.CreateService();
                 svcFail.OnGameLoadedNormal();
                 SaveSessionToken tokenF = svcFail.CurrentToken;
+                EnableTestModeForFixture(svcFail);
                 ctxFail.Backend.ThrowOnSetKeys.Add(ns + ":" + snapshotKey);
                 string replacedF;
                 string errorF;
@@ -3714,6 +3752,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken token0 = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 string replaced0;
                 string error0;
                 bool ok0 = svc.TryForceReset(token0, out replaced0, out error0);
@@ -3737,6 +3776,7 @@ namespace PlotExpansion.Tests
                 svc.TryCopyState(token1, out dirtyCopy, out copyErr);
                 string expectedSecondMemoryJson = SerializeOrNull(dirtyCopy);
 
+                EnableTestModeForFixture(svc);
                 ctx.Backend.ResetCalls();
                 string replaced1;
                 string error1;
@@ -3764,6 +3804,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken token = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 ctx.Backend.ResetCalls();
                 string replacedRaw;
                 string error;
@@ -3817,6 +3858,7 @@ namespace PlotExpansion.Tests
                 svcA.OnGameLoadedNormal();
                 ctxA.Backend.ThrowOnHas = false;
                 SaveSessionToken tokenA = svcA.CurrentToken;
+                EnableTestModeForFixture(svcA);
                 Check("S-86a 重试前：仍 BadLocked、RawText=null、Presence=Unknown、原 LoadError 非空", "BadLocked|True|Unknown|True",
                     svcA.Status + "|" + (svcA.RawText == null) + "|" + svcA.RawTextPresence + "|" + (!string.IsNullOrEmpty(svcA.LoadError)));
                 ctxA.Backend.ResetCalls();
@@ -3839,6 +3881,7 @@ namespace PlotExpansion.Tests
                 svcB.OnGameLoadedNormal();
                 ctxB.Backend.ThrowOnHas = false;
                 SaveSessionToken tokenB = svcB.CurrentToken;
+                EnableTestModeForFixture(svcB);
                 ctxB.Backend.ResetCalls();
                 string replacedB;
                 string errorB;
@@ -3859,6 +3902,7 @@ namespace PlotExpansion.Tests
                     svcC.Status + "|" + (svcC.RawText == null) + "|" + svcC.RawTextPresence + "|" + ctxC.Backend.MemoryHas(ns, stateKey));
                 ctxC.Backend.ThrowOnGet = false;
                 SaveSessionToken tokenC = svcC.CurrentToken;
+                EnableTestModeForFixture(svcC);
                 ctxC.Backend.ResetCalls();
                 string replacedC;
                 string errorC;
@@ -3877,6 +3921,7 @@ namespace PlotExpansion.Tests
                 svcD.OnGameLoadedNormal();
                 ctxD.Backend.ThrowOnGet = false;
                 SaveSessionToken tokenD = svcD.CurrentToken;
+                EnableTestModeForFixture(svcD);
                 ctxD.Backend.ResetCalls();
                 string replacedD;
                 string errorD;
@@ -3897,6 +3942,7 @@ namespace PlotExpansion.Tests
                 svcA.OnGameLoadedNormal();
                 string loadErrA = svcA.LoadError;
                 SaveSessionToken tokenA = svcA.CurrentToken;
+                EnableTestModeForFixture(svcA);
                 ctxA.Backend.ResetCalls();
                 string replacedA;
                 string errorA;
@@ -3916,6 +3962,7 @@ namespace PlotExpansion.Tests
                 svcB.OnGameLoadedNormal();
                 string loadErrB = svcB.LoadError;
                 SaveSessionToken tokenB = svcB.CurrentToken;
+                EnableTestModeForFixture(svcB);
                 ctxB.Backend.ResetCalls();
                 string replacedB;
                 string errorB;
@@ -3935,6 +3982,7 @@ namespace PlotExpansion.Tests
                 ctxC.Backend.ThrowOnHas = false;
                 ctxC.Backend.ThrowOnGet = true;
                 SaveSessionToken tokenC = svcC.CurrentToken;
+                EnableTestModeForFixture(svcC);
                 ctxC.Backend.ResetCalls();
                 string replacedC;
                 string errorC;
@@ -3953,6 +4001,7 @@ namespace PlotExpansion.Tests
                 ServiceContext ctxAbsent = NewContext("run-88a", 1);
                 LunStateService svcAbsent = ctxAbsent.CreateService();
                 svcAbsent.OnGameLoadedNormal();
+                EnableTestModeForFixture(svcAbsent);
                 ctxAbsent.Backend.ResetCalls();
                 string tmp;
                 string errTmp;
@@ -3964,6 +4013,7 @@ namespace PlotExpansion.Tests
                 ctxNull.Backend.Seed(ns, stateKey, null);
                 LunStateService svcNull = ctxNull.CreateService();
                 svcNull.OnGameLoadedNormal();
+                EnableTestModeForFixture(svcNull);
                 ctxNull.Backend.ResetCalls();
                 bool okNull = svcNull.TryForceReset(svcNull.CurrentToken, out tmp, out errTmp);
                 string pNull = SnapshotFrom(ctxNull);
@@ -3973,6 +4023,7 @@ namespace PlotExpansion.Tests
                 ctxNonEmpty.Backend.Seed(ns, stateKey, badJson);
                 LunStateService svcNonEmpty = ctxNonEmpty.CreateService();
                 svcNonEmpty.OnGameLoadedNormal();
+                EnableTestModeForFixture(svcNonEmpty);
                 ctxNonEmpty.Backend.ResetCalls();
                 bool okNonEmpty = svcNonEmpty.TryForceReset(svcNonEmpty.CurrentToken, out tmp, out errTmp);
                 string pNonEmpty = SnapshotFrom(ctxNonEmpty);
@@ -3982,6 +4033,7 @@ namespace PlotExpansion.Tests
                 ctxEmpty.Backend.Seed(ns, stateKey, "");
                 LunStateService svcEmpty = ctxEmpty.CreateService();
                 svcEmpty.OnGameLoadedNormal();
+                EnableTestModeForFixture(svcEmpty);
                 ctxEmpty.Backend.ResetCalls();
                 bool okEmpty = svcEmpty.TryForceReset(svcEmpty.CurrentToken, out tmp, out errTmp);
                 string pEmpty = SnapshotFrom(ctxEmpty);
@@ -3993,6 +4045,7 @@ namespace PlotExpansion.Tests
                 LunStateService svcDirty = ctxDirty.CreateService();
                 svcDirty.OnGameLoadedNormal();
                 SaveSessionToken tokenDirty = svcDirty.CurrentToken;
+                EnableTestModeForFixture(svcDirty);
                 svcDirty.TryMutate(tokenDirty, s => s.Favor = 88, out errTmp);
                 LunState dirtyCopy;
                 svcDirty.TryCopyState(tokenDirty, out dirtyCopy, out errTmp);
@@ -4039,6 +4092,7 @@ namespace PlotExpansion.Tests
                 LunStateService svc = ctx.CreateService();
                 svc.OnGameLoadedNormal();
                 SaveSessionToken token = svc.CurrentToken;
+                EnableTestModeForFixture(svc);
                 string mutateErr;
                 bool mutated = svc.TryMutate(token, s => s.Favor = 66, out mutateErr);
                 FieldInfo stateField = typeof(LunStateService).GetField("state", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -4521,6 +4575,388 @@ namespace PlotExpansion.Tests
                     + "|" + (copyNull == null) + "|" + (resetRaw == null) + "|" + (readOk ? stateAfter.Favor : -1)
                     + "|" + (svcC.RawText == seedJson) + "|" + svcC.RawTextPresence + "|" + svcC.IsDirty
                     + "|" + ReferenceEquals(svcC.CurrentToken, tokenC) + "|" + svcC.IsTokenCurrent(tokenC));
+            }
+        }
+
+        private static void TestTestModeGate()
+        {
+            Section("26. 测试模式门禁 TestModeGate（R5：默认关闭、显式启用、会话绑定失效、固定载荷限制、写入路径复核）");
+
+            string ns = LunStateService.ModDataNamespace;
+            string stateKey = LunStateService.StateKey;
+
+            // S-110：门禁默认关闭（纯门禁）
+            {
+                TestModeGate gate = new TestModeGate();
+                object store = new object();
+                SaveSessionToken token = new SaveSessionToken(3, "run-g", 2, store);
+                Check("S-110 新门禁默认关闭：IsEnabled=false、BoundSlotId=0、BoundRunId 空、BoundGeneration=0、EnableCount=0", "False|0|True|0|0",
+                    gate.IsEnabled + "|" + gate.BoundSlotId + "|" + (gate.BoundRunId.Length == 0) + "|" + gate.BoundGeneration + "|" + gate.EnableCount);
+
+                string err;
+                bool auth = gate.TryAuthorize(store, "run-g", 2, token, out err);
+                Check("S-110 默认关闭 TryAuthorize=false、原因含“测试模式未启用”", "False|True",
+                    auth + "|" + (err != null && err.Contains("测试模式未启用")));
+                string errW;
+                bool writeAuth = gate.TryAuthorizeTestWrite(store, "run-g", 2, token, TestModeGate.ApprovedBadPayload, out errW);
+                Check("S-110 默认关闭 TryAuthorizeTestWrite（固定载荷）同样拒绝、原因含“测试模式未启用”", "False|True",
+                    writeAuth + "|" + (errW != null && errW.Contains("测试模式未启用")));
+
+                string err1;
+                string err2;
+                bool enableNullStore = gate.TryEnable(null, "run-g", 2, token, out err1);
+                bool enableNullToken = gate.TryEnable(store, "run-g", 2, null, out err2);
+                Check("S-110 TryEnable 目标无效（store=null / token=null）拒绝且保持关闭", "False|False|False|0",
+                    enableNullStore + "|" + enableNullToken + "|" + gate.IsEnabled + "|" + gate.EnableCount);
+
+                gate.Disable();
+                gate.Disable();
+                Check("S-110 Disable 对未启用门禁幂等且不抛异常", "False|0", gate.IsEnabled + "|" + gate.EnableCount);
+            }
+
+            // S-111：固定非法载荷限制（唯一批准常量）
+            {
+                Check("S-111 批准载荷逐字符等于固定非法 JSON（D-C-7）", "True|{\"schema\":1,\"favor\":-1}",
+                    (TestModeGate.ApprovedBadPayload == "{\"schema\":1,\"favor\":-1}") + "|" + TestModeGate.ApprovedBadPayload);
+                Check("S-111 IsApprovedPayload：唯一批准常量=true", true, TestModeGate.IsApprovedPayload(TestModeGate.ApprovedBadPayload));
+                string[] rejected = { null, "", " ", "{}", "{\"schema\":1,\"favor\":2}", "{\"schema\":1,\"favor\":-1} ", " {\"schema\":1,\"favor\":-1}",
+                    "{\"favor\":-1,\"schema\":1}", "{\"schema\":1,\"favor\":-1,\"addiction\":0}", "{\"schema\":1,\"favor\":-1}" + "\n", "{\"schema\":1,\"favor\":-1}x" };
+                bool allRejected = true;
+                for (int i = 0; i < rejected.Length; i++)
+                {
+                    if (TestModeGate.IsApprovedPayload(rejected[i]))
+                    {
+                        allRejected = false;
+                    }
+                }
+
+                Check("S-111 IsApprovedPayload 拒绝 null/空串/空白/其他合法 JSON/前后缀/改序/换行/追加等任意变体", true, allRejected);
+            }
+
+            // S-112：显式启用需要当前令牌与存档身份一致
+            {
+                TestModeGate gate = new TestModeGate();
+                object storeA = new object();
+                object storeB = new object();
+                SaveSessionToken token = new SaveSessionToken(4, "run-e", 3, storeA);
+                string err1;
+                string err2;
+                string err3;
+                bool eStore = gate.TryEnable(storeB, "run-e", 3, token, out err1);
+                bool eRun = gate.TryEnable(storeA, "run-other", 3, token, out err2);
+                bool eSlot = gate.TryEnable(storeA, "run-e", 4, token, out err3);
+                Check("S-112 TryEnable 身份不一致（store 引用/runID/slotId）全部拒绝、原因含“启用目标无效”、保持关闭", "False|False|False|False|True",
+                    eStore + "|" + eRun + "|" + eSlot + "|" + gate.IsEnabled + "|" + (err1 != null && err1.Contains("启用目标无效") && err2 != null && err2.Contains("启用目标无效") && err3 != null && err3.Contains("启用目标无效")));
+
+                string err;
+                bool enableOk = gate.TryEnable(storeA, "run-e", 3, token, out err);
+                Check("S-112 显式启用成功：IsEnabled=true、绑定 slotId/runID/代次、EnableCount=1、error=null", "True|True|3|run-e|4|1|True",
+                    enableOk + "|" + gate.IsEnabled + "|" + gate.BoundSlotId + "|" + gate.BoundRunId + "|" + gate.BoundGeneration + "|" + gate.EnableCount + "|" + (err == null));
+
+                string authErr;
+                bool authOk = gate.TryAuthorize(storeA, "run-e", 3, token, out authErr);
+                string writeErr;
+                bool writeOk = gate.TryAuthorizeTestWrite(storeA, "run-e", 3, token, TestModeGate.ApprovedBadPayload, out writeErr);
+                Check("S-112 启用后 TryAuthorize 与固定载荷 TryAuthorizeTestWrite 均通过（error=null）", "True|True|True|True",
+                    authOk + "|" + writeOk + "|" + (authErr == null) + "|" + (writeErr == null));
+            }
+
+            // S-113：启用后非固定载荷仍被拒绝且不关闭门禁
+            {
+                TestModeGate gate = new TestModeGate();
+                object store = new object();
+                SaveSessionToken token = new SaveSessionToken(5, "run-p", 1, store);
+                string err;
+                gate.TryEnable(store, "run-p", 1, token, out err);
+                string rejectErr;
+                bool bad1 = gate.TryAuthorizeTestWrite(store, "run-p", 1, token, "{\"schema\":1,\"favor\":2}", out rejectErr);
+                bool badErrOk = rejectErr != null && rejectErr.Contains("载荷被拒绝") && rejectErr.Contains("固定非法");
+                string rejectErr2;
+                bool bad2 = gate.TryAuthorizeTestWrite(store, "run-p", 1, token, "", out rejectErr2);
+                string rejectErr3;
+                bool bad3 = gate.TryAuthorizeTestWrite(store, "run-p", 1, token, null, out rejectErr3);
+                Check("S-113 启用后任意载荷（其他 JSON/空串/null）经 TryAuthorizeTestWrite 一律拒绝并给出固定载荷错误", "False|False|False|True",
+                    bad1 + "|" + bad2 + "|" + bad3 + "|" + badErrOk);
+                Check("S-113 载荷拒绝不关闭门禁，随后批准载荷仍可通过", "True|True",
+                    gate.IsEnabled + "|" + gate.TryAuthorizeTestWrite(store, "run-p", 1, token, TestModeGate.ApprovedBadPayload, out rejectErr));
+            }
+
+            // S-114：启用后任一绑定字段变化 → 自动失效并拒绝恢复
+            {
+                object storeA = new object();
+                object storeB = new object();
+                SaveSessionToken token = new SaveSessionToken(6, "run-s", 2, storeA);
+                TestModeGate gate = new TestModeGate();
+                string err;
+
+                gate.TryEnable(storeA, "run-s", 2, token, out err);
+                bool wrongStore = gate.TryAuthorize(storeB, "run-s", 2, token, out err);
+                string errStore = err;
+                Check("S-114 store 引用变化：拒绝、原因含“测试模式已失效”、门禁自动关闭", "False|True|False",
+                    wrongStore + "|" + (errStore != null && errStore.Contains("测试模式已失效")) + "|" + gate.IsEnabled);
+
+                gate.TryEnable(storeA, "run-s", 2, token, out err);
+                bool wrongRun = gate.TryAuthorize(storeA, "run-x", 2, token, out err);
+                Check("S-114 runID 变化：拒绝、原因含“测试模式已失效”、门禁自动关闭", "False|True|False",
+                    wrongRun + "|" + (err != null && err.Contains("测试模式已失效")) + "|" + gate.IsEnabled);
+
+                gate.TryEnable(storeA, "run-s", 2, token, out err);
+                bool wrongSlot = gate.TryAuthorize(storeA, "run-s", 9, token, out err);
+                Check("S-114 slotId 变化：拒绝、原因含“测试模式已失效”、门禁自动关闭", "False|True|False",
+                    wrongSlot + "|" + (err != null && err.Contains("测试模式已失效")) + "|" + gate.IsEnabled);
+
+                gate.TryEnable(storeA, "run-s", 2, token, out err);
+                SaveSessionToken forgedGen = new SaveSessionToken(token.Generation + 1, token.RunId, token.SlotId, token.Store);
+                bool wrongGen = gate.TryAuthorize(storeA, "run-s", 2, forgedGen, out err);
+                Check("S-114 令牌代次变化：拒绝、原因含“测试模式已失效”、门禁自动关闭", "False|True|False",
+                    wrongGen + "|" + (err != null && err.Contains("测试模式已失效")) + "|" + gate.IsEnabled);
+
+                gate.TryEnable(storeA, "run-s", 2, token, out err);
+                SaveSessionToken sameFieldsOtherRef = new SaveSessionToken(token.Generation, token.RunId, token.SlotId, storeA);
+                bool wrongTokenRef = gate.TryAuthorize(storeA, "run-s", 2, sameFieldsOtherRef, out err);
+                Check("S-114 同字段不同令牌引用（非启用时当前令牌）：拒绝、含“测试模式已失效”、自动关闭", "False|True|False",
+                    wrongTokenRef + "|" + (err != null && err.Contains("测试模式已失效")) + "|" + gate.IsEnabled);
+
+                gate.TryEnable(storeA, "run-s", 2, token, out err);
+                bool nullToken = gate.TryAuthorize(storeA, "run-s", 2, null, out err);
+                Check("S-114 令牌为 null：拒绝、含“测试模式已失效”、自动关闭", "False|True|False",
+                    nullToken + "|" + (err != null && err.Contains("测试模式已失效")) + "|" + gate.IsEnabled);
+
+                gate.TryEnable(storeA, "run-s", 2, token, out err);
+                bool nullStore = gate.TryAuthorize(null, "run-s", 2, token, out err);
+                Check("S-114 存档对象为 null：拒绝、含“测试模式已失效”、自动关闭", "False|True|False",
+                    nullStore + "|" + (err != null && err.Contains("测试模式已失效")) + "|" + gate.IsEnabled);
+            }
+
+            // S-115：服务默认关闭 —— Loaded 状态强制重置在写入前被拒绝（零后端调用、字段不变）
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 13, Exposure = 2.0 });
+                ServiceContext ctx = NewContext("run-115", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token = svc.CurrentToken;
+                Check("S-115 服务门禁默认关闭：ctx.Gate.IsEnabled=false、IsTestModeEnabled(token)=false", "False|False",
+                    ctx.Gate.IsEnabled + "|" + svc.IsTestModeEnabled(token));
+
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(token, out replacedRaw, out error);
+                Check("S-115 默认关闭强制重置拒绝：false、错误含“测试模式未启用”、replacedRaw=null", "False|True|True",
+                    ok + "|" + (error != null && error.Contains("测试模式未启用")) + "|" + (replacedRaw == null));
+                Check("S-115 拒绝路径零后端调用（Set=0/Get=0/Has=0）", "0|0|0",
+                    ctx.Backend.SetCalls + "|" + ctx.Backend.GetCalls + "|" + ctx.Backend.HasCalls);
+
+                LunState stateAfter;
+                string copyErr;
+                bool copyOk = svc.TryCopyState(token, out stateAfter, out copyErr);
+                Check("S-115 拒绝后状态/原文/Presence/Dirty/LoadError/令牌/门禁全部不变", "True|Loaded|13|True|ValueString|False|True|True|False",
+                    copyOk + "|" + svc.Status + "|" + (copyOk ? stateAfter.Favor : -1) + "|" + (svc.RawText == seedJson)
+                    + "|" + svc.RawTextPresence + "|" + svc.IsDirty + "|" + (svc.LoadError == null)
+                    + "|" + (ReferenceEquals(svc.CurrentToken, token) && svc.IsTokenCurrent(token)) + "|" + ctx.Gate.IsEnabled);
+            }
+
+            // S-116：服务默认关闭 —— BadLocked 同样拒绝（不因坏档而绕过门禁）
+            {
+                string badJson = "{\"schema\":1,\"favor\":-1}";
+                ServiceContext ctx = NewContext("run-116", 2);
+                ctx.Backend.Seed(ns, stateKey, badJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                string loadErrBefore = svc.LoadError;
+                SaveSessionToken token = svc.CurrentToken;
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(token, out replacedRaw, out error);
+                Check("S-116 BadLocked 默认关闭同样拒绝：false、含“测试模式未启用”、replacedRaw=null、Set/Get/Has=0", "False|True|True|0|0|0",
+                    ok + "|" + (error != null && error.Contains("测试模式未启用")) + "|" + (replacedRaw == null)
+                    + "|" + ctx.Backend.SetCalls + "|" + ctx.Backend.GetCalls + "|" + ctx.Backend.HasCalls);
+                Check("S-116 拒绝后仍 BadLocked、无 state、原文保留、LoadError/Dirty/令牌不变、门禁关闭", "BadLocked|True|True|ValueString|True|False|True|False",
+                    svc.Status + "|" + (ReadServiceState(svc) == null) + "|" + (svc.RawText == badJson) + "|" + svc.RawTextPresence
+                    + "|" + (svc.LoadError == loadErrBefore) + "|" + svc.IsDirty
+                    + "|" + (ReferenceEquals(svc.CurrentToken, token) && svc.IsTokenCurrent(token)) + "|" + ctx.Gate.IsEnabled);
+            }
+
+            // S-117：显式启用要求有效令牌与可操作状态；启用后可成功重置并自动关闭门禁
+            {
+                ServiceContext ctxNo = NewContext("run-117a", 1);
+                LunStateService svcNo = ctxNo.CreateService();
+                string errNo;
+                bool okNo = svcNo.TryEnableTestMode(null, out errNo);
+                Check("S-117 未读档/无令牌 TryEnableTestMode 拒绝（false、错误含“令牌”、门禁保持关闭）", "False|True|False",
+                    okNo + "|" + (errNo != null && errNo.Contains("令牌")) + "|" + ctxNo.Gate.IsEnabled);
+
+                string seedJson = SerializeOrNull(new LunState { Favor = 15 });
+                ServiceContext ctx = NewContext("run-117b", 2);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token1 = svc.CurrentToken;
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token2 = svc.CurrentToken;
+                string errOld;
+                bool okOld = svc.TryEnableTestMode(token1, out errOld);
+                Check("S-117 过期令牌 TryEnableTestMode 拒绝（含“会话令牌无效”、门禁保持关闭）", "False|True|False",
+                    okOld + "|" + (errOld != null && errOld.Contains("会话令牌无效")) + "|" + ctx.Gate.IsEnabled);
+
+                string errEnable;
+                bool enableOk = svc.TryEnableTestMode(token2, out errEnable);
+                Check("S-117 Loaded 显式启用成功：IsTestModeEnabled(token2)=true、门禁绑定该令牌、IsTestModeEnabled(旧令牌)=false", "True|True|True|True|False",
+                    enableOk + "|" + (errEnable == null) + "|" + svc.IsTestModeEnabled(token2) + "|" + ctx.Gate.IsEnabled + "|" + svc.IsTestModeEnabled(token1));
+
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool resetOk = svc.TryForceReset(token2, out replacedRaw, out error);
+                Check("S-117 显式启用后强制重置成功（Set=2、replacedRaw=seedJson、默认 JSON、新令牌有效、旧令牌失效）", "True|True|True|2|True|Loaded|True|ValueString|False|False|True",
+                    resetOk + "|" + (error == null) + "|" + (replacedRaw == seedJson) + "|" + ctx.Backend.SetCalls
+                    + "|" + (svc.RawText == DefaultStateJson()) + "|" + svc.Status + "|" + svc.IsTokenCurrent(svc.CurrentToken)
+                    + "|" + svc.RawTextPresence + "|" + svc.IsDirty + "|" + svc.IsTokenCurrent(token2) + "|" + (svc.CurrentToken.Generation > token2.Generation));
+                Check("S-117 重置成功换发令牌后门禁自动关闭：ctx.Gate.IsEnabled=false、IsTestModeEnabled(新令牌)=false", "False|False",
+                    ctx.Gate.IsEnabled + "|" + svc.IsTestModeEnabled(svc.CurrentToken));
+
+                // 重新显式启用后可再次重置
+                SaveSessionToken token3 = svc.CurrentToken;
+                string errRe;
+                bool reEnable = svc.TryEnableTestMode(token3, out errRe);
+                ctx.Backend.ResetCalls();
+                string replacedRaw2;
+                string error2;
+                bool resetOk2 = svc.TryForceReset(token3, out replacedRaw2, out error2);
+                Check("S-117 重新显式启用（新令牌）后再次重置成功（初始 enableOk、Set=2、再次自动关闭）", "True|True|True|2|False",
+                    reEnable + "|" + resetOk2 + "|" + (error2 == null) + "|" + ctx.Backend.SetCalls + "|" + ctx.Gate.IsEnabled);
+            }
+
+            // S-118：BadLocked 可显式启用并重置；Shutdown 后启用/重置均拒绝
+            {
+                string badJson = "{\"schema\":1,\"favor\":-1}";
+                ServiceContext ctxB = NewContext("run-118a", 3);
+                ctxB.Backend.Seed(ns, stateKey, badJson);
+                LunStateService svcB = ctxB.CreateService();
+                svcB.OnGameLoadedNormal();
+                SaveSessionToken tokenB = svcB.CurrentToken;
+                string errB;
+                bool enableB = svcB.TryEnableTestMode(tokenB, out errB);
+                ctxB.Backend.ResetCalls();
+                string replacedB;
+                string resetErrB;
+                bool resetB = svcB.TryForceReset(tokenB, out replacedB, out resetErrB);
+                Check("S-118 BadLocked 显式启用成功且重置成功（Loaded、replacedRaw=坏原文、Set=2、门禁自动关闭）", "True|True|True|True|Loaded|True|2|False",
+                    enableB + "|" + resetB + "|" + (resetErrB == null) + "|" + (replacedB == badJson) + "|" + svcB.Status
+                    + "|" + (svcB.RawText == DefaultStateJson()) + "|" + ctxB.Backend.SetCalls + "|" + ctxB.Gate.IsEnabled);
+
+                ServiceContext ctxS = NewContext("run-118b", 4);
+                LunStateService svcS = ctxS.CreateService();
+                svcS.OnGameLoadedNormal();
+                SaveSessionToken tokenS = svcS.CurrentToken;
+                svcS.Shutdown();
+                ctxS.Backend.ResetCalls();
+                string errS;
+                bool enableS = svcS.TryEnableTestMode(tokenS, out errS);
+                Check("S-118 Shutdown 后 TryEnableTestMode 拒绝（含“服务已停用”、零后端调用、门禁关闭）", "False|True|0|0|0|False",
+                    enableS + "|" + (errS != null && errS.Contains("服务已停用")) + "|" + ctxS.Backend.SetCalls
+                    + "|" + ctxS.Backend.GetCalls + "|" + ctxS.Backend.HasCalls + "|" + ctxS.Gate.IsEnabled);
+            }
+
+            // S-119：会话变化（重新读取/新游戏/停用/手动关闭）使门禁自动关闭，拒绝时零写入
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 17 });
+                ServiceContext ctx = NewContext("run-119a", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token = svc.CurrentToken;
+                string err;
+                svc.TryEnableTestMode(token, out err);
+                svc.OnGameLoadedNormal();
+                SaveSessionToken tokenNew = svc.CurrentToken;
+                Check("S-119 重新读取（OnGameLoadedNormal）自动关闭门禁：门禁 false、IsTestModeEnabled(新令牌)=false", "False|False",
+                    ctx.Gate.IsEnabled + "|" + svc.IsTestModeEnabled(tokenNew));
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string resetErr;
+                bool resetOk = svc.TryForceReset(tokenNew, out replacedRaw, out resetErr);
+                Check("S-119 重新读取后未重新启用即重置：拒绝含“测试模式未启用”、Set=0、状态仍为原 seed", "False|True|0|True",
+                    resetOk + "|" + (resetErr != null && resetErr.Contains("测试模式未启用")) + "|" + ctx.Backend.SetCalls + "|" + (svc.RawText == seedJson));
+
+                ServiceContext ctxN = NewContext("run-119b", 2);
+                LunStateService svcN = ctxN.CreateService();
+                svcN.OnGameLoadedNormal();
+                SaveSessionToken tokenN = svcN.CurrentToken;
+                string errN;
+                svcN.TryEnableTestMode(tokenN, out errN);
+                svcN.OnNewGameStarted("restart");
+                Check("S-119 新游戏（OnNewGameStarted）自动关闭门禁且 IsTestModeEnabled=false", "False|False",
+                    ctxN.Gate.IsEnabled + "|" + svcN.IsTestModeEnabled(svcN.CurrentToken));
+
+                ServiceContext ctxD = NewContext("run-119c", 3);
+                ctxD.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svcD = ctxD.CreateService();
+                svcD.OnGameLoadedNormal();
+                SaveSessionToken tokenD = svcD.CurrentToken;
+                string errD;
+                svcD.TryEnableTestMode(tokenD, out errD);
+                bool disableWasEnabled = svcD.DisableTestMode();
+                bool disableAgain = svcD.DisableTestMode();
+                ctxD.Backend.ResetCalls();
+                string resetErrD;
+                bool resetOkD = svcD.TryForceReset(tokenD, out replacedRaw, out resetErrD);
+                Check("S-119 手动关闭：首次返回 true、再次 false；之后重置拒绝含“测试模式未启用”、Set=0、令牌未变", "True|False|False|True|0|True",
+                    disableWasEnabled + "|" + disableAgain + "|" + resetOkD + "|" + (resetErrD != null && resetErrD.Contains("测试模式未启用"))
+                    + "|" + ctxD.Backend.SetCalls + "|" + (ReferenceEquals(svcD.CurrentToken, tokenD) && svcD.IsTokenCurrent(tokenD)));
+
+                ServiceContext ctxSh = NewContext("run-119d", 4);
+                LunStateService svcSh = ctxSh.CreateService();
+                svcSh.OnGameLoadedNormal();
+                string errSh;
+                svcSh.TryEnableTestMode(svcSh.CurrentToken, out errSh);
+                svcSh.Shutdown();
+                Check("S-119 Shutdown 自动关闭门禁（Context.Gate.IsEnabled=false）", false, ctxSh.Gate.IsEnabled);
+            }
+
+            // S-120：服务门禁被外部/手动失效后，TryForceReset 写入前再次复核拒绝（结构防御）
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 19 });
+                ServiceContext ctx = NewContext("run-120", 5);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token = svc.CurrentToken;
+                string err;
+                svc.TryEnableTestMode(token, out err);
+                ctx.Gate.Disable();
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string resetErr;
+                bool ok = svc.TryForceReset(token, out replacedRaw, out resetErr);
+                Check("S-120 门禁被关闭后 TryForceReset 拒绝：false、含“测试模式未启用”、Set/Get/Has=0、字段不变", "False|True|0|0|0|True|Loaded|False",
+                    ok + "|" + (resetErr != null && resetErr.Contains("测试模式未启用")) + "|" + ctx.Backend.SetCalls + "|" + ctx.Backend.GetCalls + "|" + ctx.Backend.HasCalls
+                    + "|" + (svc.RawText == seedJson) + "|" + svc.Status + "|" + svc.IsDirty);
+            }
+
+            // S-121：服务构造缺少门禁（null）必须 fail-closed（抛 ArgumentNullException，不允许无门禁运行）
+            {
+                bool nullGateThrows = false;
+                try
+                {
+                    new LunStateService(
+                        new FakeSaveBackend(),
+                        () => new GuardFakeStore { RunId = "run-121", SlotId = 1 },
+                        s => ((GuardFakeStore)s).RunId,
+                        s => ((GuardFakeStore)s).SlotId,
+                        m => { },
+                        m => { },
+                        m => { },
+                        null);
+                }
+                catch (ArgumentNullException)
+                {
+                    nullGateThrows = true;
+                }
+
+                Check("S-121 LunStateService 缺少 TestModeGate（null）构造抛出 ArgumentNullException（fail-closed）", true, nullGateThrows);
             }
         }
 

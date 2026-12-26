@@ -15,7 +15,9 @@ namespace PlotExpansion
     /// 所有按钮回调内部 try/catch；每次点击重新读取 CurrentToken 并经 <see cref="F9EntryToken"/> 入口校验；
     /// 状态读取/修改/保存/强制重置/重新读取全部经 <see cref="LunStateService"/> 公开方法，不直接访问后端或 PlayerStore.modData。
     /// 仅“注入坏档”经 Main 的测试写入委托写固定非法载荷，随后立即走服务正式读取/锁定路径。
-    /// 需连续点击两次确认的动作（强制重置 / Dirty 重新读取 / 注入坏档）各自独立武装，共用 <see cref="F9ConfirmState"/>（15 秒窗口）。
+    /// R5 门禁：强制重置与坏档注入默认拒绝；必须在“测试”分类显式启用测试模式（连续点击两次确认，仅内存、绑定当前会话令牌，
+    /// 会话切换/重新读取/重置成功/停用后自动关闭），且服务/Main 在实际写入前还会各自再次校验门禁。
+    /// 需连续点击两次确认的动作（强制重置 / Dirty 重新读取 / 注入坏档 / 启用测试模式）各自独立武装，共用 <see cref="F9ConfirmState"/>（15 秒窗口）。
     /// </summary>
     internal sealed class DebugPanel
     {
@@ -25,7 +27,11 @@ namespace PlotExpansion
         private const string CategoryEdit = "修改";
         private const string CategorySave = "存档";
         private const string CategoryTest = "测试";
-        private const string FixedBadPayload = "{\"schema\":1,\"favor\":-1}";
+        private const string FixedBadPayload = TestModeGate.ApprovedBadPayload;
+        private const string ButtonEnableTestMode = "启用测试模式（仅测试副本，默认关闭；连续点击两次确认）";
+        private const string ButtonDisableTestMode = "关闭测试模式（立即生效）";
+        private const string ButtonForceReset = "强制重置本模组数据（连续点击两次确认）";
+        private const string ButtonInjectBad = "注入坏档并重新读取（仅测试副本，需先启用测试模式；连续点击两次确认）";
 
         private readonly string modId;
         private readonly ModLog log;
@@ -78,13 +84,15 @@ namespace PlotExpansion
             ModHelper.AddDebugFunction(modId, CategorySave, "保存状态（写入当前存档对象内存）", Wrap("保存状态（写入当前存档对象内存）", SaveState));
             ModHelper.AddDebugFunction(modId, CategorySave, "从当前存档对象内存重新读取（不重读磁盘）", Wrap("从当前存档对象内存重新读取（不重读磁盘）", ReReadFromMemory));
             ModHelper.AddDebugFunction(modId, CategorySave, "打印存储原文与长度", Wrap("打印存储原文与长度", PrintRawAndLength));
-            ModHelper.AddDebugFunction(modId, CategorySave, "强制重置本模组数据（连续点击两次确认）", Wrap("强制重置本模组数据（连续点击两次确认）", ForceReset), tall: true);
+            ModHelper.AddDebugFunction(modId, CategorySave, "强制重置本模组数据（需先启用测试模式；连续点击两次确认）", Wrap("强制重置本模组数据（需先启用测试模式；连续点击两次确认）", ForceReset), tall: true);
 
             // 测试
             ModHelper.AddDebugFunction(modId, CategoryTest, "写一条测试日志", Wrap("写一条测试日志", WriteTestLog));
             ModHelper.AddDebugFunction(modId, CategoryTest, "运行规则自检（纯函数，不改状态/不写存储）", Wrap("运行规则自检（纯函数，不改状态/不写存储）", RunRuleSelfCheck));
             ModHelper.AddDebugFunction(modId, CategoryTest, "旧会话令牌写入测试（预期被拒绝）", Wrap("旧会话令牌写入测试（预期被拒绝）", LegacyTokenWriteTest));
-            ModHelper.AddDebugFunction(modId, CategoryTest, "注入坏档并重新读取（仅测试副本，连续点击两次确认）", Wrap("注入坏档并重新读取（仅测试副本，连续点击两次确认）", InjectBadAndReread), tall: true);
+            ModHelper.AddDebugFunction(modId, CategoryTest, ButtonEnableTestMode, Wrap(ButtonEnableTestMode, EnableTestMode), tall: true);
+            ModHelper.AddDebugFunction(modId, CategoryTest, ButtonDisableTestMode, Wrap(ButtonDisableTestMode, DisableTestMode));
+            ModHelper.AddDebugFunction(modId, CategoryTest, ButtonInjectBad, Wrap(ButtonInjectBad, InjectBadAndReread), tall: true);
 
             return true;
         }
@@ -189,6 +197,7 @@ namespace PlotExpansion
             log.Log("模组版本：" + (manifest != null ? manifest.ModVersion : "(未知)"));
             log.Log("游戏版本：" + ModHelper.GetGameVersion());
             log.Log("当前阶段：M1-C 调试面板（M1-B 状态服务已接入，强制重置与 Dirty 重新读取确认已实现；M1-C 尚未验收、尚未实机验证）。");
+            log.Log("测试模式：默认关闭（仅内存、不持久化）；强制重置与坏档注入必须先在本“测试”分类连续点击两次“启用测试模式”，且仅限独立测试存档副本。");
             log.Log("自动保存：未启用（不订阅夜切钩子）。");
             log.Log("====================================");
         }
@@ -226,6 +235,8 @@ namespace PlotExpansion
             log.Log("RawText=" + (service.RawText == null ? "null" : "长度 " + service.RawText.Length)
                 + "；RawTextPresence=" + service.RawTextPresence);
             log.Log("LoadError=" + (service.LoadError ?? "<none>") + "；CurrentToken=" + DescribeToken(service.CurrentToken));
+            log.Log("测试模式已启用（当前令牌/会话绑定有效）=" + service.IsTestModeEnabled(token)
+                + "（默认关闭；强制重置与坏档注入仅在启用且会话绑定一致时允许，写入前服务/Main 再次校验）");
 
             LunState copy;
             string error;
@@ -787,11 +798,20 @@ namespace PlotExpansion
 
         private void ForceReset()
         {
-            const string buttonName = "强制重置本模组数据（连续点击两次确认）";
+            const string buttonName = ButtonForceReset;
             SaveSessionToken token;
             if (!TryEntry(buttonName, out token))
             {
                 confirm.Cancel();
+                return;
+            }
+
+            // R5：默认关闭；未启用/已失效时在武装前即拒绝（服务 TryForceReset 写入路径还会再次独立校验）。
+            if (!service.IsTestModeEnabled(token))
+            {
+                confirm.Cancel();
+                log.Warning("F9 按钮「" + buttonName + "」已拒绝：测试模式未启用或已失效（默认关闭）；未武装、未调用服务、未写存储。"
+                    + "请先确认当前是独立测试存档副本，再到“测试”分类连续点击两次“启用测试模式”。");
                 return;
             }
 
@@ -847,6 +867,13 @@ namespace PlotExpansion
                 return;
             }
 
+            // 第二次点击：确认通过后再次复核门禁（服务 TryForceReset 仍会在实际写入前再次校验）。
+            if (!service.IsTestModeEnabled(confirmedToken))
+            {
+                log.Warning("F9 按钮「" + buttonName + "」已取消确认：测试模式未启用或已失效（默认关闭）；本次未执行、未写存储。");
+                return;
+            }
+
             string replacedRaw;
             string error;
             bool ok = service.TryForceReset(confirmedToken, out replacedRaw, out error);
@@ -877,7 +904,7 @@ namespace PlotExpansion
             string armErr;
             if (!confirm.TryArm(F9ConfirmAction.ForceReset, token, DateTime.UtcNow, out armErr))
             {
-                log.Warning("F9 按钮「强制重置本模组数据（连续点击两次确认）」无法进入确认状态：" + armErr);
+                log.Warning("F9 按钮「" + ButtonForceReset + "」无法进入确认状态：" + armErr);
                 return false;
             }
 
@@ -886,9 +913,124 @@ namespace PlotExpansion
 
         private void LogForceResetArmWarning(string buttonName)
         {
-            log.Warning("【确认】" + buttonName + "：当前状态=" + service.Status + "，IsDirty=" + service.IsDirty + "；"
-                + F9ConfirmState.ConfirmWindowSeconds + " 秒内再次点击同一按钮将放弃当前状态/未保存修改，并把本模组状态重置为默认状态 JSON（仅测试存档使用）。"
+            log.Warning("【确认】" + buttonName + "：测试模式已启用（仅内存、会话绑定），当前状态=" + service.Status + "，IsDirty=" + service.IsDirty + "；"
+                + F9ConfirmState.ConfirmWindowSeconds + " 秒内再次点击同一按钮将放弃当前状态/未保存修改，并把本模组状态重置为默认状态 JSON（仅测试存档副本；成功后测试模式因换发令牌自动关闭）。"
                 + "点击其他按钮、超时、令牌失效、切换存档、新游戏、重新加载或停用均会取消确认。本次点击未执行任何写入。");
+        }
+
+        // ───────────────────────── 测试模式门禁（R5） ─────────────────────────
+
+        private void EnableTestMode()
+        {
+            const string buttonName = ButtonEnableTestMode;
+            SaveSessionToken token;
+            if (!TryEntry(buttonName, out token))
+            {
+                confirm.Cancel();
+                return;
+            }
+
+            if (!confirm.IsArmed)
+            {
+                if (service.Status != LunStateLoadStatus.Loaded && service.Status != LunStateLoadStatus.BadLocked)
+                {
+                    log.Warning("F9 按钮「" + buttonName + "」已拒绝：当前状态为 " + service.Status
+                        + "（仅 Loaded / BadLocked 允许启用测试模式）；未武装、未启用、未写存储。");
+                    return;
+                }
+
+                if (TryArmEnableTestMode(token))
+                {
+                    LogEnableTestModeArmWarning(buttonName);
+                }
+
+                return;
+            }
+
+            if (confirm.ArmedAction != F9ConfirmAction.EnableTestMode)
+            {
+                confirm.Cancel();
+                log.Warning("F9 按钮「" + buttonName + "」已取消其他动作的旧确认；本次未执行，请重新连续点击两次。");
+                return;
+            }
+
+            SaveSessionToken confirmedToken;
+            string confirmErr;
+            bool confirmed = confirm.TryConfirm(
+                F9ConfirmAction.EnableTestMode,
+                DateTime.UtcNow,
+                token,
+                t => service.IsTokenCurrent(t),
+                out confirmedToken,
+                out confirmErr);
+            if (!confirmed)
+            {
+                log.Warning("F9 按钮「" + buttonName + "」的确认已失效（" + confirmErr + "），本次未执行；将按新的第一次点击处理。");
+                if (service.Status == LunStateLoadStatus.Loaded || service.Status == LunStateLoadStatus.BadLocked)
+                {
+                    if (TryArmEnableTestMode(token))
+                    {
+                        LogEnableTestModeArmWarning(buttonName);
+                    }
+                }
+
+                return;
+            }
+
+            if (service.Status != LunStateLoadStatus.Loaded && service.Status != LunStateLoadStatus.BadLocked)
+            {
+                log.Warning("F9 按钮「" + buttonName + "」已取消确认：当前状态为 " + service.Status + "；本次未启用、未写存储。");
+                return;
+            }
+
+            string error;
+            bool ok = service.TryEnableTestMode(confirmedToken, out error);
+            if (!ok)
+            {
+                log.Warning("F9 启用测试模式失败：" + error + "；测试模式保持未启用/原状态，未改状态/存储。");
+                return;
+            }
+
+            int slotId = confirmedToken.SlotId;
+            string runId = confirmedToken.RunId ?? string.Empty;
+            log.Warning("F9 测试模式已启用（仅内存、不持久化）：slotId=" + slotId + "，runID=" + (runId.Length == 0 ? "<empty>" : runId)
+                + "，令牌代次=" + confirmedToken.Generation + "；仅限独立测试存档副本！"
+                + "强制重置与坏档注入现在才允许执行（实际写入前服务/Main 仍会各自再次校验门禁）；"
+                + "重新读取/新游戏/切换存档/重置成功换发令牌/停用均会自动关闭，需要重新人工启用。");
+        }
+
+        private bool TryArmEnableTestMode(SaveSessionToken token)
+        {
+            string armErr;
+            if (!confirm.TryArm(F9ConfirmAction.EnableTestMode, token, DateTime.UtcNow, out armErr))
+            {
+                log.Warning("F9 按钮「" + ButtonEnableTestMode + "」无法进入确认状态：" + armErr);
+                return false;
+            }
+
+            return true;
+        }
+
+        private void LogEnableTestModeArmWarning(string buttonName)
+        {
+            log.Warning("【确认】" + buttonName + "：测试模式默认关闭且不持久化；" + F9ConfirmState.ConfirmWindowSeconds
+                + " 秒内再次点击同一按钮将为当前存档会话启用测试模式，使“强制重置”“注入坏档”在本次会话可用。"
+                + "仅限独立测试存档副本使用，严禁在正式存档启用！点击其他按钮、超时、令牌失效、切换存档、新游戏、重新加载或停用均会取消确认。本次点击未启用任何门禁、未写存储。");
+        }
+
+        private void DisableTestMode()
+        {
+            const string buttonName = ButtonDisableTestMode;
+            confirm.Cancel();
+            SaveSessionToken token;
+            if (!TryEntry(buttonName, out token))
+            {
+                return;
+            }
+
+            bool wasEnabled = service.DisableTestMode();
+            log.Log("F9 按钮「" + buttonName + "」：测试模式" + (wasEnabled ? "已关闭" : "原本未启用（幂等）")
+                + "；未修改状态/令牌/存储，强制重置与坏档注入恢复默认拒绝。");
         }
 
         // ───────────────────────── 测试分类 ─────────────────────────
@@ -1073,11 +1215,20 @@ namespace PlotExpansion
 
         private void InjectBadAndReread()
         {
-            const string buttonName = "注入坏档并重新读取（仅测试副本，连续点击两次确认）";
+            const string buttonName = ButtonInjectBad;
             SaveSessionToken token;
             if (!TryEntry(buttonName, out token))
             {
                 confirm.Cancel();
+                return;
+            }
+
+            // R5：默认关闭；未启用/已失效时在武装前拒绝（Main 测试写入委托还会独立校验门禁与固定载荷）。
+            if (!service.IsTestModeEnabled(token))
+            {
+                confirm.Cancel();
+                log.Warning("F9 按钮「" + buttonName + "」已拒绝：测试模式未启用或已失效（默认关闭）；未武装、未调用测试写入、未写存储。"
+                    + "请先确认当前是独立测试存档副本，再到“测试”分类连续点击两次“启用测试模式”。");
                 return;
             }
 
@@ -1131,6 +1282,12 @@ namespace PlotExpansion
                 return;
             }
 
+            if (!service.IsTestModeEnabled(confirmedToken))
+            {
+                log.Warning("F9 按钮「" + buttonName + "」已取消确认：测试模式未启用或已失效（默认关闭）；本次未执行、未写存储。");
+                return;
+            }
+
             if (rawWriter == null)
             {
                 log.Error("F9 按钮「" + buttonName + "」失败：测试写入委托不可用；未写入任何数据、未改变状态。");
@@ -1167,6 +1324,7 @@ namespace PlotExpansion
                 + "；RawTextPresence=" + service.RawTextPresence
                 + "；LoadError=" + (service.LoadError ?? "<none>")
                 + "；新令牌=" + DescribeToken(service.CurrentToken)
+                + "；测试模式已随重新读取自动关闭（当前=" + service.IsTestModeEnabled(service.CurrentToken) + "）"
                 + "；仅写入当前存档对象内存 modData，未验证磁盘持久化。");
             if (!pass)
             {
@@ -1179,7 +1337,7 @@ namespace PlotExpansion
             string armErr;
             if (!confirm.TryArm(F9ConfirmAction.InjectBad, token, DateTime.UtcNow, out armErr))
             {
-                log.Warning("F9 按钮「注入坏档并重新读取（仅测试副本，连续点击两次确认）」无法进入确认状态：" + armErr);
+                log.Warning("F9 按钮「" + ButtonInjectBad + "」无法进入确认状态：" + armErr);
                 return false;
             }
 
@@ -1189,9 +1347,9 @@ namespace PlotExpansion
         private void LogInjectBadArmWarning(string buttonName)
         {
             string dirtyWarning = service.IsDirty ? "当前有未保存修改（Dirty=true），注入坏档将覆盖并丢弃这些未保存修改；" : string.Empty;
-            log.Warning("【确认】" + buttonName + "：仅限测试存档副本使用！" + dirtyWarning
+            log.Warning("【确认】" + buttonName + "：测试模式已启用（仅内存、会话绑定）；仅限测试存档副本使用！" + dirtyWarning
                 + "固定非法载荷=" + FixedBadPayload + "；" + F9ConfirmState.ConfirmWindowSeconds
-                + " 秒内再次点击同一按钮将向当前存档对象内存 modData 的状态键写入该载荷并立即重新读取（进入坏档锁定并保留原文；只写内存不写磁盘）。"
+                + " 秒内再次点击同一按钮将向当前存档对象内存 modData 的状态键写入该固定载荷并立即重新读取（进入坏档锁定并保留原文；只写内存不写磁盘；Main 测试写入委托会独立复核门禁与固定载荷）。"
                 + "点击其他按钮、超时、令牌失效、切换存档、新游戏、重新加载或停用均会取消确认。本次点击未执行任何写入。");
         }
     }

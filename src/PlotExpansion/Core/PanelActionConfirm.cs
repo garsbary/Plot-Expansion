@@ -17,7 +17,10 @@ namespace PlotExpansion.Core
         InjectBad = 2,
 
         /// <summary>Dirty=true 时从当前存档对象内存 modData 重新读取（放弃未保存修改）。</summary>
-        ReRead = 3
+        ReRead = 3,
+
+        /// <summary>启用破坏性测试门禁（R5：默认关闭，仅独立测试存档副本连续点击两次确认后启用）。</summary>
+        EnableTestMode = 4
     }
 
     /// <summary>

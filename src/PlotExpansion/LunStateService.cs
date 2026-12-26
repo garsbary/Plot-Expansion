@@ -63,6 +63,8 @@ namespace PlotExpansion
     /// 一切修改必须经 TryMutate（克隆→副本修改→完整校验→独立提交对象→提交前会话/状态复核→成功才替换）。
     /// M1-C-1 新增只读 RawTextPresence（四态原始存储内容确认）与受控 TryForceReset（仅 Loaded/BadLocked；
     /// 重置前确认原始存储三态、写双段快照并读回校验、序列化当前内存状态、成功换发新令牌）；
+    /// 按审查修订 R5，TryForceReset 实际写入前必须经 <see cref="TestModeGate"/> 复核（默认关闭，仅显式启用且会话绑定一致时可用），
+    /// 门禁拒绝时不写任何存储、不改任何状态/令牌。
     /// 仍不启用自动保存、不订阅夜切钩子。
     /// </summary>
     public sealed class LunStateService
@@ -86,6 +88,7 @@ namespace PlotExpansion
         private readonly Action<string> logInfo;
         private readonly Action<string> logWarning;
         private readonly Action<string> logError;
+        private readonly TestModeGate testModeGate;
         private readonly SaveSessionGuard guard = new SaveSessionGuard();
 
         private bool active;
@@ -103,7 +106,8 @@ namespace PlotExpansion
             Func<object, int> getSlotId,
             Action<string> logInfo,
             Action<string> logWarning,
-            Action<string> logError)
+            Action<string> logError,
+            TestModeGate testModeGate)
         {
             if (backend == null)
             {
@@ -125,6 +129,11 @@ namespace PlotExpansion
                 throw new ArgumentNullException(nameof(getSlotId));
             }
 
+            if (testModeGate == null)
+            {
+                throw new ArgumentNullException(nameof(testModeGate));
+            }
+
             this.backend = backend;
             this.getStoreOrNull = getStoreOrNull;
             this.getRunId = getRunId;
@@ -132,6 +141,7 @@ namespace PlotExpansion
             this.logInfo = logInfo;
             this.logWarning = logWarning;
             this.logError = logError;
+            this.testModeGate = testModeGate;
             active = true;
         }
 
@@ -195,6 +205,8 @@ namespace PlotExpansion
                     return;
                 }
 
+                // R5：任何读档/重新读取都视为会话切换，测试模式一律回到默认关闭。
+                DisableTestModeOnSessionChange("重新读取/读档");
                 object store = GetStoreOrNullSafe();
                 if (store == null)
                 {
@@ -291,6 +303,8 @@ namespace PlotExpansion
                     return;
                 }
 
+                // R5：新游戏属于会话切换，测试模式必须重新人工显式启用。
+                DisableTestModeOnSessionChange("新游戏");
                 object store = GetStoreOrNullSafe();
                 if (store == null)
                 {
@@ -320,6 +334,114 @@ namespace PlotExpansion
                 status = LunStateLoadStatus.BadLocked;
                 loadError = "OnNewGameStarted 异常：" + ex.Message;
                 Error("OnNewGameStarted 异常，已锁定并禁止保存/修改：" + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// 显式启用破坏性测试门禁（M1-C-1 审查修订 R5；默认关闭、仅内存、不持久化）：
+        /// 要求服务活动、存在存档对象、令牌为当前有效令牌（含空 runID 过渡刷新）、状态为 Loaded 或 BadLocked；
+        /// 成功仅把门禁绑定到当前存档对象引用/runID/slotId/令牌引用与代次，不修改状态/存储/令牌。
+        /// 任何失败不改变门禁原状态（未启用则保持未启用）。不向外抛异常。
+        /// </summary>
+        public bool TryEnableTestMode(SaveSessionToken token, out string error)
+        {
+            error = null;
+            try
+            {
+                object store;
+                string guardError;
+                if (!TryPrepareWriteAccess(token, out store, out guardError))
+                {
+                    error = guardError;
+                    Warn("拒绝启用测试模式：" + guardError);
+                    return false;
+                }
+
+                if (status != LunStateLoadStatus.Loaded && status != LunStateLoadStatus.BadLocked)
+                {
+                    error = "状态尚未加载，无法启用测试模式（当前 " + status + "）";
+                    Warn("拒绝启用测试模式：" + error);
+                    return false;
+                }
+
+                string runId = NormalizeRunId(getRunId(store));
+                int slotId = getSlotId(store);
+                string gateError;
+                if (!testModeGate.TryEnable(store, runId, slotId, token, out gateError))
+                {
+                    error = gateError;
+                    Warn("拒绝启用测试模式：" + gateError);
+                    return false;
+                }
+
+                Warn("测试模式已启用（仅内存、不持久化、默认关闭）：绑定 slotId=" + slotId
+                    + "，runID=" + (runId.Length == 0 ? "<empty>" : runId)
+                    + "，令牌代次=" + token.Generation
+                    + "；仅限独立测试存档副本！强制重置与坏档注入每次实际写入前都会再次校验门禁；"
+                    + "会话切换/重新读取/新游戏/重置换发令牌/停用后自动关闭。");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = "TryEnableTestMode 异常：" + ex.Message;
+                Error(error);
+                return false;
+            }
+        }
+
+        /// <summary>关闭破坏性测试门禁（幂等，不修改状态/令牌/存储）；返回调用前是否处于启用状态。</summary>
+        public bool DisableTestMode()
+        {
+            try
+            {
+                bool wasEnabled = testModeGate.IsEnabled;
+                testModeGate.Disable();
+                if (wasEnabled)
+                {
+                    Warn("测试模式已关闭（仅内存门禁，未修改任何状态/令牌/存储）。");
+                }
+
+                return wasEnabled;
+            }
+            catch (Exception ex)
+            {
+                Error("DisableTestMode 异常（已忽略）：" + ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 只读查询：当前令牌对当前存档是否满足测试模式门禁（含门禁启用、会话绑定一致与令牌仍为当前令牌）。
+        /// 不写存储、不修改服务状态/令牌；门禁已失效时由门禁内部自动关闭。不向外抛异常。
+        /// </summary>
+        public bool IsTestModeEnabled(SaveSessionToken token)
+        {
+            try
+            {
+                if (!active || token == null)
+                {
+                    return false;
+                }
+
+                if (!ReferenceEquals(guard.Current, token))
+                {
+                    return false;
+                }
+
+                object store = GetStoreOrNullSafe();
+                if (store == null)
+                {
+                    return false;
+                }
+
+                string runId = NormalizeRunId(getRunId(store));
+                int slotId = getSlotId(store);
+                string gateError;
+                return testModeGate.TryAuthorize(store, runId, slotId, token, out gateError);
+            }
+            catch (Exception)
+            {
+                return false;
             }
         }
 
@@ -693,6 +815,20 @@ namespace PlotExpansion
                     return false;
                 }
 
+                // R5 门禁（实际写入路径再次检查，默认关闭）：必须已显式启用且绑定会话完全一致；
+                // 拒绝时尚未发生任何后端读写，状态/原文信息/Dirty/LoadError/令牌保持调用前值。
+                string gateRunId = NormalizeRunId(getRunId(store));
+                int gateSlotId = getSlotId(store);
+                string gateError;
+                if (!testModeGate.TryAuthorize(store, gateRunId, gateSlotId, token, out gateError))
+                {
+                    error = "测试模式门禁拒绝：" + gateError;
+                    Error(error);
+                    Warn("拒绝强制重置：" + error + "；未写存储（Set=0），原Status=" + status
+                        + "，原RawTextPresence=" + rawTextPresence + "，原Dirty=" + dirty + "，当前令牌未变（未换令牌）");
+                    return false;
+                }
+
                 LunStateLoadStatus statusBefore = status;
                 string rawTextBefore = rawText;
                 LunRawTextPresence presenceBefore = rawTextPresence;
@@ -976,8 +1112,11 @@ namespace PlotExpansion
                     return false;
                 }
 
-                // 成功提交：先换发新令牌（旧令牌立即失效），再统一更新状态字段。
+                // 成功提交：先换发新令牌（旧令牌立即失效），门禁因令牌换代自动关闭（需重新人工显式启用），
+                // 再统一更新状态字段。
                 SaveSessionToken newToken = guard.BeginSession(store, runIdAfter, slotIdAfter);
+                bool gateWasEnabled = testModeGate.IsEnabled;
+                testModeGate.Disable();
                 state = commit;
                 status = LunStateLoadStatus.Loaded;
                 rawText = defaultJson;
@@ -994,7 +1133,8 @@ namespace PlotExpansion
                     + "重置前双段快照已写入快照键并读回逐字符校验一致（[存储原文段] " + storagePresence + "，长度=" + storageLength
                     + "；[内存状态段] " + memoryStatePresence + "，长度=" + memoryLength + "）；"
                     + "已把默认状态 JSON 写入当前存档对象内存 modData（字符数=" + defaultJson.Length
-                    + "），待游戏保存流程落盘（未验证磁盘持久化）；旧令牌已失效，已签发新令牌：" + newToken);
+                    + "），待游戏保存流程落盘（未验证磁盘持久化）；旧令牌已失效，已签发新令牌：" + newToken
+                    + (gateWasEnabled ? "；测试模式已随重置换发令牌自动关闭（如需再次测试请重新显式启用）" : string.Empty));
                 return true;
             }
             catch (Exception ex)
@@ -1016,13 +1156,14 @@ namespace PlotExpansion
             {
                 active = false;
                 guard.Invalidate();
+                testModeGate.Disable();
                 state = null;
                 rawText = null;
                 rawTextPresence = LunRawTextPresence.Unknown;
                 dirty = false;
                 loadError = null;
                 status = LunStateLoadStatus.NotLoaded;
-                Info("服务已停用：会话令牌已失效，内存状态已清空；未写入存档（OnDisable 不自动保存）");
+                Info("服务已停用：会话令牌已失效，测试模式已回到默认关闭，内存状态已清空；未写入存档（OnDisable 不自动保存）");
             }
             catch (Exception ex)
             {
@@ -1093,6 +1234,16 @@ namespace PlotExpansion
             int slotId = getSlotId(store);
             SaveSessionToken refreshed = guard.BeginSession(store, runIdNow, slotId);
             Info("检测到 runID 已生成：已重签会话令牌（旧空 runID 令牌作废）；" + refreshed);
+        }
+
+        private void DisableTestModeOnSessionChange(string reason)
+        {
+            if (testModeGate.IsEnabled)
+            {
+                testModeGate.Disable();
+                Warn("测试模式已自动关闭（" + reason + "）：会话/令牌已变化，破坏性测试写入恢复默认拒绝；"
+                    + "请确认处于独立测试存档副本后重新人工显式启用。");
+            }
         }
 
         private bool TryCloneState(LunState source, out LunState copy, out string error)

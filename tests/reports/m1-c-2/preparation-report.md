@@ -73,6 +73,8 @@
 
 **为什么可采用 `033b4a72...` 作为唯一候选**：源码与验收提交逐文件一致；元数据仅指向验收提交、无任何文档 HEAD 泄漏；构建结果可重复；不需要为旧哈希改任何已验收代码。**警告：DLL 内嵌绝对 PDB 路径，且工程无跨机复现路径配置；因此部署必须使用 Git 中提交的 `deploy/m1-c-2/PlotExpansion.dll`，不得现场重新编译替代，不得使用旧哈希。**
 
+**提交后 HEAD 无关性复核（2026-12-26，r2 修订提交 `b703668932bbb434801424be878220d66ad97278` 之后）**：在同一工作区（此时 HEAD 已从 `c46159c` 前进到 `b703668`）用完全相同的规范命令再执行一次 `-t:Rebuild`，产物 SHA256 仍为 `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`，与 `deploy/m1-c-2/PlotExpansion.dll` 逐字节一致（`cmp` 无差异），且 `PlotExpansion.sourcelink.json` 不存在——实证关闭 SourceLink 并固定 `SourceRevisionId` 后构建不依赖 git HEAD。
+
 ---
 
 ## B. 候选部署包及 SHA256 清单（规范候选 r2）

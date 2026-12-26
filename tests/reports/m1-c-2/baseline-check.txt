@@ -26,3 +26,4 @@ simulation_tests_last_run: 60 PASS / 0 FAIL / 1 SKIP (T22 SymbolicLink creation 
 mod_scan_status: NOT RUN (game launch prohibited in preparation)
 real_save_access: NONE (not opened/listed/modified)
 details: tests/reports/m1-c-2/dll-hash-investigation.md
+post_commit_rebuild_at_b703668932bbb434801424be878220d66ad97278: 033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6 identical_to_package=yes sourcelink_json_absent=yes

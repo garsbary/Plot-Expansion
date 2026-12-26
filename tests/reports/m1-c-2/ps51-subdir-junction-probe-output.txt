@@ -1,0 +1,21 @@
+PSVersion=5.1.26100.10248
+PSEdition=Desktop
+OS=Microsoft Windows NT 10.0.26300.0
+link attributes=Directory, ReparsePoint
+external direct children count=1
+--- Get-ChildItem -LiteralPath <src> -Recurse -Force -Directory ---
+count=1
+DIR rel=src\sub_junction attrs=Directory, ReparsePoint
+directory enumeration entered external target? False
+--- Get-ChildItem -LiteralPath <src> -Recurse -Force -File ---
+count=1
+FILE rel=src\src_file.txt attrs=Archive len=6
+file enumeration entered external target? False
+--- Get-ChildItem -LiteralPath <src> -Recurse -Force (all) ---
+count=2
+ALL rel=src\sub_junction attrs=Directory, ReparsePoint
+ALL rel=src\src_file.txt attrs=Archive
+--- Explicit direct enumeration of the Junction path (shows target is reachable if entered) ---
+direct children of junction path count=1
+JUNCTION_CHILD rel=src\sub_junction\external_secret.txt
+cleanup done; temp root exists=False

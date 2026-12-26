@@ -7,9 +7,11 @@
   It validates source/target paths, refuses to overwrite an existing backup,
   copies the whole selected directory tree, and verifies SHA256 manifests of
   both source and backup. It does not use robocopy /MIR or any sync/delete tool.
-  A source root, existing backup root, or any enumerated child that is itself a
-  reparse point (Junction/SymbolicLink/other) is rejected without following,
-  modifying, or deleting the link.
+  A source root, existing backup root, or any child encountered during tree
+  traversal that is itself a reparse point (Junction/SymbolicLink/other) is
+  rejected without following, modifying, or deleting the link. Traversal is an
+  explicit non-recursive stack walk (it does not use Get-ChildItem -Recurse),
+  and each child is checked for ReparsePoint BEFORE descending into it.
 
   Default (production) mode only accepts the exact expected save directory:
     %USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen
@@ -80,15 +82,49 @@ function Get-Sha256 {
   }
 }
 
-function Get-Manifest {
+function Get-SafeTree {
   param([string]$Root)
   $rootFull = Get-NormPath $Root
-  $items = @()
-  $files = @(Get-ChildItem -LiteralPath $rootFull -Recurse -Force -File | Sort-Object FullName)
-  foreach ($f in $files) {
-    if (($f.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-      throw ('reparse point file is not supported: ' + $f.FullName)
+  try { $rootIsReparse = Test-IsReparsePoint $rootFull }
+  catch { throw ('cannot read directory attributes: ' + $_.Exception.Message + '; refusing to continue: ' + $rootFull) }
+  if ($rootIsReparse) {
+    throw ('root directory is a reparse point (Junction/SymbolicLink or other reparse type); refusing to follow, read, copy, modify, or delete it: ' + $rootFull)
+  }
+  $dirList = New-Object System.Collections.ArrayList
+  $fileList = New-Object System.Collections.ArrayList
+  $stack = New-Object System.Collections.Stack
+  $stack.Push($rootFull)
+  while ($stack.Count -gt 0) {
+    $current = [string]$stack.Pop()
+    $entries = @(Get-ChildItem -LiteralPath $current -Force)
+    foreach ($entry in $entries) {
+      $attrs = $entry.Attributes
+      # Check BEFORE descending/copying/reading: any reparse point (including a subdirectory Junction) aborts the walk.
+      if (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw ('reparse point (Junction/SymbolicLink or other reparse type) encountered in directory tree; refusing to follow, read, copy, modify, or delete it: ' + $entry.FullName)
+      }
+      if (($attrs -band [System.IO.FileAttributes]::Directory) -ne 0) {
+        [void]$dirList.Add($entry.FullName)
+        $stack.Push($entry.FullName)
+      }
+      else {
+        [void]$fileList.Add($entry)
+      }
     }
+  }
+  return [pscustomobject]@{
+    Root = $rootFull
+    Directories = @($dirList | Sort-Object)
+    Files = @($fileList | Sort-Object FullName)
+  }
+}
+
+function Get-Manifest {
+  param([string]$Root)
+  $tree = Get-SafeTree -Root $Root
+  $rootFull = $tree.Root
+  $items = @()
+  foreach ($f in $tree.Files) {
     $rel = $f.FullName.Substring($rootFull.Length + 1).Replace('\', '/')
     $items += [pscustomobject]@{
       RelativePath = $rel
@@ -101,14 +137,11 @@ function Get-Manifest {
 
 function Get-DirectoryList {
   param([string]$Root)
-  $rootFull = Get-NormPath $Root
+  $tree = Get-SafeTree -Root $Root
+  $rootFull = $tree.Root
   $dirs = @()
-  $all = @(Get-ChildItem -LiteralPath $rootFull -Recurse -Force -Directory | Sort-Object FullName)
-  foreach ($d in $all) {
-    if (($d.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-      throw ('reparse point directory is not supported: ' + $d.FullName)
-    }
-    $dirs += $d.FullName.Substring($rootFull.Length + 1).Replace('\', '/')
+  foreach ($d in $tree.Directories) {
+    $dirs += $d.Substring($rootFull.Length + 1).Replace('\', '/')
   }
   return @($dirs)
 }
@@ -151,16 +184,14 @@ function Copy-TreeNoDelete {
   $dst = Get-NormPath $Destination
   if (-not (Test-Path -LiteralPath $src -PathType Container)) { throw ('source is not a directory: ' + $src) }
   if (Test-Path -LiteralPath $dst) { throw ('destination already exists: ' + $dst) }
+  # Walk and validate the whole tree BEFORE creating the destination or copying anything.
+  $tree = Get-SafeTree -Root $src
   [void][System.IO.Directory]::CreateDirectory($dst)
-  $dirs = @(Get-ChildItem -LiteralPath $src -Recurse -Force -Directory | Sort-Object FullName)
-  foreach ($d in $dirs) {
-    if (($d.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw ('reparse point not supported: ' + $d.FullName) }
-    $rel = $d.FullName.Substring($src.Length + 1)
+  foreach ($d in $tree.Directories) {
+    $rel = $d.Substring($src.Length + 1)
     [void][System.IO.Directory]::CreateDirectory((Join-Path $dst $rel))
   }
-  $files = @(Get-ChildItem -LiteralPath $src -Recurse -Force -File | Sort-Object FullName)
-  foreach ($f in $files) {
-    if (($f.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw ('reparse point not supported: ' + $f.FullName) }
+  foreach ($f in $tree.Files) {
     $rel = $f.FullName.Substring($src.Length + 1)
     $to = Join-Path $dst $rel
     $parent = [System.IO.Path]::GetDirectoryName($to)
@@ -262,16 +293,16 @@ try {
   Write-Log ('backupTarget=' + $targetDir)
   Write-Log 'target path validation: PASS (outside source, outside repo, not existing)'
 
+  Write-Log 'reading source manifest BEFORE creating any backup target or copying...'
+  $sourceBefore = @(Get-Manifest $sourceFull)
+  $dirsBefore = @(Get-DirectoryList $sourceFull)
+  Write-Log ('source files=' + $sourceBefore.Count + ', directories=' + $dirsBefore.Count)
+
   [void][System.IO.Directory]::CreateDirectory($backupRootFull)
   [void][System.IO.Directory]::CreateDirectory($targetDir)
   $payloadDir = Join-Path $targetDir 'payload'
   $logPath = Join-Path $backupRootFull ($targetName + '.log')
   $script:LogFilePath = $logPath
-
-  Write-Log 'reading source manifest BEFORE copy...'
-  $sourceBefore = @(Get-Manifest $sourceFull)
-  $dirsBefore = @(Get-DirectoryList $sourceFull)
-  Write-Log ('source files=' + $sourceBefore.Count + ', directories=' + $dirsBefore.Count)
 
   Write-Log ('copying source tree to payload (no delete, no robocopy): ' + $payloadDir)
   Copy-TreeNoDelete -Source $sourceFull -Destination $payloadDir

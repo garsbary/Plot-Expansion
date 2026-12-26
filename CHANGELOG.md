@@ -7,6 +7,23 @@
 
 ---
 
+## [0.1.0 · M1 · docs + tools · m1-c-2-prep-review-r3] · 2026-12-26 · M1-C-2 准备包子目录 Junction 递归枚举核查与显式遍历加固（r3）：PS 5.1 探针实测、Get-SafeTree 逐层拒绝、T24/T25、73 PASS / 0 FAIL / 1 SKIP（仅准备脚本/测试/文档；未改代码；未部署；未获执行授权）
+
+> 状态：**M1-C-1 已通过 ChatGPT 代码审查与创作者正式验收（未实机）**；M1-C-2 准备包 r2 主要审查事项已通过，本条 r3 处理唯一补充审查项“递归枚举是否可能进入子目录 Junction”；**仍处于准备/审查阶段且未获正式执行授权**；本条目不构成执行授权。
+
+- **PowerShell 5.1 行为实测（探针）**：新增 `scripts/m1-c-2/Probe-PS51-JunctionBehavior.ps1`（73 行，SHA256 `456bb1b6100327f9db1fab0552059680f1d4f21dcd4d0118ef5c71288043a751`），在 `%TEMP%` 独立目录创建源目录、独立外部目录与指向外部的子目录 Junction `sub_junction`，实测 **PSVersion 5.1.26100.10248（Desktop）**：`Get-ChildItem -LiteralPath <src> -Recurse -Force -Directory` 仅返回 Junction 自身（`Directory, ReparsePoint`），`-File` 仅返回 `src\src_file.txt`，均未进入外部目标；显式传入 Junction 路径时可见目标内 1 个文件。原始输出 `tests/reports/m1-c-2/ps51-subdir-junction-probe-output.txt`（21 行，SHA256 `d2edd09e23e69f9a38878575a59235b6388b53bea4ab3c13dc9528b1f124feac`）；分析报告 `tests/reports/m1-c-2/ps51-subdir-junction-analysis.md`（SHA256 `25e6ff3fc46e49e70a9376fd4367ee761199207145083b378f7e3ecba506420c`）。边界：仅本机该 PS 5.1 版本/Junction 实测；SymbolicLink 仍因权限 SKIP，其他 reparse 类型未实测。
+- **原检查顺序不算显式保证 → 脚本显式遍历加固**：原 `Get-Manifest` 只检查枚举到的文件、不检查子目录重解析点（本机 5.1 下会静默跳过 Junction 而非 fail-closed）；备份先创建备份目录/目标目录再读源清单；`Copy-TreeNoDelete` 先建目标目录再枚举。修订：
+  - `Backup-SaveDirectory.ps1`（379 行、纯 ASCII、SHA256 `84fc16da85111c3cd6fc39a5a5131624e7217c52230cd48e312195e3e662f5e1`）与 `Restore-SaveDirectory.ps1`（542 行、纯 ASCII、SHA256 `8ad32fe8e84084b803c560bccdc23a944c6f1126f64c060ecc66d4b987bbb9db`）均新增 `Get-SafeTree`：**不使用 `Get-ChildItem -Recurse`**，改用 `Stack` 显式逐层遍历；对每个子项在压栈/读取/复制**之前**检查 `ReparsePoint`，命中立即抛错 `reparse point ... encountered in directory tree; refusing to follow, read, copy, modify, or delete it: <path>`；`Get-Manifest`、`Get-DirectoryList`、`Copy-TreeNoDelete` 全部改用。
+  - 备份在创建任何备份根/目标目录之前先完成 `Get-Manifest`+`Get-DirectoryList` 源树遍历校验；`Copy-TreeNoDelete` 在创建目标目录前先完成整树校验；恢复目标/备份 payload/安全包前置校验与恢复后校验全部复用该遍历；`SafetyRoot` 必填、dry-run 零修改、EXTRA 警告、pre-restore 安全包、回滚指令、恢复后实测 SHA256 清单与全一致才报 `RESTORE_VERIFIED_IDENTICAL` 均保留。
+- **新增子目录 Junction 模拟测试**：`Test-Scripts-Simulation.ps1`（449 行、纯 ASCII、SHA256 `a41297bc3de85919997bf2583139ca0c2a77a9a7980fe1d2661060d41916cc7b`）新增 T24（备份源树内子目录 Junction 拒绝，8 断言）与 T25（恢复目标树内子目录 Junction 拒绝，5 断言）；验证拒绝输出含 `linked_external`、未列出/复制外部文件名、未创建备份根/目标目录或安全目录、外部与源/目标内容哈希/数量不变、Junction 链接保留且仍为 `ReparsePoint`、T24 链接仍可解析到外部目录；清理先非递归删除 4 条测试链接再删临时根并写日志。
+- **模拟测试最终结果**：`SIMULATION_TEST_PASS count=73`（**73 PASS / 0 FAIL / 1 SKIP**，退出码 0）；唯一 SKIP 仍为 T22 SymbolicLink（本机权限不足未实测），不计 PASS；日志 `tests/reports/m1-c-2/script-simulation-log.txt`（253 行，SHA256 `88b9b257b3163291ec3ae7646b0cb2a829349b29791446d64cbebb9472b00049`）；仅在 `%TEMP%\PlotExpansion-M1C2-ScriptTest-<GUID>` 独立目录运行并清理，**真实存档从未访问/备份/恢复**。
+- **手册 r3**：`docs/plans/m1-c-2-test-manual.md`（454 行，SHA256 `e8c2698155c1f1317fd7d2353972721f2bf19b93678172ae4914ca240e3415ea`；仍 33 用例×8 要素、不含 M1-C-3；`garsbary`/`C:\Users\` 0 命中）。新增 §0 第 10 条：目录树内部任何重解析点（含子目录 Junction）立即拒绝、不跟随/不读取/不复制/不修改/不删除；脚本不用 `Get-ChildItem -Recurse`；备份先源树校验再创建备份目录；遇拒绝停查链接来源，不手动删/跟随。头部状态同步 rev8。
+- **文档与记录同步**：`docs/plans/m1-c-implementation-plan.md` 更新 **rev8**（新增 §0.5，更新头部/§2.7/§5.3 当前状态）；`docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md`、`tests/test-log.md`、`tests/reports/m1-c-2/{preparation-report.md,baseline-check.txt}` 同步 r3；准备报告新增 §0.1，更新脚本/测试数字、哈希、T24/T25、r3 diff 与结论。
+- **明确未做**：未修改任何已验收 `.cs`、测试 C#、工程配置或 `src/.../manifest.xml`（`git diff 4774775 -- src tests/PlotExpansion.Tests` 为空）；未部署、未启动游戏、未访问/备份/恢复/修改真实存档、未修改自动保存/Steam 云同步设置、未运行 `mod-scan`、未执行任何实机用例、未执行 M1-C-3、未进入 M2。
+- **四态口径**：小D准备包 r3 修订完成并提交=**是**；ChatGPT 对 r3 的审查=**待审查**；创作者对 M1-C-1 正式验收=**已通过（2026-12-26，未实机）**，对 M1-C-2 执行授权=**未授权**；游戏实机验证=**否**。
+
+---
+
 ## [0.1.0 · M1 · docs + tools · m1-c-2-prep-review-r2] · 2026-12-26 · M1-C-2 准备包审查修订 r2：唯一候选 DLL、根重解析点拒绝、SafetyRoot 必填、手册去本机路径、60 PASS/1 SKIP（仅脚本/候选包/文档；未改代码；未部署；未获执行授权）
 
 > 状态：**M1-C-1 已通过 ChatGPT 代码审查与创作者正式验收（未实机）**；M1-C-2 准备包完成审查修订 r2，**仍处于准备/审查阶段且未获正式执行授权**；本条目不构成执行授权。

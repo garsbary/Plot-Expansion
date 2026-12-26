@@ -8,7 +8,10 @@
   launches the game, and never touches the game install directory or the repo
   contents (except writing the requested -LogPath). Test-created Junction links
   (and SymbolicLink if the OS privilege allows creating one) are recorded and
-  removed non-recursively before the temp root is deleted.
+  removed non-recursively before the temp root is deleted. T24/T25 verify that a
+  subdirectory Junction inside a backup source / restore target is rejected
+  before descending, read, copied, modified, or deleted, leaving both the source
+  tree and the external junction target unchanged.
 #>
 [CmdletBinding()]
 param(
@@ -359,6 +362,51 @@ try {
   Write-Log ('--- T23 omitted SafetyRoot output ---'); Write-Log $r.Output
   Assert-True ($r.Code -ne 0 -and $r.Output -match 'SafetyRoot') 'T23 restore rejects omitted mandatory SafetyRoot'
   Assert-True (Test-MapEqual $srcOriginal (Get-TreeMap $src)) 'T23 target unchanged when SafetyRoot omitted'
+
+  # T24: subdirectory Junction inside backup source tree is rejected BEFORE descending/reading/copying; external target untouched
+  $subExt = Join-Path $tempRoot 'subdir_junction_external'
+  $subSrc = Join-Path $tempRoot 'subdir_junction_source'
+  $subBackup = Join-Path $tempRoot 'subdir_junction_backup_dest'
+  [void][System.IO.Directory]::CreateDirectory($subExt)
+  [void][System.IO.Directory]::CreateDirectory($subSrc)
+  Write-TextFile (Join-Path $subExt 'external_secret.txt') 'EXTERNAL-SECRET-MUST-NOT-BE-READ-OR-COPIED'
+  Write-TextFile (Join-Path $subSrc 'saves_index.es3') '{"slots":[1]}'
+  Write-TextFile (Join-Path $subSrc 'save_1.es3') 'SAVE1-SUBDIR-JUNCTION-TEST'
+  Write-TextFile (Join-Path $subSrc 'nested\keep.txt') 'keep'
+  $subLink = Join-Path $subSrc 'linked_external'
+  [void](New-Item -ItemType Junction -Path $subLink -Target $subExt -ErrorAction Stop)
+  [void]$script:TestLinks.Add($subLink)
+  Write-Log ('for T24 subdirectory junction created: ' + $subLink + ' -> ' + $subExt)
+  $subExtBefore = Get-TreeMap $subExt
+  $subSrcBefore = Get-TreeMap $subSrc
+  Write-Log ('T24 baseline external files=' + $subExtBefore.Count + ', source files=' + $subSrcBefore.Count)
+  $r = Invoke-ChildScript $backupScript @('-SourceDir', $subSrc, '-BackupRoot', $subBackup, '-SimulationTest')
+  Write-Log ('--- T24 subdirectory junction backup refusal output ---'); Write-Log $r.Output
+  Assert-True ($r.Code -ne 0 -and $r.Output -match 'reparse point .* encountered in directory tree; refusing to follow' -and $r.Output -match 'linked_external') 'T24 backup rejects subdirectory Junction inside source tree'
+  Assert-True ($r.Output -notmatch 'external_secret\.txt') 'T24 refusal output does not enumerate external junction target file'
+  Assert-True (-not (Test-Path -LiteralPath $subBackup)) 'T24 no backup directory created after subdirectory Junction refusal'
+  Assert-True ((Test-MapEqual $subExtBefore (Get-TreeMap $subExt)) -and ($subExtBefore.Count -eq 1)) 'T24 external junction target content unchanged after refusal'
+  Assert-True ((Test-MapEqual $subSrcBefore (Get-TreeMap $subSrc)) -and ($subSrcBefore.Count -eq 3)) 'T24 source directory content unchanged after refusal'
+  Assert-True ((Test-Path -LiteralPath $subLink) -and (Test-IsReparse $subLink)) 'T24 subdirectory junction link itself preserved'
+  Assert-True (@(Get-ChildItem -LiteralPath $subLink -Force).Count -eq 1) 'T24 junction still resolves to untouched external directory'
+  Assert-True (-not (Test-Path -LiteralPath (Join-Path $subBackup 'external_secret.txt'))) 'T24 external file not copied into backup destination'
+
+  # T25: subdirectory Junction inside restore target tree is rejected BEFORE any target change; external target untouched
+  $subTarget = Join-Path $tempRoot 'subdir_junction_target'
+  $subTargetSafety = Join-Path $tempRoot 'subdir_junction_safety'
+  Copy-TreeLocal -Source $src -Dest $subTarget
+  $subTargetLink = Join-Path $subTarget 'linked_external'
+  [void](New-Item -ItemType Junction -Path $subTargetLink -Target $subExt -ErrorAction Stop)
+  [void]$script:TestLinks.Add($subTargetLink)
+  Write-Log ('for T25 subdirectory junction created: ' + $subTargetLink + ' -> ' + $subExt)
+  $subTargetBefore = Get-TreeMap $subTarget
+  $r = Invoke-ChildScript $restoreScript @('-BackupDir', $backupDir, '-TargetDir', $subTarget, '-SafetyRoot', $subTargetSafety, '-SimulationTest', '-ExecuteRestore', '-AllowRemoveExtraTargetFiles')
+  Write-Log ('--- T25 subdirectory junction restore refusal output ---'); Write-Log $r.Output
+  Assert-True ($r.Code -ne 0 -and $r.Output -match 'reparse point .* encountered in directory tree; refusing to follow' -and $r.Output -match 'linked_external') 'T25 restore rejects subdirectory Junction inside target tree'
+  Assert-True ((Test-MapEqual $subTargetBefore (Get-TreeMap $subTarget)) -and ($subTargetBefore.Count -eq $srcOriginal.Count)) 'T25 restore target content unchanged after subdirectory Junction refusal'
+  Assert-True (Test-MapEqual $subExtBefore (Get-TreeMap $subExt)) 'T25 external junction target content unchanged after restore refusal'
+  Assert-True ((Test-Path -LiteralPath $subTargetLink) -and (Test-IsReparse $subTargetLink)) 'T25 subdirectory junction link itself preserved after restore refusal'
+  Assert-True (-not (Test-Path -LiteralPath $subTargetSafety)) 'T25 no safety directory created after restore subdirectory Junction refusal'
 
   Write-Log ('SIMULATION_TEST_PASS count=' + $script:PassCount)
 }

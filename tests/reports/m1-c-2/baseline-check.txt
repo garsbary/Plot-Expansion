@@ -1,5 +1,5 @@
-M1-C-2 preparation baseline & build check (r2 review revision; supersedes r1 record)
-previous_prep_commit: c46159c4dc75ff637c56768881fb7b922355fb87
+M1-C-2 preparation baseline & build check (r3 subdir-reparse hardening; supersedes r2 record)
+previous_prep_commit_r2: b703668932bbb434801424be878220d66ad97278 + post-commit verification 03be8a0a1fe309f7954deb73e32b06cd08d3cedb
 accepted_code_commit: 4774775724aff32208444e90741e0cc4b456c8b6
 accepted_code_short: 4774775
 code_diff_since_accepted (src tests/PlotExpansion.Tests): (empty = no code/test changes)
@@ -22,8 +22,9 @@ historical_r5_report_sha256: a7b8844115f27b2e93eebbb4120a0c8da33dafddead898e4f35
 historical_build_log_mtimes_vs_commits: initial build 13:02:35 before 5e102d0 commit 13:04:14; R5 build 13:30:13 before 4774775 commit 13:32:29 (+0800)
 temp_archive_4774775_build_sha256: d5086002f7a6cd344729b6b6f84f739f1546da6ff2804666c6bf2044beddc3bd (same InfoVersion; differs only by embedded temp PDB absolute path)
 dotnet_sdk: 10.0.405
-simulation_tests_last_run: 60 PASS / 0 FAIL / 1 SKIP (T22 SymbolicLink creation requires Administrator privilege on this machine; T20/T21 Junction tested)
+simulation_tests_last_run: 73 PASS / 0 FAIL / 1 SKIP (T22 SymbolicLink creation requires Administrator privilege on this machine; T20/T21 root Junction + T24/T25 subdirectory Junction tested)
+ps51_subdir_junction_probe: PSVersion 5.1.26100.10248 Desktop; -Directory returned junction only, -File returned source file only, neither entered external target; details tests/reports/m1-c-2/ps51-subdir-junction-analysis.md
 mod_scan_status: NOT RUN (game launch prohibited in preparation)
 real_save_access: NONE (not opened/listed/modified)
-details: tests/reports/m1-c-2/dll-hash-investigation.md
+details: tests/reports/m1-c-2/dll-hash-investigation.md; tests/reports/m1-c-2/ps51-subdir-junction-analysis.md
 post_commit_rebuild_at_b703668932bbb434801424be878220d66ad97278: 033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6 identical_to_package=yes sourcelink_json_absent=yes

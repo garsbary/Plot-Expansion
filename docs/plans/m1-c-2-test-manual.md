@@ -1,9 +1,9 @@
 # M1-C-2 实机测试操作手册（准备版 · 非执行授权）
 
-> 生成日期：2026-12-26（审查修订版 r2）
+> 生成日期：2026-12-26（审查修订版 r3）
 > 状态：**M1-C-2 准备阶段手册（非执行授权）**；M1-C-1 已通过 ChatGPT 代码审查与创作者正式验收（尚未实机验证）；M1-C-2 尚未获得部署/实机正式执行授权；**本手册不构成执行授权**。本轮未部署、未启动游戏、未接触真实存档。
-> 审查修订要点：唯一候选 DLL 更新为 `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`；示例路径全部改为通用占位符并禁止照抄小D机器路径；恢复脚本 `-SafetyRoot` 必填；备份/恢复脚本对源/目标根目录重解析点默认拒绝。
-> 依据：`docs/plans/m1-c-implementation-plan.md`（本轮更新后的 rev6 状态）、`tests/test-log.md`、`scripts/m1-c-2/` 备份恢复脚本与 `deploy/m1-c-2/` 候选包。
+> 审查修订要点：唯一候选 DLL 为 `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`；示例路径全部改为通用占位符并禁止照抄小D机器路径；恢复脚本 `-SafetyRoot` 必填；备份/恢复脚本对源/目标根目录及目录树内部任何重解析点（含子目录 Junction）默认拒绝，遍历不依赖 `Get-ChildItem -Recurse`。
+> 依据：`docs/plans/m1-c-implementation-plan.md`（rev8 状态）、`tests/test-log.md`、`scripts/m1-c-2/` 备份恢复脚本与 `deploy/m1-c-2/` 候选包。
 > 范围：M1-C-2 场景 T-C-01～T-C-31（可选 T-C-34）+ 收尾 T-C-35。**M1-C-3 的夜切钩子只读探查（T-C-32/T-C-33）不在本范围，不得擅自执行。**
 
 ## 0. 安全边界与口径（执行前必须阅读）
@@ -17,6 +17,7 @@
 7. **已知不可安全构造项**：`Has/Get` 抛异常或成功读到 `null` 的 `BadLocked`、内存状态序列化失败分支由离线 S-86–S-89 覆盖；实机不得宣称其已通过，只记录可构造的 `value_string`/`absent` 场景。
 8. **路径必须由创作者按自己电脑的实际目录填写**：本手册命令中的 `<...>` 全部是通用占位符；小D本机构建/调查日志中的历史绝对路径（形如 `C:\Users\<小D机器用户名>\...`）仅作历史证据，**不得照抄小D机器上的绝对路径**。`-BackupRoot`、`-BackupDir`、`-SafetyRoot` 必须由创作者按自己电脑的实际目录选择并替换占位符；正式执行前必须逐字核对脚本启动日志打印的 `source=`、`backupRoot=`、`backupTarget=`、`backupDir=`、`targetDir=`、`safetyRoot=` 是否为你选择的实际目录且方向正确（源=存档、目标=你指定的备份/安全目录或恢复目标=存档）。
 9. **根目录重解析点拒绝（默认拒绝）**：脚本在读取/改动前检查 `SourceDir`、`TargetDir`、`BackupRoot`/`BackupDir`/`SafetyRoot` 及备份 `payload` 根目录自身属性；若其自身是 Junction、SymbolicLink 或其他 ReparsePoint，直接报 `root directory is a reparse point ...` 并退出拒绝，不跟随链接、不修改也不删除链接本身。正式执行所用目录应为普通目录（非链接）。
+10. **目录树内部重解析点拒绝（含子目录 Junction）**：脚本**不使用 `Get-ChildItem -Recurse`**，而是显式逐层遍历；在进入每个子目录、读取/复制每个文件之前先检查其 `ReparsePoint` 属性。若源目录/恢复目标/备份 payload 的任意子目录是 Junction、SymbolicLink 或其他 ReparsePoint，脚本立即报 `reparse point ... encountered in directory tree; refusing to follow, read, copy, modify, or delete it` 并拒绝；不会进入其目标目录、不会读取或复制外部文件、不会修改或删除链接本身。备份在创建任何备份目录/复制前完成源树校验；恢复在创建安全目录或改动目标前完成校验。正式执行如遇到拒绝但目录树本不应有链接，先停止并排查该链接来源，不要手动删除或跟随它。
 
 ### 0.1 已验收面板 21 按钮精确位置与标签（核对自 `DebugPanel.Register`）
 

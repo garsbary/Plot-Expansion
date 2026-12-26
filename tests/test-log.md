@@ -71,12 +71,12 @@
 | T-43 | 混乱值埋点累加正确但不显示（启用后再验证四档） | 系统 | 未验证 | | |
 | T-44 | 第二章 · 霍尔特触发与角色插口 | 后期 | 未验证 | | |
 
-## 五、M1-C 状态服务与 F9 面板（M1-C-1 已审查+已正式验收、未实机；M1-C-2 仅准备）
+## 五、M1-C 状态服务与 F9 面板（M1-C-1 已审查+已正式验收、未实机；M1-C-2 仅准备 r3）
 
 | 编号 | 验证项 | 关联 | 状态 | 环境 / 日期 | 备注 |
 |---|---|---|---|---|---|
 | M1-C-1-OFF | M1-C-1 离线单元/组件测试 1161 项、两工程编译 | M1-C-1 `4774775` | 通过（仅离线自测，非实机） | .NET SDK 10.0.405 / 2026-12-26 | PASS 1161 / FAIL 0、0 警告 0 错误；ChatGPT 代码审查通过、创作者 2026-12-26 正式验收；**未部署、未实机**；报告 `tests/reports/m1-c/` |
-| M1-C-2-PREP | M1-C-2 候选部署包与备份/恢复脚本（审查修订 r2）模拟测试 | 准备阶段（非执行授权） | 准备/审查修订完成（未做实机） | Windows PowerShell 5.1 / .NET SDK 10.0.405 / 2026-12-26 | 唯一候选 DLL 固定 `SourceRevisionId=4774775...` + `EnableSourceLink=false` 重建 0 警告 0 错误、SHA256 `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`（旧 `d0f8ec84`/`a7b88441`/`fbb7d911` 作废）；脚本模拟 **60 PASS / 0 FAIL / 1 SKIP（T22 SymbolicLink 权限不足未实测；T20/T21 Junction 源根/目标根拒绝、T23 SafetyRoot 必填拒绝已 PASS）**，`%TEMP%` 独立目录运行并清理（`tests/reports/m1-c-2/script-simulation-log.txt`）；**仍未访问/备份/恢复真实存档、未部署、未启动游戏、未运行 `mod-scan`；M1-C-2 未获执行授权** |
+| M1-C-2-PREP | M1-C-2 候选部署包与备份/恢复脚本（审查修订 r2 + r3 子目录 Junction 递归加固）模拟测试 | 准备阶段（非执行授权） | 准备/审查修订完成（未做实机） | Windows PowerShell 5.1 (5.1.26100.10248) / .NET SDK 10.0.405 / 2026-12-26 | 唯一候选 DLL 固定 `SourceRevisionId=4774775...` + `EnableSourceLink=false` 重建 0 警告 0 错误、SHA256 `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`（旧 `d0f8ec84`/`a7b88441`/`fbb7d911` 作废）；脚本改为显式 `Get-SafeTree` 栈式逐层遍历（不使用 `-Recurse`，树内任何重解析点子项进入前拒绝；备份先源树校验再创建备份目录）；PS 5.1 探针实测子目录 Junction 默认 `-Recurse` 未进入目标（`ps51-subdir-junction-probe-output.txt` / `ps51-subdir-junction-analysis.md`）；模拟 **73 PASS / 0 FAIL / 1 SKIP（T22 SymbolicLink 权限不足未实测；T20/T21 根 Junction、T24/T25 子目录 Junction 拒绝、T23 SafetyRoot 必填拒绝已 PASS）**，`%TEMP%` 独立目录运行并清理（`tests/reports/m1-c-2/script-simulation-log.txt`，253 行）；**仍未访问/备份/恢复真实存档、未部署、未启动游戏、未运行 `mod-scan`；M1-C-2 未获执行授权** |
 | T-C-01～T-C-31、T-C-34、T-C-35 | M1-C-2 部署、`mod-scan`、F9 面板、内存/落盘边界、坏档/强制重置/门禁/重读与恢复校验 | M1-C-2 | **未验证** | | 手册 `docs/plans/m1-c-2-test-manual.md`；**M1-C-2 尚未获正式执行授权**，须在创作者批准执行并按 P-01～P-09 完成后填写真实结果 |
 
 ## 记录写法

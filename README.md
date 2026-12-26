@@ -2,7 +2,7 @@
 
 《深空当铺》（Probably Stolen）的非官方剧情 mod 设计仓库：给原版剧情较薄的角色（屠夫、伦警官、通缉犯）补长期剧情与互动，并为买下店铺后的后期提供新目标。
 
-> **当前阶段（2026-12-27）**　M1-C-2 首轮复测准备完成。[新候选 retest1](deploy/m1-c-2-retest1/PACKAGE-INFO.md) 基于 F9 修复 2c8c584，尚未部署或实机验证。上轮 T-C-03 失败后已恢复存档。参见 [复测手册](docs/plans/m1-c-2-retest1-manual.md)、[准备报告](tests/reports/m1-c-2-retest1/report.md) 和 [Codex 工作记录](docs/CODEX-WORKLOG.md)。
+> **当前阶段（2026-12-27）**　M1-C-2 第一轮实机复测已收尾。T-C-01、03、35 通过，T-C-02 因主菜单无法打开 F9 未执行。工作进入第二轮准备。见[实机报告](tests/reports/m1-c-2-retest1/live-report.md)、[第二轮计划](docs/plans/m1-c-2-retest2-plan.md)和[工作记录](docs/CODEX-WORKLOG.md)。
 > M0 已实机验证。M1-A rev2、M1-B-1 至 3、M1-C-1 已按原基线验收。伦警官线 v14 与屠夫线为设计稿，剧情功能尚未上线。
 
 ## 快速入口

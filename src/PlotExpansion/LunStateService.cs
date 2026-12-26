@@ -1193,7 +1193,7 @@ namespace PlotExpansion
                 return false;
             }
 
-            EnsureRunIdRefreshed(store);
+            EnsureRunIdRefreshed(store, guard.Current);
 
             string reason;
             string runId = NormalizeRunId(getRunId(store));
@@ -1207,33 +1207,61 @@ namespace PlotExpansion
         }
 
         /// <summary>
-        /// 空 runID 过渡：仅当当前令牌 RunId 为空串、当前令牌绑定的 store 与传入 store 为同一引用、
-        /// 且 store 的 runID 已非空（新游戏 InitialSave 生成 GUID 后）时，以同一 store + 新 runID 重签令牌
-        /// （代次 +1，旧空 runID 令牌全部失效）。调用方需重新读取 <see cref="CurrentToken"/>。
-        /// 不读写存档数据；不修改游戏状态。
+        /// 仅供 F9 在新点击开始时使用。检查入口捕获的令牌，只允许同一对象首次获得 runID。
+        /// 已经发出的请求和二次确认仍须校验各自的原令牌，不能在失败后用此方法重试。
         /// </summary>
-        private void EnsureRunIdRefreshed(object store)
+        internal bool TryBeginPanelAction(SaveSessionToken observed, out SaveSessionToken token)
         {
-            SaveSessionToken current = guard.Current;
-            if (current == null || current.RunId.Length != 0)
+            token = null;
+            if (!active || observed == null || !ReferenceEquals(observed, guard.Current))
             {
-                return;
+                return false;
             }
 
-            if (!ReferenceEquals(current.Store, store))
+            object store = GetStoreOrNullSafe();
+            if (!ReferenceEquals(store, observed.Store) || !ReferenceEquals(observed, guard.Current))
             {
-                return;
+                return false;
+            }
+
+            // 只接受本次检查返回的令牌。重签日志等回调可能重入，不能直接拿最新会话接手本次点击。
+            SaveSessionToken candidate = EnsureRunIdRefreshed(store, observed);
+            if (!IsTokenCurrent(candidate))
+            {
+                return false;
+            }
+
+            token = candidate;
+            return true;
+        }
+
+        /// <summary>
+        /// 同一存档从空 runID 过渡到正式编号时重签，返回本次签发的令牌；否则返回原令牌。
+        /// TryPrepareWriteAccess 仍校验调用方传入的令牌，旧令牌立即失效。不读写存档数据。
+        /// </summary>
+        private SaveSessionToken EnsureRunIdRefreshed(object store, SaveSessionToken current)
+        {
+            if (current == null || current.RunId.Length != 0 || !ReferenceEquals(current.Store, store))
+            {
+                return current;
             }
 
             string runIdNow = NormalizeRunId(getRunId(store));
             if (runIdNow.Length == 0)
             {
-                return;
+                return current;
             }
 
             int slotId = getSlotId(store);
+            if (!ReferenceEquals(current, guard.Current))
+            {
+                return null;
+            }
+
             SaveSessionToken refreshed = guard.BeginSession(store, runIdNow, slotId);
+            DisableTestModeOnSessionChange("新游戏 runID 已生成");
             Info("检测到 runID 已生成：已重签会话令牌（旧空 runID 令牌作废）；" + refreshed);
+            return refreshed;
         }
 
         private void DisableTestModeOnSessionChange(string reason)

@@ -36,6 +36,7 @@
     <Compile Include="..\..\src\PlotExpansion\Core\PanelActionConfirm.cs" Link="Core\PanelActionConfirm.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\TestModeGate.cs" Link="Core\TestModeGate.cs" />
     <Compile Include="..\..\src\PlotExpansion\LunStateService.cs" Link="LunStateService.cs" />
+    <Compile Include="..\..\src\PlotExpansion\DebugPanel.cs" Link="DebugPanel.cs" />
   </ItemGroup>
 
   <ItemGroup>

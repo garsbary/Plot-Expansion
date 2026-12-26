@@ -13,7 +13,7 @@ namespace PlotExpansion.Tests
     /// M1-A rev2 离线单元测试：数据模型默认值 + 纯函数规则边界（含 2026-12-24 成瘾与每日 tick 修订）。
     /// 零外部测试框架；每条断言打印输入/期望/实际，失败时退出码为 1。
     /// </summary>
-    internal static class Program
+    internal static partial class Program
     {
         private static int passCount;
         private static int failCount;
@@ -28,8 +28,8 @@ namespace PlotExpansion.Tests
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
-            Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1/2/3 + M1-C-1 离线单元测试（规则 + JSON 编解码 + 会话守卫 + 状态服务 + 强制重置 + 确认状态机 + 内存重读语义）");
-            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、Core/PanelActionConfirm.cs、Core/TestModeGate.cs、LunStateService.cs");
+            Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1/2/3 + M1-C-1 + M1-C-2 F9 回归（离线）");
+            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、Core/PanelActionConfirm.cs、Core/TestModeGate.cs、LunStateService.cs、DebugPanel.cs（M1-C-2 模拟游戏接口）");
             Console.WriteLine("测试工程：tests/PlotExpansion.Tests（net10.0，不依赖游戏运行，不读写存档；仅引游戏自带 Newtonsoft.Json.dll 到测试 bin）");
             Console.WriteLine("格式：[PASS/FAIL] 场景（输入） | 期望=... 实际=...");
             Console.WriteLine();
@@ -68,6 +68,7 @@ namespace PlotExpansion.Tests
             TestPanelActionConfirmState();
             TestDirtyRereadMemorySemantics();
             TestTestModeGate();
+            TestPanelSessionTransition();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");

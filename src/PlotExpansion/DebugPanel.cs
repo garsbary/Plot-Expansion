@@ -125,8 +125,7 @@ namespace PlotExpansion
         }
 
         /// <summary>
-        /// 所有按钮统一入口检查：每次点击重新读取 CurrentToken，经 <see cref="F9EntryToken"/> 校验；
-        /// 无活动服务/无有效令牌时不调用任何服务方法、不写存储、不武装确认。
+        /// 先排除无会话，再处理新游戏编号生成。打印、确认和实际操作使用同一份入口令牌。
         /// </summary>
         private bool TryEntry(string buttonName, out SaveSessionToken token)
         {
@@ -134,10 +133,17 @@ namespace PlotExpansion
             bool active = service != null && service.IsActive;
             SaveSessionToken current = active ? service.CurrentToken : null;
             string error;
-            if (!F9EntryToken.TryResolveEntryToken(active, current, out token, out error))
+            if (!F9EntryToken.TryResolveEntryToken(active, current, out var observed, out error))
             {
-                token = null;
                 log.Warning("F9 按钮「" + buttonName + "」已拒绝：" + error + "（未调用服务、未写存储、未武装确认）");
+                return false;
+            }
+
+            if (!service.TryBeginPanelAction(observed, out token))
+            {
+                confirm.Cancel();
+                service.DisableTestMode();
+                log.Warning("F9 按钮「" + buttonName + "」已拒绝：存档对象不可用或会话已变化，已取消确认并关闭测试模式，未执行操作。");
                 return false;
             }
 
@@ -234,7 +240,7 @@ namespace PlotExpansion
             log.Log("IsActive=" + service.IsActive + "；Status=" + service.Status + "；IsDirty=" + service.IsDirty);
             log.Log("RawText=" + (service.RawText == null ? "null" : "长度 " + service.RawText.Length)
                 + "；RawTextPresence=" + service.RawTextPresence);
-            log.Log("LoadError=" + (service.LoadError ?? "<none>") + "；CurrentToken=" + DescribeToken(service.CurrentToken));
+            log.Log("LoadError=" + (service.LoadError ?? "<none>") + "；CurrentToken=" + DescribeToken(token));
             log.Log("测试模式已启用（当前令牌/会话绑定有效）=" + service.IsTestModeEnabled(token)
                 + "（默认关闭；强制重置与坏档注入仅在启用且会话绑定一致时允许，写入前服务/Main 再次校验）");
 

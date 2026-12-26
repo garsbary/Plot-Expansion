@@ -7,6 +7,25 @@
 
 ---
 
+## [0.1.0 · M1 · code + docs · m1-c-1] · 2026-12-26 · M1-C-1 实施：F9 M1 调试面板、受控强制重置、只读 RawTextPresence、确认状态机与 Dirty 重读确认（代码+离线测试已提交；待 ChatGPT 审查与创作者验收；未部署、未实机）
+
+- **授权与决定记录**：创作者 2026-12-26 明确批准 **M1-C-1 开始编码**（仅覆盖 M1-C-1，完成后立即停止）；同日裁定 **D-C-3** 确认窗口统一 15 秒、**D-C-4** 实机测试前关闭自动保存并暂停 Steam 云同步、**D-C-5** 创作者亲自操作实机（ChatGPT 提供逐步清单，小D负责代码与报告）、**D-C-6** 规则自检只检查当前已验收代码中的规则（不含 D-61）、**D-C-7** 坏档注入只提供一个固定非法数据载荷按钮、**D-C-8** 版本号保持 `0.1.0`；**R2 双段内存状态快照正式采纳**（存储原始 JSON 与当前内存状态 JSON 分段记录；内存状态序列化失败必须拒绝重置）。`docs/plans/m1-c-implementation-plan.md` 更新为 **rev4** 原样记录。
+- **代码提交**：`5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`，`feat(M1-C-1): add M1 F9 panel, controlled force reset, and dirty reread confirm with offline tests`）。
+- **修改/新增文件**：
+  - 新增 `src/PlotExpansion/Core/PanelActionConfirm.cs`：`F9ConfirmAction`、`F9EntryToken.TryResolveEntryToken`（服务未活动/无令牌拒绝且不输出令牌）、`F9ConfirmState`（15 秒窗口、绑定令牌引用/代次/runID/slotId/store 引用/UTC 时间、`TryArm/TryConfirm/Cancel`、失败即解除、成功一次性消费不缓存）。
+  - `src/PlotExpansion/LunStateService.cs`：新增 `PreResetSnapshotKey`、`PreResetSnapshotPrefix`、`LunRawTextPresence { Unknown, KeyAbsent, ValueNull, ValueString }` 与只读 `RawTextPresence`（构造/读档/新游戏/保存/强制重置/停用全路径维护）；新增受控 `TryForceReset(SaveSessionToken, out string replacedRawText, out string error)`：仅 `Loaded`/`BadLocked`，入口前置同 `TrySave`；默认 JSON 经 `LunStateCodec` 校验并反序列化为独立提交对象；`Loaded` 时序列化当前内存状态（失败立即拒绝、无存储写入），`BadLocked` 记 `not_applicable`；`Unknown` 时只读重试 `Has/Get` 确认三态（异常即拒绝、不改字段）；双段快照写入快照键并读回逐字符校验（失败拒绝、不写状态键）；两段取证日志；写前再校验令牌；写状态键默认 JSON；成功才换发新令牌并更新 `Loaded/defaultJson/ValueString/Dirty=false/LoadError=null`；任一失败保持原状态/原文信息/锁定/`Dirty`/令牌不变；不向外抛异常；成功口径限于“写入当前存档对象内存 modData，待游戏保存流程落盘（未验证磁盘持久化）”。
+  - `src/PlotExpansion/DebugPanel.cs`：重写为 M1 面板（id `m1`、标题 `Plot Expansion · M1`、四分类 状态/修改/存档/测试，19 按钮）；`AddDebugPanel` 返回 false 时不注册任何按钮；所有按钮入口校验 + 每次点击重读 `CurrentToken` + try/catch + 其他按钮取消确认；状态与完整字段/派生值打印；修改按钮（好感/成瘾/越界/分线/晋升机会）；保存状态、从当前存档对象内存重新读取（`Dirty=false` 直接、`Dirty=true` 同按钮限时两次点击确认并明确警告放弃未保存修改）、打印存储原文与长度（按四态）、强制重置（两次点击确认）；规则自检（30 项，注明 M1-A rev2 口径不含 D-61/真实 ID）、旧会话令牌写入测试、固定载荷注入坏档并重新读取。
+  - `src/PlotExpansion/Main.cs`：`OnEnable` 先创建状态服务再创建/注册面板；新增受控测试写入委托 `TryWriteRawForTest`（`PlayerStore.HasInstance` 门控 + 同一 `ModHelperSaveBackend` 写固定载荷，不修改服务状态）；`OnDisable` 保持先 `Shutdown` 再退订再卸载面板；仍仅订阅 `OnGameLoadedNormal`/`OnNewGameStarted`，**不订阅 `OnHandlingNightlyServicesLate`、不启用自动保存**。
+  - `tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`：仅新增 `Core/PanelActionConfirm.cs` 编译链接。
+  - `tests/PlotExpansion.Tests/Program.cs`：扩展 `FakeSaveBackend`（按 key 注入 `Has/Get/Set` 异常、`GetOverrides`、`Calls`/`SetHistory`、`PokeMemory`）；新增第 23 组 `TestServiceForceReset`（S-70–S-89，140 条）、第 24 组 `TestPanelActionConfirmState`（S-90–S-97，30 条）、第 25 组 `TestDirtyRereadMemorySemantics`（S-100–S-105，30 条）；**原 920 条保留 PASS，仅 S-06 因新增经批准的唯一受控 `TryForceReset` 由“无公开重置入口”更新为“唯一 reset/force 公开入口为 `TryForceReset` 且签名精确、无其他重置类入口”**。
+  - 新增 `tests/reports/m1-c/report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt`。
+- **验证结果（小D自测）**：MOD 工程与测试工程编译 **0 警告 0 错误**；离线测试 **1120 PASS / FAIL 0**（原 920：401 + A 286 + G 102 + S 131；新增 200）、退出码 0。
+- **明确未改**：`LunRules.cs`、`LunState.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`PlotExpansion.csproj`、`manifest.xml`（版本仍 `0.1.0`）、游戏文件、真实存档；D-61 与 2026-12-25 购买/检测规则仍未进入代码；M2 未开始。
+- **状态口径（必须区分）**：小D报告完成并提交=是；ChatGPT 代码审查通过=**否（待审查）**；创作者验收通过=**否（待审查后验收；2026-12-26 批准编码不等于验收）**；游戏实机验证通过=**否**（未部署、未启动游戏、未接触存档、未订阅夜切钩子、未实现自动保存）。**M1-C-2 部署/实机尚未获授权；M1-C-3 只读探查仅设计获准。**
+- **同步文档**：`docs/plans/m1-c-implementation-plan.md`（rev4）、`docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md`、本 `CHANGELOG.md`（文档同步提交 SHA 见 Git 历史）。
+
+---
+
 ## [0.1.0 · M1 · docs · m1-c-plan-rev3] · 2026-12-26 · M1-C 方案 rev3：按审查意见 R1–R4 修订（原始 JSON 可用性与重试、双段内存快照、S-105 修正；纯文档；非编码授权；未编码/部署/实机）
 
 - **基线**：代码基线 `fe04d4f`；文档基线 `eac55d3`（rev2 方案）。三项创作者决定**原样保留不变**：D-C-1=B（只读探查 `OnHandlingNightlyServicesLate`，暂不实现自动保存）、D-C-2=B（`Loaded` 与 `BadLocked` 均允许强制重置为默认状态 JSON）、Dirty 重新读取=B（同按钮限时连续两次点击确认，明确放弃未保存修改）。

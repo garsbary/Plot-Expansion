@@ -1,11 +1,11 @@
-# M1-C 实施前技术调查与详细实施方案（rev3 · 已记录创作者三项决定 + 审查修订 R1–R4；待审查与批准）
+# M1-C 实施前技术调查与详细实施方案（rev4 · 已记录 D-C-1～D-C-8 创作者决定、R2 正式采纳与 M1-C-1 实施结果；M1-C-1 待 ChatGPT 审查与创作者验收）
 
-> 编制日期：2026-12-26；rev2 修订：2026-12-26（记录创作者三项设计决定）；**rev3 修订：2026-12-26（按对 rev2 的审查意见 R1–R4 修订：BadLocked 原始 JSON 可用性与读取异常重试、Dirty 强制重置双段内存快照、S-105 无参 `OnGameLoadedNormal` 测试修正、全文同步）**
-> 仓库文档基线：`main` @ `eac55d3`（`eac55d3d5795bf54ee0b0ca641b5f116e9ce59d2`，rev2 M1-C 方案；上一版 `5b719c1`）；代码基线 `fe04d4f`（`fe04d4fc2d88f1966a800daee67aedbab427b8f7`）
-> 状态：**仅完成技术调查、方案、创作者决定记录与审查修订；本次为纯文档修订，不是编码授权。M1-C 尚未开始，未获编码、部署或实机批准。**
-> **本次只批准方案中的“`OnHandlingNightlyServicesLate` 只读日志探查设计”（设计层面）；不批准现在开始订阅钩子或编写任何代码，不批准实现自动保存。**
-> 本轮（rev3）未修改任何 `.cs`、测试程序、工程配置、`manifest.xml` 或游戏文件；未编译、未运行测试、未部署、未启动游戏、未接触存档。
-> 证据口径：**静态取证（只读反编译 / IL 调用链扫描）≠ 游戏实机验证**。文中“已确认”仅指静态取证或离线测试层面；凡标注“待实机验证”的项目不得视为已通过。离线测试通过、ChatGPT 代码审查通过、创作者验收通过、游戏实机验证是四种不同状态，不能互相替代。
+> 编制日期：2026-12-26；rev2 修订：2026-12-26（记录创作者三项设计决定）；rev3 修订：2026-12-26（按对 rev2 的审查意见 R1–R4 修订：BadLocked 原始 JSON 可用性与读取异常重试、Dirty 强制重置双段内存快照、S-105 无参 `OnGameLoadedNormal` 测试修正、全文同步）；**rev4 修订：2026-12-26（记录创作者对 D-C-3～D-C-8 的裁定、正式采纳 R2 双段快照、记录创作者批准 M1-C-1 开始编码及 M1-C-1 实施结果：代码提交 `5e102d0`、离线测试 1120 PASS / 0 FAIL、两工程 0 警告 0 错误）**
+> 仓库文档基线：`main` @ `0687572`（rev3 方案，`docs(M1-C): revise plan rev3 for raw availability and snapshot coverage`；其前序 `eac55d3` rev2）；**M1-C-1 代码基线 `5e102d0`（`5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`，`feat(M1-C-1): add M1 F9 panel, controlled force reset, and dirty reread confirm with offline tests`）；实施前代码基线 `fe04d4f`（`fe04d4fc2d88f1966a800daee67aedbab427b8f7`）**
+> 状态：**M1-C-1 已获创作者 2026-12-26 明确批准，并完成编码与离线验证（小D报告完成并提交，代码提交 `5e102d0`）；尚未通过 ChatGPT 代码审查，尚未经创作者验收；未部署、未启动游戏、未接触真实存档、未订阅夜切钩子、未实现自动保存。** M1-C-2（部署、`mod-scan`、独立测试存档实机验证）**尚未获得部署或实机授权**，须待 M1-C-1 通过 ChatGPT 审查与创作者验收后另行批准。
+> **D-C-1=B 的“`OnHandlingNightlyServicesLate` 只读日志探查设计”仍仅设计获准（M1-C-3）；本次不批准订阅钩子、不批准实现自动保存。**
+> M1-C-1 实施阶段修改了 `src/PlotExpansion/Core/PanelActionConfirm.cs`（新增）、`LunStateService.cs`、`DebugPanel.cs`、`Main.cs`、`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`、`Program.cs` 并新增 `tests/reports/m1-c/`；**未修改 `LunRules.cs`、`LunState.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`manifest.xml`（版本仍 `0.1.0`）、游戏文件或存档**。
+> 证据口径：**静态取证（只读反编译 / IL 调用链扫描）与离线测试 ≠ 游戏实机验证**。文中“已确认”仅指静态取证或离线测试层面；凡标注“待实机验证”的项目不得视为已通过。小D报告完成、ChatGPT 代码审查通过、创作者验收通过、游戏实机验证是四种不同状态，不能互相替代。
 
 ---
 
@@ -31,6 +31,13 @@
 12. **其余待创作者决定事项仍列于 §6.3**（D-C-3～D-C-8：确认窗口时长与交互统一、测试期间自动保存/Steam 云处置、实机操作授权、自检口径、坏档测试载荷、版本号）；本方案不替创作者决定，也不把 ChatGPT/小D 建议写成创作者决定。
 11. **其余待创作者决定事项仍列于 §6.3**（D-C-3～D-C-8：确认窗口时长与交互统一、测试期间自动保存/Steam 云处置、实机操作授权、自检口径、坏档测试载荷、版本号）；本方案不替创作者决定，也不把 ChatGPT/小D 建议写成创作者决定。
 
+### 0.1 rev4 更新（2026-12-26，M1-C-1 实施与决策记录）
+
+1. 创作者于 2026-12-26 正式批准 **M1-C-1 开始编码**（“已获得创作者明确批准：正式开始 M1-C-1 编码”），并要求按方案 §4 M1-C-1 执行、完成后立即停止，不得自行进入 M1-C-2；本次批准**仅覆盖 M1-C-1**。
+2. 创作者同时裁定 D-C-3～D-C-8，原样记录见 §6.1 rev4 段：**D-C-3** 确认窗口统一 15 秒；**D-C-4** 实机测试前关闭自动保存并暂停 Steam 云同步；**D-C-5** 创作者亲自操作实机测试，ChatGPT 提供逐步清单，小D负责代码与报告；**D-C-6** 规则自检只检查当前已验收代码中的规则（不含 D-61）；**D-C-7** 坏档注入只提供一个固定非法数据载荷按钮；**D-C-8** 版本号保持 `0.1.0`。**R2 双段内存状态快照正式采纳**（存储原始 JSON 与当前内存状态 JSON 分段记录；内存状态序列化失败必须拒绝重置）。
+3. **M1-C-1 实施结果（小D报告完成并提交；未审查、未验收、未实机）**：代码提交 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`）。新增 `Core/PanelActionConfirm.cs`（`F9ConfirmAction`/`F9EntryToken`/`F9ConfirmState`，15 秒窗口、绑定令牌/store/runID/slot/代次、一次性消费）；`LunStateService.cs` 新增 `PreResetSnapshotKey`、`PreResetSnapshotPrefix`、`LunRawTextPresence`/`RawTextPresence`（全路径维护）与 `TryForceReset`（仅 `Loaded`/`BadLocked`；三态确认+`Unknown` 只读重试；双段快照写入+读回逐字符校验；内存状态序列化失败拒绝；成功换发新令牌、`Dirty=false`、`RawTextPresence=ValueString`；失败不变量）；`DebugPanel.cs` 重写为 M1 四分类面板（状态 3 / 修改 8 / 存档 4 / 测试 4 按钮；面板注册失败不注册按钮；所有按钮入口校验与异常捕获；独立武装强制重置/`Dirty` 重读/坏档注入）；`Main.cs` 调整为先建服务再建面板、提供受控测试写入委托、保持 `OnDisable` 顺序、仅两钩子、无自动保存；测试工程链接 `PanelActionConfirm.cs` 并新增第 23–25 组 200 条断言（140+30+30），原 920 条保留 PASS（其中 S-06 因新增经批准的 `TryForceReset` 由“无任何重置入口”更新为“唯一 reset/force 公开入口为 `TryForceReset` 且签名精确、无其他重置类入口”，其余 919 条未改）。两工程编译 0 警告 0 错误；离线测试 **1120 PASS / FAIL 0**、退出码 0；报告 `tests/reports/m1-c/`。
+4. **未受影响的禁止项**：未部署、未启动游戏、未读取/修改/接触真实存档、未订阅 `OnHandlingNightlyServicesLate`、未实现自动保存/定时器、未修改 `LunRules.cs`/`LunState.cs`/`LunStateCodec.cs`/`SaveSessionGuard.cs`/`manifest.xml`（版本仍 `0.1.0`）或游戏文件。M1-C-2 部署与实机测试尚未获授权；M1-C-3 只读探查仍须另行批准。
+
 ---
 
 ## 1. 基线与现状核对
@@ -39,12 +46,12 @@
 
 | 项 | 核对结果 | 依据 / 备注 |
 |---|---|---|
-| 分支 / 代码基线 | `main` @ `fe04d4fc2d88f1966a800daee67aedbab427b8f7`（M1-B-3 三次审查修订，2026-12-26 通过审查并验收） | `git log`；`docs/PROJECT-HANDOFF.md` §5.1 |
-| 最新文档基线 | `eac55d3`（`eac55d3d5795bf54ee0b0ca641b5f116e9ce59d2`，M1-C 方案 rev2）；本次 rev3 修订提交见 Git 历史 | `git log` |
+| 分支 / 代码基线 | `main` @ `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（M1-C-1 初版，2026-12-26；**小D报告完成并提交，待 ChatGPT 代码审查与创作者验收**）；实施前代码基线 `fe04d4fc2d88f1966a800daee67aedbab427b8f7`（M1-B-3 三次审查修订，已通过审查并验收） | `git log`；`docs/PROJECT-HANDOFF.md` §5.1 |
+| 最新文档基线 | `0687572`（rev3 方案）；本 rev4 同步提交 SHA 见 Git 历史 | `git log` |
 | 工作区 | 仅 3 份未跟踪中文工作副本（按约定不入库），无未提交的已跟踪改动 | `git status --short` |
 | 已部署模组 | `E:\SteamLibrary\steamapps\common\Probably Stolen\Mods\PlotExpansion\`：M0 版 DLL 7,680 字节，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`；`manifest.xml` 版本 0.1.0 | 只读哈希；与 `tests/test-log.md` M0-08 一致 |
 | 工程配置 | MOD：`netstandard2.1`；测试：`net10.0`，链接 `Core/*.cs` 与 `LunStateService.cs`；`local.props` 不入库；SDK 10.0.405 | 未改动 |
-| 离线测试现状 | **920 PASS / FAIL 0**（401 + A 286 + G 102 + S 131）；两工程 0 警告 0 错误 | `tests/reports/m1-b-3/`（本次未重跑） |
+| 离线测试现状 | **M1-C-1：1120 PASS / FAIL 0**（原 920 全部保留 PASS：401 + A 286 + G 102 + S 131；新增 200：第 23 组 140 + 第 24 组 30 + 第 25 组 30）；两工程 0 警告 0 错误；退出码 0 | `tests/reports/m1-c/report.md`、`test-output.txt`（M1-B-3 原基线 920 见 `tests/reports/m1-b-3/`） |
 | 开发工具标记 | 游戏根目录 `dev.txt` 存在（0 字节）；`1dev.txt` 不存在 → `DevTools.IsEnabled = true`、`DevTools.IsFullEnabled = false` | 反编译 `DevTools`；`dev.txt` 不是模组随发文件 |
 | 游戏版本 | M0 记录为 1.0.1.5（Steam buildid 27316719）；M1-C 实测前须在日志/界面复核 | `tests/test-log.md` 零章；本次未启动游戏 |
 | 存档目录 | `C:\Users\garsbary\AppData\LocalLow\Questing Goose Studio\Probably Stolen\`（含 `saves_index.es3`、`save_*.es3`、历史 `save_*_day*.es3`、`Player.log`、`Player-prev.log`、`GameLog_*.txt`、`steam_autocloud.vdf`、`ModData\`、`ModConfigs\` 等） | 只读目录列表；未打开、未修改任何存档内容 |
@@ -605,6 +612,8 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 3. 明确列出仍**未验证**事项（如多 MOD 真实隔离 D-04、自动保存、Game Over 分支探查若未观察、M2 所有功能、D-61/真实 ID 未进代码等）与残留风险。
 4. 只有全部已完成且经创作者正式验收后，才能申请把 M1 标为完成/进入 M2；否则保持“M1-C 进行中/待修复”。若创作者决定依据探查报告实施自动保存，则另立批次（建议 M1-C-5）并重新设计/审查/批准，不在 M1-C-4 夹带。
 
+> **实施状态（2026-12-26，rev4 记录）**：创作者已明确批准 M1-C-1 开始编码；M1-C-1 已完成编码与离线验证并提交代码 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`）：MOD 与测试工程 0 警告 0 错误，离线测试 1120 PASS / FAIL 0（原 920 保留 + 新增 200），报告 `tests/reports/m1-c/`。**M1-C-1 尚未通过 ChatGPT 代码审查，尚未经创作者验收，未部署、未实机验证；M1-C-2 尚未获得部署或实机授权（须待 M1-C-1 审查与验收后另行批准）；M1-C-3 只读探查未获执行批准。**
+
 ---
 
 ## 5. 测试场景清单
@@ -613,8 +622,8 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 
 ### 5.1 离线测试（M1-C-1）
 
-- **回归**：保留原 920 条（原 401 + A 286 + G 102 + S 131）全部 PASS。
-- **新增**：第 23 组 `TestServiceForceReset`（S-70–S-89，覆盖 §3.3：R1 三态与 `Unknown` 重试、R2 双段快照与内存序列化失败）、第 24 组 `TestPanelActionConfirmState`（S-90–S-97，覆盖 §3.2 确认状态机与入口令牌解析 helper）、第 25 组 `TestDirtyRereadMemorySemantics`（S-100–S-105，覆盖 §3.4 内存重读语义；S-105 按 R3 修正）；Fake 后端/服务测试上下文沿用现有 `FakeSaveBackend`/`ServiceContext` 模式，不引入游戏程序集；为测试读取异常/三态/快照失败/顺序，扩展 `FakeSaveBackend` 增加按 key 注入 `Has/Get/Set` 异常与返回值（`null`、空串 `""`、非法字符串）、记录调用序列（含 `Has/Get/Set` 的 key）的测试用字段；S-89 用测试程序专用反射替换私有 `state`（仅测试代码，不暴露生产接口）。
+- **回归**：保留原 920 条（原 401 + A 286 + G 102 + S 131）全部 PASS；其中仅 S-06 因 M1-C-1 经批准新增唯一受控入口 `TryForceReset`，由“无公开 Reset/Clear/Force/Delete/Overwrite 入口”更新为“唯一 reset/force 公开入口为 `TryForceReset` 且签名精确、无其他重置类入口”（未删除、未弱化防护意图），其余 919 条未改动。
+- **新增**：第 23 组 `TestServiceForceReset`（S-70–S-89，**140 条**；覆盖 §3.3：R1 三态与 `Unknown` 重试、R2 双段快照与内存序列化失败）、第 24 组 `TestPanelActionConfirmState`（S-90–S-97，**30 条**；覆盖 §3.2 确认状态机与入口令牌解析 helper）、第 25 组 `TestDirtyRereadMemorySemantics`（S-100–S-105，**30 条**；覆盖 §3.4 内存重读语义；S-105 按 R3 修正）；**实际新增合计 200 条，总计 1120 PASS / FAIL 0**；Fake 后端/服务测试上下文沿用现有 `FakeSaveBackend`/`ServiceContext` 模式，不引入游戏程序集；为测试读取异常/三态/快照失败/顺序，扩展 `FakeSaveBackend` 增加按 key 注入 `Has/Get/Set` 异常与返回值（`null`、空串 `""`、非法字符串）、记录调用序列（含 `Has/Get/Set` 的 key）的测试用字段；S-89 用测试程序专用反射替换私有 `state`（仅测试代码，不暴露生产接口）。
 - 通过标准：编译 0 警告 0 错误；全部 PASS、FAIL 0；输出逐条 `[PASS]/[FAIL]` 与总计，退出码 0。
 - 说明：`DebugPanel` 依赖游戏 `ModHelper`，无法离线实例化；确认状态机抽为纯类后可离线测试，面板与真实生命周期的整合由编译 + 实机 T-C 场景覆盖，报告如实说明。
 
@@ -760,7 +769,19 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 - **审查 R3（已明确要求，rev3 落实）**：`OnGameLoadedNormal()` 不接收 `SaveSessionToken`；S-105 不得写成“传 null 令牌调用 `OnGameLoadedNormal()`”，改为分别测试无存档对象调用、`Shutdown` 后调用、F9 重读入口无有效会话令牌拒绝；上述失败路径不得写存储或错误建立新会话。
 - 审查 R4（同步要求）：上述修订须同步 §0、§2.4、§2.8–§2.10、§3.3、§3.7、§4、§5.1（S-70–S-89、S-100–S-105）、§5.3（T-C-23～T-C-28 等）、§6.2、风险清单与文档状态；三项创作者决定原样保留不变。
 
-### 6.2 本次修订中采纳的小D技术建议（非创作者决定，需审查确认）
+
+**rev4 记录（2026-12-26，创作者裁定与批准；原样记录，不改写为小D建议）**：
+
+- **D-C-3**：确认窗口统一为 15 秒。
+- **D-C-4**：实机测试前关闭自动保存并暂停 Steam 云同步。
+- **D-C-5**：创作者亲自操作实机测试，ChatGPT 提供逐步清单，小D负责代码与报告。
+- **D-C-6**：规则自检只检查当前已验收代码中的规则，不包含 D-61。
+- **D-C-7**：坏档注入只提供一个固定非法数据载荷按钮。
+- **D-C-8**：版本号保持 `0.1.0`。
+- **R2**：正式采纳双段快照。存储原始 JSON 与当前内存状态 JSON 分段记录；内存状态序列化失败必须拒绝重置。
+- **授权记录**：创作者于 2026-12-26 明确批准 **正式开始 M1-C-1 编码**（“已获得创作者明确批准：正式开始 M1-C-1 编码”“不需要再次等待创作者批准 M1-C-1 范围内的代码修改”）；本次批准**仅覆盖 M1-C-1**；**不得部署 DLL 到游戏目录、不得启动或操作游戏、不得读取/修改/接触任何真实存档、不得订阅 `OnHandlingNightlyServicesLate`、不得实现自动保存/定时器/隐式保存路径、不得修改原版游戏文件或保存流程、不得修改 `LunRules.cs`/`LunState.cs`/`LunStateCodec.cs`/`SaveSessionGuard.cs` 的既定语义、不得修改 `manifest.xml` 版本号、不得开始 M2 或其他未批准内容**；M1-C-2 部署与实机测试必须等 M1-C-1 通过 ChatGPT 审查和创作者验收后另行授权。M1-C-1 完成后立即停止。
+
+### 6.2 本次修订中采纳的小D技术建议（rev4：R2/S-C-1/S-C-7/S-C-8/S-C-9 已随 M1-C-1 获准实施；其余保留为审查记录）
 
 | 编号 | 建议内容 | 理由 | 若审查不接受的替代 |
 |---|---|---|---|
@@ -774,7 +795,9 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 | S-C-8 | 纯确认类提供无游戏依赖的入口令牌解析 helper（`TryResolveEntryToken(bool isActive, SaveSessionToken currentToken, out token, out error)`）；所有 F9 按钮（含重读/强制重置）调用服务前先经它校验，无活动/无令牌拒绝；每次点击重取 `CurrentToken` | 满足 R3“F9 重读按钮没有有效会话令牌时拒绝执行”的可离线测试覆盖；统一各按钮的最后防线 | 若不放入纯类：可放 `DebugPanel` 私有静态方法（离线不可测，需改为报告说明覆盖缺口）；不得在无令牌时仍调用 `OnGameLoadedNormal()` 或其他服务方法 |
 | S-C-9 | S-89 离线测试用测试程序专用反射把私有 `state` 替换为经 `LunStateCodec.TrySerialize` 必失败的对象，模拟内存状态序列化失败分支 | 生产路径在既有不变量下不易触发该防御分支；通过测试侧注入验证“失败拒绝、无写入、字段/令牌不变”，不暴露生产接口 | 若审查拒绝反射测试：需提供不暴露生产接口的等价测试接缝，或如实记录该防御分支的离线覆盖缺口（不得删除前置检查或静默改成仅日志） |
 
-### 6.3 仍需创作者决定的事项（未决定前不实施对应项）
+> **rev4 状态（2026-12-26）**：**R2 双段内存状态快照已由创作者正式采纳并随 M1-C-1 实现**（S-C-1 快照键/固定前缀信封/三态+双段/读回校验、S-C-2 新令牌与 `Dirty=false` 语义、S-C-3 `Core/PanelActionConfirm.cs`、S-C-4 沿用既有 `OnGameLoadedNormal()`、S-C-7 只读 `RawTextPresence` 与 `Unknown` 重试、S-C-8 入口令牌解析 helper、S-C-9 测试程序反射注入 S-89 均已实现并有离线断言；S-C-5/S-C-6 口径沿用）。D-C-3～D-C-8 已由创作者裁定（见 §6.1 rev4 段）。M1-C-2 实机仍须另行授权。
+
+### 6.3 原待创作者决定事项（D-C-3～D-C-8 已由创作者于 2026-12-26 裁定，原样见 §6.1 rev4 段；下表保留为历史选项记录，不再待定）
 
 | 编号 | 需要决定的问题 | 选项 | 小D建议 | 影响 |
 |---|---|---|---|---|
@@ -829,7 +852,6 @@ public bool TryForceReset(SaveSessionToken token, out string replacedRawText, ou
 
 ## 9. 文档状态与后续
 
-- 本文档为 M1-C **实施前方案 rev3**，已记录创作者 2026-12-26 的三项决定（原样见 §6.1）并落实审查修订 R1–R4（`BadLocked` 原始 JSON 可用性与读取异常重试、`Dirty=true` 双段内存快照（R2 为小D建议）、S-105 无参/入口拒绝修正、全文同步）；其余待定项（D-C-3～D-C-8）仍待创作者裁定；文中实现细节、快照机制、`RawTextPresence`、按钮文案、分批与测试均为小D技术建议，需经 ChatGPT 审查与创作者批准，不构成已确认决定或编码授权。
-- 在获得 ChatGPT 方案审查通过及创作者明确批准之前：**不开始 M1-C 编码、不部署、不启动游戏、不接触存档、不订阅夜切钩子、不实现自动保存**。
-- 本次只批准“只读探查设计”（设计层面）；M1-C-3 的代码/订阅/实机执行须待 M1-C-2 通过并另行明确批准。
-- 获批后按 §4 的 M1-C-1 起步（仅代码与离线测试），开始前再向创作者汇报一次准备步骤并确认 D-C-3/D-C-6/D-C-7/D-C-8 等影响实现的待定项，以及 R2 双段快照/`RawTextPresence`/入口令牌 helper 等小D建议是否被接受。
+- 本文档为 M1-C 方案 **rev4**：已记录创作者 D-C-1=B、D-C-2=B、Dirty 重读=B（§6.1）与 D-C-3～D-C-8 裁定（§6.1 rev4 段），正式采纳 R2 双段快照并记录 M1-C-1 实施结果（代码 `5e102d0`；离线 1120 PASS / FAIL 0；两工程 0 警告 0 错误；报告 `tests/reports/m1-c/`）。
+- **当前状态（2026-12-26）**：M1-C-1 小D报告完成并提交，**尚未通过 ChatGPT 代码审查，尚未经创作者验收，未部署、未启动游戏、未接触真实存档、未订阅夜切钩子、未实现自动保存**；M1-C-2 部署/实机尚未获授权；M1-C-3 只读探查仍仅设计获准、执行须另行批准；M2 及后续未开始、禁止提前开发。
+- 后续：提交并推送 M1-C-1 代码、测试报告与文档同步，停止并等待 ChatGPT 独立代码审查与创作者验收；若审查发现问题，按意见修订并重新提交；**在 M1-C-1 通过审查与验收并获另行授权前，不进入 M1-C-2，也不自行部署或操作游戏**。

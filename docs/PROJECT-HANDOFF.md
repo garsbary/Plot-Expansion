@@ -2,8 +2,9 @@
 
 > 用途：供 ChatGPT 在每次开启新聊天时首先读取，用于恢复《深空当铺》剧情扩展 MOD「Plot Expansion」的项目背景、创作者已确认的决定、开发进度、当前代码基线、风险与下一步任务。
 > 本文档是**项目权威交接文档**：记录创作者确认的设计、项目阶段、正式规则与验收状态。本文档不是 README，也不是开发计划书；它是跨聊天窗口的**权威上下文索引**。技术实现细节、提交历史、实际测试证据与代码结构见 [`docs/HANDOFF-小D.md`](HANDOFF-小D.md)（小D技术工作交接文档）；两份文档互相链接，项目状态以本文档为准。
-> 最后更新：2026-12-26 凌晨（**M1-B 代码实现、ChatGPT 代码审查与创作者正式验收均已完成：M1-B-3 最新代码提交 `fe04d4f` 于 2026-12-26 通过 ChatGPT 代码审查并由创作者正式验收；M1-A rev2 与 M1-B-1/2/3 全部已通过代码审查和创作者验收；尚未进行游戏实机验证；M1-C 尚未开始，下一阶段为 F9 调试面板完善、部署和独立测试存档实机验证；M2 及后续仍未开始、禁止提前开发；M1-C 方案 rev3 已记录创作者三项决定并落实审查修订 R1–R4（仅文档，待审查与批准）**）　｜　代码基线：`main` @ `fe04d4f`（M1-B-3 三次审查修订；原 M1-B-3 为 `7611fc7`，前次修订 `d1a63bd`/`74598d3`，前序 `15056b7` M1-B-2、`1cfa80d` M1-B-1；离线测试 920 PASS / 0 FAIL，MOD 与测试工程 0 警告 0 错误；D-61 每周上限 +2 与 2026-12-25 购买/检测规则仍尚未进入代码；真实存档、生命周期钩子与磁盘持久化尚未实机验证）
+> 最后更新：2026-12-26（**M1-C-1 小D报告完成并提交：代码基线 `5e102d0`（F9 M1 四分类调试面板、受控 `TryForceReset`、只读 `RawTextPresence`、纯确认状态机/入口令牌解析 `PanelActionConfirm.cs`、Dirty 重新读取确认、Main 接线与受控测试写入委托；离线测试 1120 PASS / 0 FAIL、两工程 0 警告 0 错误）；M1-C-1 尚未通过 ChatGPT 代码审查与创作者验收，未部署、未实机验证**）　｜　代码基线：`main` @ `5e102d0`（M1-C-1 初版；前序代码基线 `fe04d4f` M1-B-3，`7611fc7` + 修订 `d1a63bd`/`74598d3`/`fe04d4f` 于 2026-12-26 前通过 ChatGPT 审查与创作者验收；M1-A rev2 `0b6ad2c` 已审查+验收）；M1-C 方案 rev4 已记录创作者决定 D-C-3～D-C-8 并正式采纳 R2 双段快照；D-61 每周上限 +2 与 2026-12-25 购买/检测规则仍未进入代码；真实存档、生命周期钩子与磁盘持久化尚未实机验证；**M1-C-2 部署/实机须待 M1-C-1 审查与验收后另行授权**）
 > 快速阅读顺序：本文档 → [`docs/HANDOFF-小D.md`](HANDOFF-小D.md) → [`README.md`](../README.md) → [`docs/plans/m1-implementation-plan.md`](plans/m1-implementation-plan.md) → [`docs/specs/len-v0.1-implementation-spec.md`](specs/len-v0.1-implementation-spec.md) → [`docs/decisions/decisions.md`](decisions/decisions.md) → [`tests/test-log.md`](../tests/test-log.md)
+> **当前状态（2026-12-26，M1-C-1 提交后）**：创作者已批准 M1-C-1 并裁定 D-C-3～D-C-8、正式采纳 R2 双段快照。M1-C-1 代码提交 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`）：F9 M1 四分类面板、受控 `TryForceReset`（`Loaded`/`BadLocked`、原始存储三态确认与 `Unknown` 只读重试、双段快照+读回校验、成功换发新令牌、失败不变量）、只读 `RawTextPresence`、纯确认状态机/入口令牌 `Core/PanelActionConfirm.cs`（统一 15 秒窗口）、`Dirty` 重读确认、`Main` 接线与受控测试写入委托；MOD 与测试工程编译 **0 警告 0 错误**，离线测试 **1120 PASS / 0 FAIL**（原 920 保留 + 新增第 23–25 组 200 条），报告 `tests/reports/m1-c/`。**四态口径**：小D报告完成并提交=是；ChatGPT 代码审查通过=否（待审查）；创作者验收通过=否（待审查后验收）；游戏实机验证通过=否（未部署、未启动游戏、未接触存档、未订阅夜切钩子、未实现自动保存）。**M1-C-2 部署/实机尚未授权**；M1-C-3 只读探查仍仅设计获准；`LunRules.cs` 仍为旧 +3 / `item_*` 口径，D-61 与 2026-12-25 购买/检测规则仍未进入代码；M2 及后续未开始、禁止提前开发。
 
 ---
 
@@ -16,7 +17,7 @@
 | GitHub 仓库 | https://github.com/garsbary/Plot-Expansion （分支 `main`，公开仓库） |
 | 仓库定位 | 正式版本管理、设计归档与备份中心；构建产物（DLL）、本机配置、测试存档、凭据不入库 |
 | MOD 创作目标 | 给原版剧情较薄的角色（屠夫、伦警官、通缉犯等）补长期剧情与互动；用这些关系放慢买房前的节奏，并为买下店铺后的后期提供持续经营与剧情回报目标；不依赖原版未启用 / 半成品系统（如势力行动），新状态由 MOD 自己保存 |
-| 当前阶段 | **M1「存档与规则内核」进行中**：M0 已完成并实机验证；M1-A rev2（`0b6ad2c`）**ChatGPT 独立代码审查通过、创作者正式验收通过**（小D报告编译 0 警告 0 错误、离线测试 PASS 401 / FAIL 0；**未进行游戏实机验证**）；**M1-B 已完成代码实现、ChatGPT 代码审查与创作者验收（尚未游戏实机验证）**：M1-B-1（模型与 JSON 编解码，`1cfa80d`）**已完成编码、ChatGPT 代码审查通过、创作者验收通过**（离线 PASS 687 / FAIL 0；未实机），M1-B-2（会话守卫 `SaveSessionGuard`，`15056b7`）**已完成编码、ChatGPT 代码审查通过、创作者验收通过**（离线 PASS 789 / FAIL 0；未接线、未实机），M1-B-3（状态服务 `LunStateService` 与 `Main.cs` 生命周期接线，最新提交 `fe04d4f`；原 `7611fc7` + 修订 `d1a63bd` + 二次修订 `74598d3` + 三次修订 `fe04d4f`：删除公开 `State` 属性，`TryMutate` 校验后重建独立提交对象并在提交前复核会话/状态，只读经 `TryCopyState` 副本、修改必须经 `TryMutate`）**已完成编码、于 2026-12-26 通过 ChatGPT 代码审查并由创作者正式验收通过**（编译 0 警告 0 错误、离线 PASS 920 / FAIL 0；未部署、未实机）。**M1-B 已完成代码实现、审查和创作者验收，但尚未进行游戏实机验证**；**M1-C 尚未开始（下一阶段：F9 调试面板完善、部署和独立测试存档实机验证）**；**M2 及后续仍未开始，禁止提前开发**。真实存档读写、生命周期钩子与磁盘持久化均尚未实机验证 |
+| 当前阶段 | **M1「存档与规则内核」进行中**：M0 已完成并实机验证；M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均已通过 ChatGPT 代码审查与创作者正式验收，但**尚未游戏实机验证**。**M1-C-1（F9 M1 调试面板、受控强制重置、`RawTextPresence`、确认状态机、`Dirty` 重读确认、Main 接线）已于 2026-12-26 获创作者批准编码并完成提交（代码基线 `5e102d0`；MOD 与测试工程 0 警告 0 错误、离线 1120 PASS / 0 FAIL、报告 `tests/reports/m1-c/`）；小D报告完成并提交；尚未通过 ChatGPT 代码审查、尚未经创作者验收、未部署、未实机验证**。**M1-C-2 部署、`mod-scan` 与独立测试存档实机验证尚未获得部署或实机授权**（须待 M1-C-1 审查与验收后另行批准）；M1-C-3 夜切只读探查仅设计获准、执行须另行批准。`LunRules.cs` 仍为旧 +3 / `item_*` 口径，D-61 与 2026-12-25 购买/检测规则未进入代码；**M2 及后续仍未开始、禁止提前开发**。 |
 
 ### 文档职责
 
@@ -209,7 +210,7 @@
 
 ## 4. 当前开发阶段
 
-| 阶段 / 批次 | 范围与目标 | 状态（截至 2026-12-26；代码基线 `fe04d4f`） | 证据 |
+| 阶段 / 批次 | 范围与目标 | 状态（截至 2026-12-26；代码基线 `5e102d0`） | 证据 |
 |---|---|---|---|
 | **M0 工程骨架** | 可编译可加载 MOD；manifest；日志；F9 最小面板（3 按钮）；`mod-scan`；部署验证 | **已完成并通过游戏实机验证** | 提交 `fc99068`、`d83dcce` 等；`tests/test-log.md` M0-01–M0-08；截图 `tests/screenshots/` |
 | **M1-A 初版** | 数据模型 `LunState.cs`、纯规则 `LunRules.cs`、离线测试 | 已完成初版并在审查后修正；**因成瘾 / tick 规则修订，已被 rev2 取代**（保留为历史证据） | `ae48df8`、`b41e492`；`tests/reports/m1-a/`（旧规则历史） |
@@ -217,10 +218,11 @@
 | **M1-B-1 模型与 JSON 编解码** | `LunState.cs` 补顶层 `lowPotencyFeedbackPending` 与 `[JsonProperty]`；`LunStateCodec.cs` 三层严格解析/校验/序列化；工程引用游戏 `Newtonsoft.Json.dll`（MOD `Private=false`）；离线 A 组测试 | **已完成编码、ChatGPT 代码审查通过、创作者验收通过**（编译 0 警告 0 错误、离线 PASS 687 / FAIL 0；未接线 `Main.cs`、未部署、未实机验证） | `1cfa80d`；`tests/reports/m1-b-1/` |
 | **M1-B-2 会话守卫** | `Core/SaveSessionGuard.cs`（代次 + `runID` + store 引用令牌；`IsCurrent`/`TryValidate`）；离线 G 组测试 | **已完成编码、ChatGPT 代码审查通过、创作者验收通过**（离线 PASS 789 / FAIL 0；未接线钩子、未部署、未实机验证） | `15056b7`；`tests/reports/m1-b-2/` |
 | **M1-B-3 服务与接线** | `LunStateService.cs`（坏档锁定、事务式 `TryMutate`、`TrySave`、`TryCopyState`、`Shutdown`、空 `runID` 刷新；**审查修订 1：删除公开 `State` 属性，正式状态仅私有字段，只读经 `TryCopyState` 副本、修改经 `TryMutate`；审查修订 2：`TryMutate` 校验后重建独立提交对象，隔离委托保存的 working 引用；审查修订 3：`TryMutate` 提交前复核活跃/令牌/store 引用/runID/加载状态/正式状态对象引用，拒绝委托内生命周期变化与嵌套重入覆盖**）+ `Main.cs` 适配器、2 个钩子订阅/退订、B/C/D 服务级离线测试 | **已完成编码；ChatGPT 代码审查通过（2026-12-26）；创作者正式验收通过（2026-12-26）**（编译 0 警告 0 错误、离线 PASS 920 / FAIL 0；仅离线，未部署、未实机验证） | `7611fc7` + 修订 `d1a63bd` + 二次修订 `74598d3` + 三次修订 `fe04d4f`；`tests/reports/m1-b-3/` |
-| **M1-C 调试面板与实机验收** | F9 扩展面板（查看/修改/保存读取/坏档与测试）；部署；`mod-scan`；独立测试存档实机验证；`tests/test-log.md`；M1 整体验收 | **尚未开始（下一阶段：F9 调试面板完善、部署和独立测试存档实机验证）** | 计划见 `docs/plans/m1-implementation-plan.md` |
+| **M1-C-1 面板、受控强制重置与离线测试** | F9 M1 四分类面板（状态/修改/存档/测试）；`TryForceReset`（`Loaded`/`BadLocked`、原始存储三态确认 + `Unknown` 只读重试、双段快照 + 读回校验、成功换发新令牌）；只读 `RawTextPresence`；纯确认状态机/入口令牌 `Core/PanelActionConfirm.cs`（统一 15 秒窗口）；`Dirty` 重读确认；`Main` 接线与受控测试写入委托；离线测试第 23–25 组 | **小D报告完成并提交（2026-12-26，代码提交 `5e102d0`）；ChatGPT 代码审查：未（待审查）；创作者验收：未（待审查后验收）；游戏实机：否**（编译 0 警告 0 错误；离线 PASS 1120 / FAIL 0：原 920 保留 + 新增 200；报告 `tests/reports/m1-c/`；未部署、未实机） | `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`；`tests/reports/m1-c/`；`docs/plans/m1-c-implementation-plan.md` rev4 |
+| **M1-C-2 部署、`mod-scan` 与实机核心验证** | 部署 M1-C 构建、`mod-scan`、独立测试存档执行 T-C-01～T-C-31（可选 T-C-34）、整目录备份/还原与 SHA256 校验、`tests/test-log.md`、实机报告 | **尚未开始；未获部署/实机授权**（前置：M1-C-1 通过 ChatGPT 代码审查与创作者验收 + 创作者另行明确批准实机与 D-C-4/D-C-5 操作方式） | 方案 §4/§5；M1-C-3 只读探查仍须另行批准 |
 | **M2 及后续里程碑** | 伦警官线顾客外壳、对话、日程、周五流程等剧情实现；屠夫线、通缉犯扩展、混乱值、第二章 | **未开始；禁止提前开发** | 规格 §9；`docs/project-plan.md` |
 
-**当前真实可运行状态**：游戏内实际部署的仍是 **M0 版 DLL**（7,680 字节，`81e6524e…793260c46`），只提供日志和 3 个只读 / 日志按钮，**没有存档读写、没有规则接入、没有顾客或剧情**。M1-B 三批代码（`1cfa80d` 编解码、`15056b7` 会话守卫、`7611fc7` + 修订 `d1a63bd` + 二次修订 `74598d3` + 三次修订 `fe04d4f` 状态服务与 `Main.cs` 钩子接线）均在仓库中，**未部署、未启动游戏、未接触存档**；`OnGameLoadedNormal`/`OnNewGameStarted` 实际触发与 `modData`/`runID` 恢复、`TrySave` 后游戏保存落盘与重读、多 MOD 真实隔离均**未实机验证（归 M1-C）**。2026-12-25 的购买/检测规则与 D-61 每周总上限 +2 仍为设计文档，未写入任何代码；现有 `LunRules.cs` 仍按旧 +3 模型。
+**当前真实可运行状态**：游戏内实际部署的仍是 **M0 版 DLL**（7,680 字节，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`），只提供日志和 3 个只读 / 日志按钮，**没有存档读写、没有规则接入、没有顾客或剧情**。M1-A rev2 与 M1-B-1/2/3 代码（`0b6ad2c`、`1cfa80d`、`15056b7`、`fe04d4f`）及 **M1-C-1** 代码（`5e102d0`：F9 M1 面板、受控 `TryForceReset`、`RawTextPresence`、确认状态机、`Dirty` 重读确认、`Main` 接线）均在仓库中；M1-C-1 **尚未通过 ChatGPT 代码审查与创作者验收**，**未部署、未启动游戏、未接触存档**；`OnGameLoadedNormal`/`OnNewGameStarted` 实际触发与 `modData`/`runID` 恢复、`TrySave`/`TryForceReset` 后游戏保存落盘与重读、F9 真实面板交互、多 MOD 真实隔离均**未实机验证（归 M1-C-2，须另行授权）**。2026-12-25 的购买/检测规则与 D-61 每周总上限 +2 仍为设计文档，未写入任何代码；现有 `LunRules.cs` 仍按旧 +3 模型。
 
 ---
 
@@ -230,34 +232,36 @@
 
 | 项 | 内容 |
 |---|---|
-| 最新代码提交 SHA | `fe04d4fc2d88f1966a800daee67aedbab427b8f7`（短 SHA `fe04d4f`，M1-B-3 三次审查修订：`TryMutate` 提交前会话/状态复核） |
-| 前序代码提交 | `74598d395473bdd510a175efc38d2cc74b027afd`（`74598d3`，M1-B-3 二次审查修订：`TryMutate` 独立提交对象隔离，已通过该轮审查并进一步发现重入/生命周期覆盖问题）；`d1a63bd4315defd29638299b3d1c71d4da0ccf6c`（`d1a63bd`，M1-B-3 审查修订 1：删除公开 `State` 属性，已通过该轮审查）；`7611fc788128a35ed153d12f0caf00b80232bef0`（`7611fc7`，M1-B-3 初版）；`15056b79a40918d6eebef85bec9b19e806363348`（`15056b7`，M1-B-2 会话守卫，创作者验收通过）；`1cfa80df252b02ce83fa01eabb43e1f2cd06da9c`（`1cfa80d`，M1-B-1 模型与 JSON 编解码，创作者验收通过） |
-| Commit 日期 | 2026-12-25 |
-| Commit 标题 | `fix(M1-B-3): revalidate session and state before TryMutate commit` |
-| 修改的主要文件 | `fe04d4f`：`src/PlotExpansion/LunStateService.cs`（`TryMutate` 新增 `TryVerifyCommitPreconditions` 提交前复核：active、当前 store 引用、runID、原令牌有效性、Loaded 非坏档、正式状态仍为开始时原对象引用；任一失败拒绝提交）、`Program.cs`（新增第 22 组 `TestServiceMutateReentrancyAndLifecycleGuards` S-60–S-65 共 6 条）、`tests/reports/m1-b-3/`（更新）；`74598d3`：`LunStateService.cs`（`TryMutate` 校验后重建独立提交对象）、`Program.cs`（新增第 21 组 `TestServiceMutateReferenceLeak` S-50–S-53 共 5 条）；`d1a63bd`：`LunStateService.cs`（删除公开 `State` 属性，正式状态仅私有字段）、`Program.cs`（38 处服务状态读取改走 `ReadServiceState`→`TryCopyState` 副本；新增第 20 组 S-40–S-42 10 条）；`7611fc7`：`LunStateService.cs`（新增）、`Main.cs`、测试工程、`Program.cs`（S 组 110 条）、`tests/reports/m1-b-3/`；`15056b7`：`Core/SaveSessionGuard.cs`（新增）、测试工程、G 组 102 条、`tests/reports/m1-b-2/`；`1cfa80d`：`Core/LunState.cs`、`Core/LunStateCodec.cs`（新增）、`PlotExpansion.csproj`、测试工程、A 组 286 条、`tests/reports/m1-b-1/`；各批均同步 `CHANGELOG.md` 与交接文档 |
-| 构建结果（助手自测） | 各批 MOD 工程与测试工程均 0 警告 0 错误；**未部署**（MOD 构建使用 `-p:SkipModInstall=true`） |
-| 离线测试（助手自测） | M1-B-3（三次审查修订后）：PASS 920 / FAIL 0（原 401 + A 286 + G 102 + S 131：第 16–19 组 110 + 第 20 组 10 + 第 21 组 5 + 第 22 组 6），见 `tests/reports/m1-b-3/test-output.txt`；M1-B-2：PASS 789 / FAIL 0；M1-B-1：PASS 687 / FAIL 0 |
-| **ChatGPT 是否已审查** | M1-B-1：**已审查并通过**（创作者告知）；M1-B-2：**已审查并通过**（创作者告知/随验收确认）；M1-B-3：原 `7611fc7` 审查后修订 `d1a63bd`（删除公开 `State` 属性），`d1a63bd` 审查后修订 `74598d3`（`TryMutate` 独立提交对象隔离），`74598d3` 审查后修订 `fe04d4f`（`TryMutate` 提交前会话/状态复核，拒绝委托内生命周期变化与嵌套重入覆盖）；**最新提交 `fe04d4f` 已于 2026-12-26 通过 ChatGPT 代码审查** |
-| **创作者正式验收** | M1-B-1：**已通过**（创作者告知）；M1-B-2：**已通过**（2026-12-25 创作者告知）；M1-B-3（`fe04d4f`）：**已正式验收通过（2026-12-26）** |
-| 是否经过游戏实机验证 | **否**（M1-B-1/2/3 均未部署、未启动游戏、未接触存档；真实存档读写、生命周期钩子与磁盘持久化均未实机验证；离线测试通过不等于实机验证） |
+| 最新代码提交 SHA | `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（短 SHA `5e102d0`，M1-C-1 初版：F9 M1 四分类面板、受控 `TryForceReset`、只读 `RawTextPresence`、纯确认状态机/入口令牌解析、`Dirty` 重读确认、`Main` 接线） |
+| 前序代码提交 | `fe04d4fc2d88f1966a800daee67aedbab427b8f7`（`fe04d4f`，M1-B-3 三次审查修订，2026-12-26 通过审查与创作者验收）；`74598d395473bdd510a175efc38d2cc74b027afd`（`74598d3`）；`d1a63bd4315defd29638299b3d1c71d4da0ccf6c`（`d1a63bd`）；`7611fc788128a35ed153d12f0caf00b80232bef0`（`7611fc7`，M1-B-3 初版）；`15056b79a40918d6eebef85bec9b19e806363348`（`15056b7`，M1-B-2，已验收）；`1cfa80df252b02ce83fa01eabb43e1f2cd06da9c`（`1cfa80d`，M1-B-1，已验收）；`0b6ad2c`（M1-A rev2，已验收） |
+| Commit 日期 | 2026-12-26 |
+| Commit 标题 | `feat(M1-C-1): add M1 F9 panel, controlled force reset, and dirty reread confirm with offline tests` |
+| 修改的主要文件 | `src/PlotExpansion/Core/PanelActionConfirm.cs`（新增：`F9ConfirmAction`/`F9EntryToken`/`F9ConfirmState`，15 秒窗口、绑定令牌/store 引用/runID/slot/代次、一次性消费）；`src/PlotExpansion/LunStateService.cs`（新增 `PreResetSnapshotKey`/`PreResetSnapshotPrefix`/`LunRawTextPresence`/只读 `RawTextPresence` 全路径维护 + 受控 `TryForceReset`：仅 `Loaded`/`BadLocked`、三态确认+`Unknown` 只读重试、双段快照写入+读回校验、内存序列化失败拒绝、成功换发新令牌、失败不变量）；`src/PlotExpansion/DebugPanel.cs`（重写为 M1 四分类面板；注册失败不注册按钮；全部按钮入口校验/异常捕获/取消其他确认）；`src/PlotExpansion/Main.cs`（先建服务再建面板、`TryWriteRawForTest` 测试写入委托、`OnDisable` 顺序、日志口径；仍仅两钩子、无自动保存）；`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`（新增 `PanelActionConfirm.cs` 链接）；`tests/PlotExpansion.Tests/Program.cs`（扩展 `FakeSaveBackend`；新增第 23–25 组 200 条断言；S-06 适配唯一受控 `TryForceReset` 入口）；`tests/reports/m1-c/`（新增报告与原始构建/测试输出）。**未修改** `LunRules.cs`/`LunState.cs`/`LunStateCodec.cs`/`SaveSessionGuard.cs`/`manifest.xml`（仍 `0.1.0`）/游戏文件/存档 |
+| 构建结果（助手自测） | MOD 工程与测试工程均 **0 警告 0 错误**（`dotnet build -c Release -p:SkipModInstall=true -v:m src/PlotExpansion/PlotExpansion.csproj`；`dotnet build -c Release -v:m tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`）；**未部署**（MOD 构建使用 `-p:SkipModInstall=true`；构建产物 DLL SHA256 `fbb7d911628d2520ba44eca5164e2b4979ccad4d5650efc1f73cab24037c9079` 仅本机记录） |
+| 离线测试（助手自测） | **M1-C-1：PASS 1120 / FAIL 0**（退出码 0；原 920 全部保留：401 + A 286 + G 102 + S 131；新增 200：第 23 组 `TestServiceForceReset` S-70–S-89 = 140、第 24 组 `TestPanelActionConfirmState` S-90–S-97 = 30、第 25 组 `TestDirtyRereadMemorySemantics` S-100–S-105 = 30），见 `tests/reports/m1-c/test-output.txt`；M1-B-3 基线 920 见 `tests/reports/m1-b-3/` |
+| **ChatGPT 是否已审查** | M1-A rev2、M1-B-1/2/3（`fe04d4f`）**均已审查通过**；**M1-C-1（`5e102d0`）尚未审查（待 ChatGPT 独立代码审查）** |
+| **创作者正式验收** | M1-A rev2、M1-B-1/2/3（`fe04d4f`）**均已正式验收通过**；**M1-C-1（`5e102d0`）尚未验收（待审查后由创作者验收）**（2026-12-26 批准编码 ≠ 验收） |
+| 是否经过游戏实机验证 | **否**（M1-A rev2、M1-B、M1-C-1 均未实机验证；M1-C-1 未部署、未启动游戏、未接触存档；真实存档读写、生命周期钩子、磁盘持久化与 F9 真实面板交互均未实机验证；离线测试通过不等于实机验证） |
 
-> 2026-12-26 状态：**M1-B 已完成代码实现、ChatGPT 代码审查与创作者正式验收**（M1-B-1 `1cfa80d`、M1-B-2 `15056b7`、M1-B-3 `fe04d4f` 均已通过代码审查和创作者验收，M1-B-3 创作者验收日期 2026-12-26；离线测试 920 PASS / 0 FAIL，构建 0 警告 0 错误）。`0b6ad2c`（M1-A rev2）为已验收规则基线；`LunRules.cs` 仍为旧 +3 / `item_*` 口径，D-61 每周上限 +2 与 2026-12-25 购买/检测规则仍未进入代码。**M1-B 尚未进行游戏实机验证；M1-C 尚未开始（下一阶段：F9 调试面板完善、部署和独立测试存档实机验证）；M2 及后续未开始、禁止提前开发**。真实存档、生命周期钩子与磁盘持久化均尚未实机验证。最新文档同步记录见 §11。
+> 2026-12-26 状态：**M1-C-1 小D报告完成并提交（代码 `5e102d0`），等待 ChatGPT 代码审查与创作者验收**（离线 1120 PASS / 0 FAIL、两工程 0 警告 0 错误；未部署、未实机）。`0b6ad2c`（M1-A rev2）为已验收规则基线；`LunRules.cs` 仍为旧 +3 / `item_*` 口径，D-61 每周上限 +2 与 2026-12-25 购买/检测规则仍未进入代码。**M1-C-2 部署/实机尚未授权；M1-C-3 只读探查未获执行批准；M2 及后续未开始、禁止提前开发。** 最新文档同步记录见 §11。
+
 
 ### 5.2 状态口径（必须逐项区分）
 
-截至 2026-12-26，当前代码基线 `fe04d4f`（M1-B-3 三次审查修订）与前序 `74598d3`（M1-B-3 二次审查修订）、`d1a63bd`（M1-B-3 审查修订 1）、`7611fc7`（M1-B-3 初版）、`15056b7`（M1-B-2）、`1cfa80d`（M1-B-1）的状态：
+截至 2026-12-26，M1-C-1（`5e102d0`）与已通过审查/验收的前序批次状态：
 
-| 状态层级 | M1-B-1（`1cfa80d`） | M1-B-2（`15056b7`） | M1-B-3（初版 `7611fc7` + 修订 `d1a63bd` + 二次修订 `74598d3` + 三次修订 `fe04d4f`） |
+| 状态层级 | M1-A rev2（`0b6ad2c`） | M1-B-1/2/3（`1cfa80d`/`15056b7`/`fe04d4f`） | **M1-C-1（`5e102d0`）** |
 |---|---|---|---|
-| 1. 小D报告完成并提交 | 是 | 是 | 是 |
-| 2. 小D提交了测试报告 | 是（`tests/reports/m1-b-1/`） | 是（`tests/reports/m1-b-2/`） | 是（`tests/reports/m1-b-3/`，修订后 920 条） |
-| 3. ChatGPT 实际检查了代码 | 是 | 是 | **是（`7611fc7`→`d1a63bd`→`74598d3`→`fe04d4f` 四轮审查；最新 `fe04d4f` 已通过）** |
-| 4. ChatGPT 审查通过 | **是**（创作者告知） | **是**（随创作者验收确认） | **是（2026-12-26，`fe04d4f`）** |
-| 5. 创作者验收通过 | **是**（创作者告知） | **是**（创作者告知） | **是（2026-12-26，`fe04d4f`）** |
-| 6. 游戏实机验证通过 | **否** | **否** | **否** |
+| 1. 小D报告完成并提交 | 是 | 是 | **是（2026-12-26）** |
+| 2. 小D提交了测试报告 | 是（`tests/reports/m1-a-rev2/`） | 是（`m1-b-1/`、`m1-b-2/`、`m1-b-3/`） | **是（`tests/reports/m1-c/`）** |
+| 3. ChatGPT 实际检查了代码 | 是 | 是 | **否（待审查）** |
+| 4. ChatGPT 审查通过 | **是** | **是** | **否（尚未审查）** |
+| 5. 创作者验收通过 | **是** | **是** | **否（2026-12-26 仅批准 M1-C-1 开始编码，不等于验收）** |
+| 6. 游戏实机验证通过 | **否** | **否** | **否（未部署、未启动游戏、未接触存档）** |
 | 7. 生产可运行（已部署） | **否** | **否** | **否** |
 
-M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均已通过 ChatGPT 代码审查和创作者正式验收；M1-A rev2 离线 401 PASS / 0 FAIL，M1-B 最新离线 920 PASS / 0 FAIL。**全部仍为「否」游戏实机验证、未部署。不得把离线测试通过写成实机验证通过；不得把 M1-B 已通过审查/验收写成已实机验证或已部署。**
+M1-C-1 的“小D报告完成并提交 / 离线测试 1120 PASS / 0 FAIL / 编译 0 警告 0 错误 / 未部署 / 未实机”只属于助手自测与提交状态，**不得写成 ChatGPT 审查通过、创作者验收通过或实机验证通过**。M1-C-2 部署/实机须待 M1-C-1 审查与验收后另行授权。
+
 
 ### 5.3 此前重要基线（历史）
 
@@ -278,6 +282,7 @@ M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均
 | `d1a63bd` | 2026-12-25 | `fix(M1-B-3): remove public State property and enforce copy-only state reads` | 审查修订 1：删除公开 `State` 属性，正式状态仅私有字段，只读经 `TryCopyState` 副本、修改经 `TryMutate`；该封装修订通过审查，但进一步审查发现 `TryMutate` 校验后直接 `state = working` 的引用泄漏，已由 `fe04d4f` 修复；离线 909 PASS / 0 FAIL；未部署、未实机验证 |
 | `74598d3` | 2026-12-25 | `fix(M1-B-3): isolate committed state from mutate delegate references` | 审查修订 2：`TryMutate` 校验通过后经 `LunStateCodec.TryDeserialize` 重建独立提交对象再赋给正式 `state`，委托保存的 `working` 及嵌套对象/集合引用无法影响正式状态；该修订通过审查，但进一步发现委托内 `OnNewGameStarted`/`OnGameLoadedNormal`/`Shutdown`/嵌套 `TryMutate` 可在提交时覆盖新会话/新状态；离线 914 PASS / 0 FAIL |
 | `fe04d4f` | 2026-12-25 | `fix(M1-B-3): revalidate session and state before TryMutate commit` | **当前代码基线**；`TryMutate` 提交前复核 active/store 引用/runID/原令牌/Loaded 非坏档/正式状态对象引用，拒绝委托内生命周期变化与嵌套重入覆盖；新增第 22 组 6 条（总 920）；**2026-12-26 通过 ChatGPT 代码审查并由创作者正式验收通过**；离线 920 PASS / 0 FAIL；未部署、未实机验证 |
+| `5e102d0` | 2026-12-26 | `feat(M1-C-1): add M1 F9 panel, controlled force reset, and dirty reread confirm with offline tests` | **当前代码基线**；F9 M1 四分类面板、受控 `TryForceReset`（三态确认+`Unknown` 重试、双段快照+读回校验、内存序列化失败拒绝、成功换发新令牌）、只读 `RawTextPresence`、纯确认状态机/入口令牌 `Core/PanelActionConfirm.cs`（统一 15 秒窗口）、`Dirty` 重读确认、`Main` 接线与受控测试写入委托；离线 **1120 PASS / 0 FAIL**（原 920 保留 + 新增 200）；**小D报告完成并提交；待 ChatGPT 代码审查与创作者验收；未部署、未实机验证** |
 
 ---
 
@@ -294,6 +299,7 @@ M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均
 | **M1-B-1**（`LunState` 补字段与 `[JsonProperty]`、`LunStateCodec` 严格解析、工程引用、A 组 286 条） | `1cfa80d` | `tests/reports/m1-b-1/` | **ChatGPT 代码审查通过；创作者验收通过**；离线 687 PASS / 0 FAIL；**未实机验证** |
 | **M1-B-2**（`SaveSessionGuard` 会话守卫、G 组 102 条） | `15056b7` | `tests/reports/m1-b-2/` | **ChatGPT 代码审查通过；创作者验收通过**；离线 789 PASS / 0 FAIL；**未实机验证** |
 | **M1-B-3**（`LunStateService`、`Main.cs` 适配与 2 钩子、S 组 110 条；修订 1 删除公开 `State` 属性并新增第 20 组 10 条；修订 2 隔离 `TryMutate` 提交引用并新增第 21 组 5 条；修订 3 提交前复核会话/状态并新增第 22 组 6 条） | `7611fc7` + `d1a63bd` + `74598d3` + `fe04d4f` | `tests/reports/m1-b-3/` | **ChatGPT 代码审查通过（2026-12-26）；创作者正式验收通过（2026-12-26）**；离线 920 PASS / 0 FAIL；**未部署、未实机验证** |
+| **M1-C-1**（`5e102d0`：F9 M1 四分类面板、受控 `TryForceReset` + `RawTextPresence`、纯确认状态机/入口令牌 `PanelActionConfirm.cs`、`Dirty` 重读确认、`Main` 接线与测试写入委托、第 23–25 组 200 条） | `5e102d0` | `tests/reports/m1-c/` | **小D报告完成并提交；ChatGPT 代码审查：未（待审查）；创作者验收：未；未部署、未实机验证** |
 
 ---
 
@@ -307,13 +313,14 @@ M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均
 - **M1-B-2（会话守卫，`15056b7`）**：已完成编码；ChatGPT 代码审查通过；**创作者验收通过**；编译 0 警告 0 错误、离线测试 PASS 789 / FAIL 0；未接线钩子、未部署、未实机验证。
 - **M1-B-3（状态服务与 `Main.cs` 接线，最新提交 `fe04d4f`；初版 `7611fc7` + 修订 `d1a63bd` + 二次修订 `74598d3` + 三次修订 `fe04d4f`）**：已完成编码与三次审查修订（删除公开 `State` 属性；`TryMutate` 校验后重建独立提交对象并提交前复核会话/状态；只读经 `TryCopyState` 副本、修改经 `TryMutate`）；**ChatGPT 代码审查通过（2026-12-26）；创作者正式验收通过（2026-12-26）**；编译 0 警告 0 错误、离线测试 PASS 920 / FAIL 0；未部署、未实机验证。
 - **M1-B 整体**：M1-B-1/2/3 均已完成编码、ChatGPT 代码审查和创作者验收（M1-B-3 于 2026-12-26 验收）；**M1-B 尚未进行游戏实机验证**；真实存档、生命周期钩子与磁盘持久化均尚未实机验证。
-- **M1-C**：尚未开始；下一阶段为 **F9 调试面板完善、部署和独立测试存档实机验证**（需创作者另行批准/安排后再开始编码或实机操作）。**M2 及后续**：未开始，禁止提前开发。
+- **M1-C-1（F9 M1 面板、受控强制重置与离线测试，`5e102d0`）**：2026-12-26 获创作者明确批准编码（同一日列出 D-C-3～D-C-8 裁定与 R2 正式采纳）；已完成编码与离线验证并提交：编译 0 警告 0 错误、离线测试 **1120 PASS / FAIL 0**（原 920 保留 + 新增 200）、报告 `tests/reports/m1-c/`；**小D报告完成并提交；ChatGPT 代码审查：未（待审查）；创作者验收：未；未部署、未实机验证**。
+- **M1-C-2 / M1-C-3 / M1-C-4**：**尚未开始**；M1-C-2（部署、`mod-scan`、独立测试存档实机验证）须待 M1-C-1 通过 ChatGPT 审查与创作者验收后另行批准；M1-C-3 `OnHandlingNightlyServicesLate` 只读探查仅设计获准、执行须另行批准；M1-C-4 收尾与 M1 整体验收未开始。**M2 及后续**：未开始，禁止提前开发。
 
 ### 7.2 后续尚未开始的任务
 
 > M1-B（M1-B-1/2/3）已完成代码实现、ChatGPT 代码审查与创作者验收；其实现摘要与测试证据见 §6 与 `docs/HANDOFF-小D.md`，但尚未游戏实机验证。以下为尚未开始的阶段。
 
-- **M1-C（F9 调试面板完善、部署与独立测试存档实机验证）**：**尚未开始，为 M1 下一阶段**。方案 `docs/plans/m1-c-implementation-plan.md` 已出 rev3（记录创作者决定：D-C-1=B 先只读探查夜切钩子、暂不实现自动保存；D-C-2=B `Loaded`+`BadLocked` 均可强制重置为默认状态 JSON；Dirty 重新读取=B 需同按钮限时两次点击确认；并落实审查修订 R1–R4：R1 `BadLocked` 原始 JSON 未必可用，读取异常导致 `BadLocked` 须先只读重试确认三态，失败拒绝并保持锁定/原文信息/`LoadError`/`Dirty`/令牌、不写状态键，快照三态区分键不存在/成功读到 null/具体字符串；R2 为小D技术建议而非创作者决定——`Dirty=true` 重置前双段快照记录存储原文与当前内存状态序列化 JSON，分段标记，序列化失败拒绝重置；R3 修正 S-105：`OnGameLoadedNormal()` 无参，分别测试无 store/`Shutdown` 后/无有效令牌入口拒绝；R4 全文同步），待 ChatGPT 审查与创作者批准。计划包含 F9 面板改为 M1 版（状态 / 修改 / 存档 / 测试四类功能）、受控强制重置（两次确认 + 原始内容三态确认 + 双段快照/原文日志；R2 小D建议）、`Dirty` 重读确认、部署、`mod-scan`、独立测试存档实机验收（含真实存档读写、生命周期钩子、磁盘持久化“保存→退出→重新加载”）、更新 `tests/test-log.md`、M1 整体验收；夜切只读探查单列 M1-C-3（另行批准，无自动保存）。须经创作者批准/安排后再开始编码或实机操作。
+- **M1-C（F9 调试面板完善、部署与独立测试存档实机验证）**：**进行中（仅 M1-C-1 已获批准并完成提交）**。M1-C 方案已更新为 **rev4**（`docs/plans/m1-c-implementation-plan.md`）：原样记录创作者 D-C-1=B（夜切只读探查、暂不实现自动保存）、D-C-2=B（`Loaded`/`BadLocked` 均可强制重置为默认状态 JSON）、Dirty 重读=B（同按钮限时两次点击确认放弃未保存修改）与 D-C-3～D-C-8 裁定（统一 15 秒窗口；实机前关闭自动保存/暂停 Steam 云同步；创作者亲自操作实机、ChatGPT 给逐步清单、小D负责代码与报告；规则自检仅当前已验收规则不含 D-61；坏档注入仅一个固定非法载荷按钮；版本保持 `0.1.0`），并正式采纳 R2 双段内存状态快照；落实审查修订 R1–R4（`Unknown` 只读重试三态确认、双段快照与序列化失败拒绝、S-105 无参/入口拒绝、全文同步）。**M1-C-1 已完成编码并提交 `5e102d0`（离线 1120 PASS / 0 FAIL、两工程 0 警告 0 错误），小D报告完成并提交；待 ChatGPT 代码审查与创作者验收；未部署、未实机。** M1-C-2 部署/`mod-scan`/独立测试存档实机验证**尚未获得授权**；M1-C-3 只读探查仅设计获准、执行须另行批准；M1-C-4 文档收尾与 M1 整体验收未开始。M2 及后续禁止提前开发。
 - **M2 及后续**：未开始，禁止提前开发；不做顾客、对话、日程、伦警官剧情，直到 M1 完成并获批准。
 
 ### 7.3 等待创作者确认 / 补充
@@ -335,12 +342,12 @@ M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均
 | # | 风险 / 问题 | 当前状态 | 下一步处理 |
 |---|---|---|---|
 | 1 | **存档隔离与防串档**：换档 / 读档后旧会话延迟回调可能写入新档（T-06） | 设计已定（会话令牌 = 代次 + `runID` + store 引用）；`SaveSessionGuard`（M1-B-2，`15056b7`，创作者验收通过）与 `LunStateService` 全入口令牌校验、`Main.cs` 接线（M1-B-3，初版 `7611fc7` + 修订 `d1a63bd` + 二次修订 `74598d3` + 三次修订 `fe04d4f`）均已实现并有离线断言；M1-B-3 已通过代码审查与创作者验收（2026-12-26）；真实生命周期-会话交互未实机验证 | **M1-C 在新游戏 / 换档 / 旧令牌场景实机验证**；所有写操作前校验令牌 |
-| 2 | **坏档保护**：读档失败若误覆盖会永久丢数据 | 规则已定（锁定、保留原文、禁止写、二次确认重置并记录原文）；`LunStateCodec` 严格拒绝坏 JSON（M1-B-1，已验收）；`LunStateService` 解析/读取失败即锁定、保留原文、拒绝修改与保存、M1-B 无重置入口（M1-B-3，`7611fc7` + 修订 `d1a63bd` + 二次修订 `74598d3` + 三次修订 `fe04d4f`，已通过代码审查与创作者验收）；公开 `State` 属性已删除，坏档后 `TryCopyState`/`TryMutate`/`TrySave` 全拒；离线验证通过，未实机 | M1-C 在测试副档写入坏 JSON 验证 F9 显示与保存拒绝；强制重置记日志 |
+| 2 | **坏档保护**：读档失败若误覆盖会永久丢数据 | 规则已定（锁定、保留原文、禁止写、二次确认重置并记录原文）；`LunStateCodec` 严格拒绝坏 JSON（M1-B-1，已验收）；`LunStateService` 解析/读取失败即锁定、保留原文、拒绝修改与保存、M1-B 无重置入口（M1-B-3，`7611fc7` + 修订 `d1a63bd` + 二次修订 `74598d3` + 三次修订 `fe04d4f`，已通过代码审查与创作者验收）；公开 `State` 属性已删除，坏档后 `TryCopyState`/`TryMutate`/`TrySave` 全拒；离线验证通过，未实机 | M1-C 在测试副档写入坏 JSON 验证 F9 显示与保存拒绝；强制重置记日志 | **2026-12-26 M1-C-1（`5e102d0`，待审查/验收）已新增受控 `TryForceReset`（仅 `Loaded`/`BadLocked`；三态确认+`Unknown` 只读重试；双段快照写入+读回校验失败即拒绝；内存状态序列化失败拒绝；成功换发新令牌；失败保持原状态/原文信息/锁定/`Dirty`/令牌）与离线 S-70–S-89；尚未实机。** |
 | 3 | **旧 / 新存档兼容**：新增字段缺省与版本升级 | `schema=1`；旧档缺 `lastExposureTickDay` / `pendingAddictionReduction` / `reductionItemIds` / `lowPotencyFeedbackPending` 按默认 0 / 0 / 空列表 / false；**编解码（M1-B-1 已验收）与服务读取（M1-B-3，`7611fc7` + 修订 `d1a63bd` + 二次修订 `74598d3` + 三次修订 `fe04d4f`，已通过代码审查与创作者验收）已实现并有离线覆盖**；无实机旧档样本验证 | M1-C 用独立测试存档验证旧档读取与默认补齐 |
 | 4 | **游戏生命周期钩子未实测**：`OnGameLoadedNormal`、`OnNewGameStarted`、`OnHandlingNightlyServicesLate` 的时机、触发次数、与主菜单 / 读档的先后关系 | 接口存在性已核对；**实机行为未验证**；`OnHandlingNightlyServicesLate` 是否可安全用于自动保存未确认 | M1-C 在测试档逐项打日志实测；**若不能可靠验证自动保存，先只保留 F9 手动保存，不启用自动保存**；`OnDisable` 不写档 |
 | 5 | **物品 ID / 化学成品检测**：旧写法 `item_*` 与真实 identifier 不一致；纯度/欣快/毒性读取；显示标签可伪造 | 已核实：真实 identifier 为裸 ID（`pink_injector` 等）；真实纯度 `ChemicalProductHelper.GetPurity(item)`（`CHEMICAL_PRODUCT_PURITY_TAG`）可用；显示条件 `GetCurrentChemicalConditionId` 可被改，原版 `GetPurityGradeDifference` 比较显示/真实；`GetEuphoriaLevel` 只给等级（0=<750），`IsToxic` 是 ≥750、`IsLethal` 是 ≥1000（不可用于 MOD 死亡）；`ChemicalFeedbackHelper.IsNarcotic` 只是欣快≥750，不是标签检查；**现有 `LunRules.cs` 常量 `item_black_injector` / `item_pink_alt_injector` 与真实 ID 不一致；精确“欣快度=0/毒性=0”无公开 API**（T-14/T-15） | M4 前修正代码常量为实际裸 ID 并补测试；由小D确认精确欣快/毒性读取方式（T-15）；M4 用 `IsGameItemType("NARCOTIC")` 核对标签/类型；实机核对真实成交成品纯度/欣快/毒性 |
 | 6 | **来访状态生命周期与清理**：`CommitPendingAddiction` 不主动清空 `Visit`，由调用方在来访结束时清空；若忘记清空，`purchaseAddiction / contrabandAddiction / overturnAddiction` 与 `reductionItemIds` 残留会导致下一次结算仍触发增加优先或沿用去重 | 规则与代码契约已明确；**尚无游戏调用方**（M2/M4 接入） | M2/M4 接入时：每次来访新建 `VisitSnapshot`，来访结束统一置空；仅实际成交才调用增减；越级 0 不得记录越权来源；并在测试中覆盖跨来访残留检查 |
-| 7 | **测试环境 ≠ 真实游戏环境**：离线断言不覆盖真实游戏钩子、实际物品实例、F9、存档恢复 | M1-B 最新离线 920 PASS / 0 FAIL（覆盖规则、JSON 编解码、会话守卫、状态服务）；但游戏内部署仍为 M0 版 DLL，M1-B 未部署、未实机 | M1-C 使用独立测试存档部署并实机验证，更新 `test-log.md`；不把离线通过写成实机通过 |
+| 7 | **测试环境 ≠ 真实游戏环境**：离线断言不覆盖真实游戏钩子、实际物品实例、F9 真实面板与存档恢复 | M1-C-1 最新离线 **1120 PASS / 0 FAIL**（规则、JSON 编解码、会话守卫、状态服务、强制重置、确认状态机、内存重读语义）；但 `DebugPanel` 依赖游戏 `ModHelper` 无法离线实例化，面板按钮交互仅编译检查+纯状态机覆盖；游戏内部署仍为 M0 版 DLL，M1-C-1 **未部署、未实机** | M1-C-2（须另行授权）使用独立测试存档部署并实机验证 T-C-01～T-C-31，更新 `test-log.md`；不把离线通过写成实机通过 |
 | 8 | **每日 tick 时序与水位**：需要确保日切调用时 `dayCounter` 已是新一天且为真实非零天数；测试了同日重复、跳日、回拨、冻结、白线、pre、已 30 | 规则已在 M1-A rev2 离线实现（401 条通过）；**日切调用路径未接入、未实测** | M1-C 实机观察同一游戏日多次回调、跨天、读档重入时水位与 exposure；M2 调度器接入时保证顺序（周五先 tick 后判定） |
 | 9 | **文档状态不一致**：README、规格进度行、M1 计划文末、`project-plan.md` 现状表、`src/PlotExpansion/README.md` 的 M1-A 状态已于 2026-12-25 统一为“M1-A rev2 审查通过、创作者验收通过、未实机”；`decisions.md` O 列表与规格 Q 确认仍重叠（附录 B） | 主要状态行已统一；O 列表仍待创作者确认清理 | 不擅自删旧决定；O 列表在清理前不得当作全部未决问题 |
 | 10 | **构建 / 环境约束**：游戏运行时无法覆盖已部署 DLL；依赖本机 `local.props` 的 `GameDir`；SDK 安装在用户目录 | M0 已验证 `-p:SkipModInstall=true` 可编译不部署、`-p:Deterministic=true` 可复现；`local.props` 已忽略 | M1-C 部署前确保游戏关闭；不要在游戏运行时强杀；不提交 `local.props`、DLL、`bin/`、`obj/`；离线测试不依赖游戏进程 |
@@ -349,6 +356,7 @@ M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均
 | 13 | **待确认项（T-16，5 项）**：梦尘/芬太片纯度门槛数值（未确认、不得擅自设为 45%）；`bottled_water_premium` 是否排除；不合格 `pink_alt_injector` 是否收购/计成瘾/致死；低药效反馈与有效成瘾品同场是否仍记录（基本规则 D-58 已确认，仅组合边界待定）；死亡结局事件本体阶段 | 文档已显式标记为待确认，不擅自决定；两针剂按常规池计购买 +1 已明确（不在 T-16）；精确“欣快/毒性=0”仍属 T-15 技术待核实 | 等创作者 / 小D回复后更新规格、变量与代码；未确认前实现保持保守 |
 | 14 | **文档历史与现行规则差异**：`docs/plans/m1-*.md`、`tests/reports/m1-a*` 为历史计划/报告，含旧 `item_*` 写法、旧水检测/死亡阈值/治疗条件；`story-flow.html` 为设计视觉稿（2026-12-25 摘要同步后仍有历史节点文字） | 历史文件保留不改写；现行规则以规格、variables、decisions、len.md、本文档为准 | 需执行时以现行规格 §5.1 / Q-14–Q-16 与 D-57–D-61 为准；不在历史报告中倒改记录 |
 | 15 | **未确认构想不得当作规则实现**：内部清查当天额外减少 1 名顾客的经营惩罚构想、购房前后 1–2 周灰线体验节奏、MOD 叙事目标 | 仅对话构想 / 叙事原则，未正式确认、未写入规格、未实现（§3.9；`HANDOFF-小D.md` §8） | 待创作者确认并写入规格后再开发；新窗口不得自行实现或改变已有规则 |
+| 16 | **M1-C-1 离线通过但未经审查/验收/实机**：`5e102d0` 的 `TryForceReset` 三态重试、双段快照、确认状态机与 `Dirty` 重读语义仅有离线断言；`Has/Get` 抛异常与成功读到 null 的 `BadLocked`、内存序列化失败分支由离线 Fake/反射覆盖，实机无法安全构造；面板真实按钮交互未实测 | 小D报告完成并提交（1120 PASS / 0 FAIL，编译 0 警告 0 错误）；ChatGPT 审查=未；创作者验收=未；实机=否 | 等待 ChatGPT 代码审查（重点：`TryForceReset` 失败不变量、R1/R2 快照与 `Unknown` 重试、确认状态机字段绑定、S-06 适配、面板入口/日志口径）与创作者验收；M1-C-2 前不得部署/启动游戏/接触存档 |
 
 ---
 
@@ -385,7 +393,7 @@ M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均
 | **D-60** | 奥克莫吸治疗三条件：真实纯度≥45% 且实际欣快度=0 且实际毒性=0 才 −1；否则无治疗效果；同次来访同 ID 最多一次；`black_injector` 特殊允许购买、不检测、−10 保留 | 2026-12-25 / 创作者 | 本次文档提交、`decisions.md` D-60、规格 Q-14 | 部分：现有规则层只判 purity≥45 的离线模型；三项条件与真实 ID 待 M4 修正 |
 | **D-61** | 成瘾度每周总增加上限 +2：D23 分线后灰线每个自然周（周一–周日）累计增加最多 +2；购买/上缴/越权三源仍独立、各上限 +1，单源 +1、两源 +2、三源全有效仍只 +2；未用额度不结转、不产生负额度、不影响下周；不得以来源顺序/数量/ID 绕过；增加优先于减少不变——额度已满后第三来源的有效增加行为仍使本次所有减少不生效、不抵消、不结转，下一次周五重新判断；分线/成瘾档/每日越界/清查/减少数值与去重不变 | 2026-12-25 / 创作者 | 本次文档同步、`decisions.md` D-61、规格 §5.1 / Q-12 | **未进入代码**（当前代码 `fe04d4f` 的 `LunRules.cs` 仍为旧 +3；仅文档同步，未编译/测试/部署/实机验证） |
 | **D-56** | 购买物品分类与成瘾度判定：烟（白/灰线清单）为普通日用品、酒（仅灰线清单）为人物状态 / 剧情表现，均不增加成瘾度、不得归类为成瘾品；「止痛药」是剧情暗语、不是独立游戏物品 ID，程序不得创建或检查虚构 ID，按实际成交物品真实 ID / 标签 / 已确认规则判断；只有实际成交且符合成瘾品判定规则的物品触发购买环节 +1，整环节最多 +1、不按数量或不同 ID 累加；其余三源 / 增加优先规则不变 | 2026-12-24 / 创作者 | 本次文档提交、`decisions.md` D-56、规格 Q-13、§3.1 | 未进入代码（实际成交过滤属 M4 购买流程）；现有规则层无冲突（静态检查） |
-| 技术约定 | 存储键 `plot_expansion_lun` / `lun_state_v1`（方案建议另加快照键 `lun_state_v1_pre_reset_snapshot`）；保存 = F9 显式（日切自动保存未获批，按 D-C-1=B 先只读探查）；坏档锁定不覆盖；F9 强制重置两次确认并记录原文/快照与日志，按 D-C-2=B 允许 `Loaded`+`BadLocked`、目标默认状态 JSON；Dirty 重读需限时两次点击确认；会话令牌防串档 | 2026-12-23 计划确认 / 2026-12-24 批次要求 / 2026-12-26 创作者三项决定（方案 §6.1） | `docs/plans/m1-implementation-plan.md`、`docs/plans/m1-c-implementation-plan.md`、`cd64ac4` | M1-B 已实现存储/坏档锁定/会话令牌（`fe04d4f`，审查+验收通过，未实机）；F9 显式保存/受控强制重置/重读确认/夜切只读探查属 M1-C（尚未开始，方案 rev3 待审查批准；R2 双段快照为小D建议） |
+| 技术约定 | 存储键 `plot_expansion_lun` / `lun_state_v1`；M1-C-1 新增快照键 `lun_state_v1_pre_reset_snapshot`（同命名空间，状态读取不读取）；保存 = F9 显式（日切自动保存未获批，按 D-C-1=B 先只读探查）；坏档锁定不覆盖；F9 强制重置两次确认并记录原文/双段快照与日志，按 D-C-2=B 允许 `Loaded`+`BadLocked`、目标默认状态 JSON；`Dirty` 重读限时两次点击确认（D-C-3 统一 15 秒窗口）；会话令牌防串档 | 2026-12-23 计划确认 / 2026-12-24 批次要求 / 2026-12-26 创作者决定（D-C-1～D-C-8）与 R2 正式采纳 | `docs/plans/m1-implementation-plan.md`、`docs/plans/m1-c-implementation-plan.md` rev4、`5e102d0` | M1-B 已实现存储/坏档锁定/会话令牌（`fe04d4f`，审查+验收通过，未实机）；M1-C-1（`5e102d0`）已实现 F9 M1 四分类面板、受控 `TryForceReset`（三态确认+`Unknown` 重试、双段快照、成功换发新令牌）、只读 `RawTextPresence`、确认状态机/入口令牌、`Dirty` 重读确认，小D报告完成并提交（离线 1120 PASS / 0 FAIL），**待 ChatGPT 审查与创作者验收，未部署、未实机**；夜切只读探查（M1-C-3）仅设计获准、执行须另行批准；自动保存未实现 |
 
 ### 9.3 已撤回 / 被修订的旧方案（保留防重复讨论）
 
@@ -413,21 +421,17 @@ M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均
 
 ### 10.1 当前唯一优先事项
 
-**当前里程碑：M1「存档与规则内核」。M1-A rev2 与 M1-B 已完成代码实现、ChatGPT 代码审查与创作者正式验收（尚未游戏实机验证）；下一阶段：M1-C「F9 调试面板完善、部署和独立测试存档实机验证」——尚未开始，需创作者批准/安排后再启动；不是 M2，不做顾客、对话、日程或伦警官剧情。**
+**当前里程碑：M1「存档与规则内核」。M1-A rev2 与 M1-B 已完成代码实现、ChatGPT 代码审查与创作者正式验收（尚未游戏实机验证）；M1-C 进行中：M1-C-1 已获创作者 2026-12-26 批准并完成编码与离线验证（代码提交 `5e102d0`），小D报告完成并提交，等待 ChatGPT 代码审查与创作者验收；未部署、未实机。下一阶段 M1-C-2（部署、`mod-scan`、独立测试存档实机验证）须待 M1-C-1 审查与验收后另行授权；不是 M2，不做顾客、对话、日程或伦警官剧情。**
 
-**门禁状态（2026-12-26）**：**M1-B 已完成代码实现、代码审查和创作者验收**。`0b6ad2c`（M1-A rev2）已通过 ChatGPT 独立代码审查与创作者正式验收（离线 401 PASS / 0 FAIL）；`1cfa80d`（M1-B-1 模型与 JSON 编解码）**已通过 ChatGPT 代码审查与创作者验收**（离线 687 PASS / 0 FAIL）；`15056b7`（M1-B-2 会话守卫 `SaveSessionGuard`）**已通过 ChatGPT 代码审查与创作者验收**（离线 789 PASS / 0 FAIL）；`fe04d4f`（M1-B-3，原 `7611fc7` + `d1a63bd` + `74598d3` + `fe04d4f`：`LunStateService` 与 `Main.cs` 生命周期接线；删除公开 `State` 属性，`TryMutate` 校验后重建独立提交对象并在提交前复核会话/状态，只读经 `TryCopyState` 副本、修改经 `TryMutate`）**已于 2026-12-26 通过 ChatGPT 代码审查并由创作者正式验收通过**（编译 0 警告 0 错误、离线 920 PASS / 0 FAIL）。**M1-B 尚未进行游戏实机验证；M1-C 尚未开始；M2 及后续禁止提前开发。** 真实存档读写、生命周期钩子与磁盘持久化均**尚未实机验证**；离线测试通过不等于游戏实机验证。未经创作者批准不得进入 M1-C 编码/部署或 M2。
+**门禁状态（2026-12-26，M1-C-1 提交后）**：
+- **M1-A rev2（`0b6ad2c`）**：ChatGPT 代码审查通过、创作者验收通过；离线 401 PASS / 0 FAIL；未实机。
+- **M1-B-1（`1cfa80d`）/ M1-B-2（`15056b7`）/ M1-B-3（`fe04d4f`）**：均已通过 ChatGPT 代码审查与创作者正式验收（M1-B-3 验收日期 2026-12-26）；最新 M1-B 离线 920 PASS / 0 FAIL、编译 0 警告 0 错误；未部署、未实机。
+- **M1-C-1（`5e102d0`）**：创作者 2026-12-26 明确批准 M1-C-1 开始编码并裁定 D-C-3～D-C-8、正式采纳 R2；小D报告完成并提交：MOD 与测试工程 0 警告 0 错误、离线 **1120 PASS / FAIL 0**（原 920 保留 + 新增 200）、报告 `tests/reports/m1-c/`。**ChatGPT 代码审查：未（待审查）；创作者验收：未；游戏实机验证：否；部署：否。** 待审查材料：代码提交 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`、`tests/reports/m1-c/`、方案 rev4 同步记录。
+- **M1-C-2**：尚未开始，**未获部署/实机授权**，须 M1-C-1 通过审查与验收后由创作者另行批准，并按 D-C-4 关闭自动保存/暂停 Steam 云同步、按 D-C-5 由创作者亲自操作实机（ChatGPT 提供逐步清单，小D负责代码与报告）。
+- **M1-C-3**：`OnHandlingNightlyServicesLate` 只读探查仅设计获准，**执行须另行批准**；不调用 `TrySave`、不写 `modData`、不实现自动保存。
+- **M2 及后续**：未开始，禁止提前开发。
+- **未验证事项**：真实存档读写、生命周期钩子实机时序、磁盘持久化（保存→退出→重启→重载）、F9 真实面板交互、多 MOD 实机隔离（D-04）、`Has/Get` 抛异常与成功读到 null 的 `BadLocked`（实机不可安全构造，仅离线覆盖）均**尚未实机验证**；离线测试通过不等于实机验证。
 
-> **2026-12-26（M1-C 准备，仅文档）**：小D已提交 [`docs/plans/m1-c-implementation-plan.md`](plans/m1-c-implementation-plan.md)（M1-C 实施前技术调查与详细实施方案，**仅文档、待 ChatGPT 审查与创作者批准；M1-C 尚未开始、未获编码/部署/实机批准**）。调查要点：① F9 官方接口只支持无参 `Action` 按钮/静态文字/最多 6 自定义分类，模组面板挂主面板 Special 列，`RemoveDebugFunctions(modId)` 一并清按钮与面板，`dev.txt` 已存在（0 字节）使 `DevTools.IsEnabled=true`；② `Main.cs` 仅订阅 `OnGameLoadedNormal`/`OnNewGameStarted`，无夜切钩子、无自动保存、无强制重置入口；③ `ModHelper.SetModData` 只写当前 `PlayerStore.modData` 内存对象（void），落盘归游戏 `SaveGame()`，F9 保存后需在游戏内保存（ESC 菜单/保存热键或结束一天）才可能落盘；④ `OnHandlingNightlyServicesLate` 仅由 `PlayerStore.EndNight()` 在结束一天黑屏回调内触发，位于 `BeginDay()`（`dayCounter++`）之前，正常分支随后 `SaveGame()`，game over 分支不保存——**静态结论待实机证实，建议 M1-C 首批不实现自动保存，另列可选 M1-C-3 并先获批准**；⑤ 方案含 F9 四类按钮设计、受控 `TryForceReset` 契约、两击确认、M1-C-1～M1-C-4 分批验收标准、离线/实机场景 T-C-01～T-C-23、独立测试存档备份/还原/SHA256 流程与 8 项待创作者决定事项（D-C-1～D-C-8）。**本轮未改任何 `.cs`/测试/工程配置/游戏文件，未编译/部署/启动游戏/接触存档。**（该记录中的建议已由同日 rev2 记录的三项创作者决定更新，见下；以 rev2 段为准）
-> **2026-12-26 同日 rev2（记录创作者三项决定并修订 M1-C 方案，仅文档）**：创作者正式确定：**D-C-1：B**——先对 `OnHandlingNightlyServicesLate` 做只读日志探查，暂不实现自动保存；探查结束后另行提交结果，由创作者决定是否加入自动保存。**D-C-2：B**——`Loaded` 和 `BadLocked` 两种状态均允许强制重置，重置目标为默认状态 JSON。**Dirty 状态下重新读取：B**——允许重新读取，但必须经过同一按钮限时连续两次点击确认，明确放弃未保存修改。方案已更新为 rev2（原样记录见其 §6.1）：新增 M1-C-3 只读探查设计（仅记录触发时间/日期/服务状态/Dirty/生命周期信息，不调用 `TrySave`、不写 `modData`、不改原版保存流程、无自动保存；**仅设计获准，不批准现在订阅钩子或编码**）；`TryForceReset` 修订为 `Loaded`/`BadLocked` 均可、默认 JSON 目标、重置前强制快照（建议快照键写入+读回校验，快照记录失败即拒绝重置）、日志记录时间/原状态/存档身份/原文与结果、成功后换发新令牌、`Dirty=false` 内存提交语义；Dirty 重读修订为仅读当前内存 `modData`（不读磁盘）、`Dirty=false` 直接读取、`Dirty=true` 限时两次点击确认且绑定令牌/存档对象/runID、超时/其他按钮/换档/新游戏/重新加载/Shutdown 取消；同步风险、分批 M1-C-1~M1-C-4、离线 S-70–S-105 与实机 T-C-01～T-C-34、待定项 D-C-3～D-C-8。**本次纯文档（未改 `.cs`/测试/工程配置/游戏文件；未编译/测试/部署/启动游戏/接触存档；M1-C 尚未开始、未获编码/部署/实机批准；未订阅夜切钩子、未实现自动保存）**；待 ChatGPT 审查与创作者批准。
-> **2026-12-26 同日 rev3（按对 rev2 的审查意见 R1–R4 修订 M1-C 方案，仅文档）**：R1 修复 `BadLocked` 下原始 JSON 未必可用的问题——`Has/Get` 抛异常导致 `BadLocked`（`RawText=null`、原文未知）必须先只读重试读取当前状态键，确认键不存在或成功取得原值（含成功读到 `null`）才允许继续快照与重置，重试仍失败则拒绝并保持 `BadLocked`、`RawText`/`RawTextPresence`、`LoadError`、`Dirty`、令牌不变且不写状态键；快照 payload 明确区分键不存在/键存在值为 null/键存在为具体字符串（建议新增只读 `RawTextPresence` 四态标记）；R2（小D技术建议，非创作者决定）`Loaded+Dirty=true` 强制重置前双段快照同时记录存储原文段与当前内存状态序列化 JSON，分段标记不混淆，内存状态序列化失败拒绝重置；R3 修正 S-105（`OnGameLoadedNormal()` 无参，分别测试无存档对象、`Shutdown` 后、F9 重读入口无有效令牌拒绝，失败不写存储/不建新会话）；R4 同步全部章节、风险（新增 R-23–R-26）、离线 S-70–S-89 / S-90–S-97 / S-100–S-105 与实机 T-C-23～T-C-28 等测试与文档状态；三项创作者决定原样不变（D-C-1=B 只读探查/暂不实现自动保存；D-C-2=B `Loaded`+`BadLocked` 均允许强制重置为默认 JSON；Dirty 重读=B 限时两次点击确认）。**本轮纯文档：未改 `.cs`/测试程序/工程配置/游戏文件；未编译/测试/部署/启动游戏/接触存档；未订阅夜切钩子、未实现自动保存；M1-C 尚未开始、未获编码/部署/实机批准**；待 ChatGPT 审查与创作者批准。
-
-> **2026-12-25 晚（M1-B 准备）**：小D已提交 [`docs/plans/m1-b-pre-implementation-review.md`](plans/m1-b-pre-implementation-review.md)（M1-B 实施前技术核查与详细实施方案，**仅文档、待创作者审查批准；M1-B 仍未开始、未编码**）。文中 Q1–Q7（未知字段策略、校验边界、映射方式、旧注释是否修正、服务分层、预留入口、测试 DLL 引用）均属**待确认**，不构成已确认规则；实现批次的代码、编译、测试与实机验证均尚未发生。
->
-> **2026-12-25 晚（rev2 修订，仅文档）**：按创作者/ChatGPT 对 `a648958` 的审查意见完成第二轮修订：Q1 未知字段/未知 schema fail-closed；Q2 逐字段 A/B/C 校验表（`pendingAddictionDelta` 只判 ≥0、不设 ≤2 上限；`contrabandTotal` 无上限；`visit.phase` 依据 U-05 为 `buy`/`nearness`+空串；`visit.kind` 开放集合；`pendingReport.weekday` 仅判整数待定）；新增 `ModHelper` 按 `modId + ":" + key` 前缀隔离（共享 `PlayerStore.modData` 字典）结论，**不新增 JSON `modId` 字段（小D建议，待审查确认）**；新增 ES3 `LoadInto("playerStore")` 取证：`OnGameLoadedInit` 早于数据恢复、`OnGameLoadedNormal` 晚于恢复（M1-C 仍需实测），不得以 `HasModData == false` 判新档；Q6 改为事务式 `TryMutate(token, ...)`；Q7 测试工程引用本机 `Newtonsoft.Json.dll`（不入库）。**仍未改任何 `.cs`/工程/测试，未编译/测试/部署/实机；M1-B 待批准**。
->
-> **2026-12-25 晚（rev3 定点修订，仅文档）**：按创作者/ChatGPT 对 `4f2a344` 的审查完成三项定点修订：① `pendingAddictionDelta` 校验 `0–3`（B：三源各 +1、单次来访临时记录最多 3；不限 2、不允许 99；D-61 只约束每周最终并入 ≤+2；第三源仍记有效增加）；② 新增 §4.1.1 JSON 严格解析技术保证（`Newtonsoft.Json 13.0.0.0` 元数据/源码证据 + `StrictJsonText` 严格文法扫描 + `JsonTextReader`/`JsonLoadSettings{ CommentHandling=Load, DuplicatePropertyNameHandling=Error }` 纵深防御 + 字段校验；重复键/注释/尾随逗号/根后内容/非 JSON 方言各配独立测试 A-09a–A-09e）；③ `visit.reductionItemIds` 重复 ID 直接拒绝、不自动去重（B，依 D-52/D-55）；审查同时接受 `patrolOpp7` 仅 `"disabled"`、不新增 JSON `modId`（沿用 `plot_expansion_lun` + `lun_state_v1`）；`pendingReport.weekday`/`visit.kind`/`visit.phase`、`OnGameLoadedNormal` 与 M1-C 门禁保持。**仍未改任何 `.cs`/工程/测试，未编译/测试/部署/实机；M1-B 待批准**。
->
-> **2026-12-25 晚（rev4 文档澄清，仅文档）**：R1–R3 已通过审查；本轮仅两项澄清：① 方案基线更新为 `6f84724`（代码基线仍 `0b6ad2c`）；② §5.3 明确 `TrySave` 持久化语义——`ModHelper.SetModData` 只写 `PlayerStore.modData` 内存对象（void），落盘由游戏 `PlayerStore.SaveGame()`/`WriteSlotFile` 负责；`TrySave=true`/`Dirty=false` 只表示 JSON 已交给游戏存档对象，**不代表磁盘已写入**；日志/报告不得写成磁盘保存成功；M1-C 须按“保存→退出→重新加载”实测持久化；新增测试 C-14；不新增自动保存、不改保存钩子。**仍未改任何 `.cs`/工程/测试，未编译/测试/部署/实机；M1-B 待批准**。
 
 ### 10.2 M1-B 任务范围（三批均已完成编码、ChatGPT 代码审查与创作者验收；M1-B-3 最新 `fe04d4f` 于 2026-12-26 验收；M1-C 尚未开始）
 
@@ -489,44 +493,41 @@ M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均
 | 2026-12-26 | M1-C 实施前技术调查与详细实施方案（仅文档，待审查；未改代码） | 新增 `docs/plans/m1-c-implementation-plan.md`：只读反编译核查 F9 官方 API（`ModHelper.AddDebugPanel/AddDebugFunction/RemoveDebugFunctions`、`CustomUIDebugPanel` 分类/面板/回调异常/卸载、`DevTools`/`dev.txt`）；核对现状 `DebugPanel.cs`（M0 三按钮）、`Main.cs`（仅两钩子、无自动保存/无重置入口）、`LunStateService.cs`、`ModHelperSaveBackend`（内存 `modData`、void、落盘靠 `SaveGame`）、生命周期（读档/新游戏/结束一天/停用）；`OnHandlingNightlyServicesLate` 专项调查（仅 `EndNight` 内、早于 `BeginDay` 的 `dayCounter++` 与 `SaveGame`；game over 不保存；静态推断待实机，建议首批不启用自动保存、另列可选 M1-C-3）；独立测试存档目录 `AppData\LocalLow\Questing Goose Studio\Probably Stolen` 与整目录备份/还原/SHA256 流程；设计（F9 4 分类、`TryForceReset` 契约、两击确认、日志口径、不得绕过服务）；分批 M1-C-1～M1-C-4 与验收标准；场景 T-C-01～T-C-23；8 项待创作者决定项。**仅文档：未改 `.cs`/测试/工程配置/`manifest.xml`/游戏文件，未编译/测试/部署/启动游戏/接触存档；M1-C 尚未开始、未获编码批准**；同步 `CHANGELOG.md`、`docs/HANDOFF-小D.md`、`docs/plans/m1-implementation-plan.md` 提示 | 本次文档提交（SHA 见 Git 历史） |
 | 2026-12-26 | M1-C 方案 rev2：记录创作者三项决定并修订方案（仅文档，待审查；未改代码） | 按创作者决定修订 `docs/plans/m1-c-implementation-plan.md`：**D-C-1=B** 只读探查 `OnHandlingNightlyServicesLate`（新增 M1-C-3 设计；只记录触发日期/服务状态/Dirty/生命周期，不调用 `TrySave`、不写 `modData`、不改原版保存流程、无自动保存；探查后独立报告，自动保存待创作者另行决定；仅批准设计不批准订阅/编码）；**D-C-2=B** `TryForceReset` 允许 `Loaded`+`BadLocked`、目标默认状态 JSON（经 `LunStateCodec`）、重置前强制快照（建议快照键写入+读回校验，快照失败即拒绝重置）、日志记录时间/原状态/存档身份/原文/结果、成功换发新令牌且 `Dirty=false`（内存提交语义）、`NotLoaded`/未活动/Shutdown/旧令牌/旧 store/旧 runID 拒绝；**Dirty 重读=B** 仅读当前内存 `modData`（不读磁盘），`Dirty=false` 直接读取、`Dirty=true` 同按钮限时两次点击确认并绑定令牌/存档对象/runID，超时/其他按钮/换档/新游戏/重新加载/Shutdown 取消且不改状态/Dirty/存储；同步 §0–§9、风险 R-16–R-22、分批 M1-C-1~M1-C-4、离线 S-70–S-105、实机 T-C-01～T-C-34、待定 D-C-3～D-C-8。**结果：仅文档更新；未改任何 `.cs`/测试/工程配置/`manifest.xml`/游戏文件；未编译/测试/部署/启动游戏/读取或修改存档；M1-C 尚未开始、未获编码/部署/实机批准；未订阅夜切钩子、未实现自动保存** | 本次文档提交（SHA 见 Git 历史） |
 | 2026-12-26 | M1-C 方案 rev3：按审查意见 R1–R4 修订（仅文档，待审查；未改代码） | 按对 rev2 的审查意见修订 `docs/plans/m1-c-implementation-plan.md`：**R1** `BadLocked` 原始 JSON 未必可用——`Has/Get` 异常导致 `BadLocked` 须先只读重试读取确认三态（键不存在/成功读到 null/具体字符串；建议只读 `RawTextPresence` 全路径维护），重试失败拒绝、保持 `BadLocked`/原文信息/`LoadError`/`Dirty`/令牌且不写状态键；快照三态明确区分；**R2（小D建议、非创作者决定）** `Loaded+Dirty=true` 强制重置双段快照（存储原文段 + 内存状态序列化段，分段标记；内存序列化失败拒绝）；**R3** 修正 S-105：`OnGameLoadedNormal()` 无参，分别测试无存档对象/`Shutdown` 后/无有效令牌入口拒绝；**R4** 同步 §0、§2.4/§2.8–§2.10、§3.3/§3.7、§4、§5.1（S-70–S-89、S-90–S-97、S-100–S-105）、§5.3（T-C-23～T-C-28 等）、§6.2（S-C-7–S-C-9）、风险 R-23–R-26 与文档状态；三项创作者决定原样保留。**结果：仅文档更新；未改任何 `.cs`/测试/工程配置/`manifest.xml`/游戏文件；未编译/测试/部署/启动游戏/读取或修改存档；M1-C 尚未开始、未获编码/部署/实机批准；未订阅夜切钩子、未实现自动保存** | 本次文档提交（SHA 见 Git 历史） |
+| 2026-12-26 | M1-C-1 获创作者批准并实施：记录 D-C-3～D-C-8 裁定与 R2 正式采纳；M1-C-1 代码/测试/报告提交并同步交接文档 | 创作者 2026-12-26 明确批准 M1-C-1 开始编码，并裁定 D-C-3（确认窗口统一 15 秒）、D-C-4（实机前关闭自动保存并暂停 Steam 云同步）、D-C-5（创作者亲自操作实机、ChatGPT 给逐步清单、小D负责代码与报告）、D-C-6（规则自检仅当前已验收规则、不含 D-61）、D-C-7（坏档注入仅一个固定非法载荷按钮）、D-C-8（版本保持 `0.1.0`）；正式采纳 R2 双段快照。`docs/plans/m1-c-implementation-plan.md` 更新为 rev4。**M1-C-1 实施（代码提交 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`；小D报告完成并提交；未部署、未实机）**：新增 `Core/PanelActionConfirm.cs`；`LunStateService.cs` 新增 `PreResetSnapshotKey`/`PreResetSnapshotPrefix`/`LunRawTextPresence`/只读 `RawTextPresence` 与受控 `TryForceReset`；`DebugPanel.cs` 重写为 M1 四分类面板；`Main.cs` 先建服务再建面板并新增受控测试写入委托；测试工程链接新文件并新增第 23–25 组 200 条，原 920 条保留 PASS（S-06 适配唯一受控 `TryForceReset`）；**编译 0 警告 0 错误；离线 1120 PASS / FAIL 0、退出码 0；报告 `tests/reports/m1-c/`**。未修改 `LunRules.cs`/`LunState.cs`/`LunStateCodec.cs`/`SaveSessionGuard.cs`/`manifest.xml`（仍 `0.1.0`）/游戏文件/存档；未部署、未启动游戏、未订阅夜切钩子、未实现自动保存。**状态：小D报告完成并提交；ChatGPT 代码审查未（待审查）；创作者验收未；实机验证否；M1-C-2 尚未获部署/实机授权。** | 代码提交 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`；文档同步提交见 Git 历史 |
 > 维护规则：以后每次完成开发批次、创作者确认新规则 / 修改规则、开发阶段变化、新 commit 被审查、测试结果变化、发现新风险、下一步变化时，都必须检查并更新本文件。更新时在 §11 追加一行，保留旧决定与撤回记录，不得把“助手自测”写成“ChatGPT 审查通过”或“实机验证通过”，不得删除未验证事项。
 
 ---
 
 ## 附录 A：本文档信息来源
 
-本文档内容核对自以下实际仓库文件与代码（**状态：2026-12-26 凌晨，M1-B 已完成代码实现、ChatGPT 代码审查与创作者验收；代码基线 `fe04d4f`（M1-B-3 三次审查修订，2026-12-26 通过审查并验收），前序 `74598d3`、`d1a63bd`、`7611fc7`（M1-B-3 历次修订/初版）、`15056b7`（M1-B-2，已审查+验收）、`1cfa80d`（M1-B-1，已审查+验收）；M1-B 离线 920 PASS / 0 FAIL、编译 0 警告 0 错误；M1-C 尚未开始；M2 未开始禁止提前开发；`LunRules.cs` 仍为旧规则模型，D-61 与 2026-12-25 购买/检测规则未进入代码；真实存档、生命周期钩子、磁盘持久化未实机验证**；交接同步见 §11）：
+本文档内容核对自以下实际仓库文件与代码（**状态：2026-12-26，M1-C-1 小D报告完成并提交，尚未通过 ChatGPT 代码审查与创作者验收；代码基线 `5e102d0`（M1-C-1 初版），前序 `fe04d4f`（M1-B-3，已审查+验收）、`74598d3`、`d1a63bd`、`7611fc7`、`15056b7`（M1-B-2，已审查+验收）、`1cfa80d`（M1-B-1，已审查+验收）、`0b6ad2c`（M1-A rev2，已审查+验收）；M1-C-1 离线 1120 PASS / 0 FAIL、编译 0 警告 0 错误；未部署、未实机；M2 未开始禁止提前开发；`LunRules.cs` 仍为旧规则模型，D-61 与 2026-12-25 购买/检测规则未进入代码；真实存档、生命周期钩子、磁盘持久化未实机验证**；交接同步见 §11）：
 
-- [`README.md`](../README.md)、[`CHANGELOG.md`](../CHANGELOG.md)、[`docs/HANDOFF-小D.md`](HANDOFF-小D.md)（M1-A rev2 与 M1-B-1/2/3 审查与验收状态、M1-B-3 修订说明、技术实现、未确认构想与新窗口启动清单）
+- [`README.md`](../README.md)、[`CHANGELOG.md`](../CHANGELOG.md)、[`docs/HANDOFF-小D.md`](HANDOFF-小D.md)（技术实现、提交历史、测试证据、M1-C-1 状态、未确认构想与新窗口启动清单）
 - [`docs/project-plan.md`](project-plan.md)（项目目标、阶段路线图、当前阶段表述）
 - [`docs/specs/len-v0.1-implementation-spec.md`](specs/len-v0.1-implementation-spec.md)（§4.1 技术底座、§5.1 统一状态表与购买/成瘾规则及 D-61 测试用例、§6.1 Q-01–Q-16、§6.2 T-01–T-16、§7、§9–§11）
 - [`docs/plans/m1-implementation-plan.md`](plans/m1-implementation-plan.md)（M0 现状、M1 数据结构、API、读档 / 坏档 / 会话、F9 与验收、M1-A/B/C 分批范围）
+- [`docs/plans/m1-b-pre-implementation-review.md`](plans/m1-b-pre-implementation-review.md)（M1-B 实施前核查与方案）
+- [`docs/plans/m1-c-implementation-plan.md`](plans/m1-c-implementation-plan.md)（M1-C 实施前调查与方案 **rev4**：D-C-1～D-C-8 决定原样记录、R2 正式采纳、M1-C-1 实施与验收标准、离线/实机场景、备份/SHA256 流程、M1-C-2～M1-C-4 分批）
 - [`docs/plans/m1-addiction-tick-revision-plan.md`](plans/m1-addiction-tick-revision-plan.md)（成瘾 / 纯度 / tick 最小改动方案、游戏数据核实记录、测试清单）
-- [`docs/systems/variables.md`](systems/variables.md)（好感、警衔、成瘾增加 / 减少、购买分类与检测、纯度/欣快/毒性、越界与 tick、生成 / 结算时点）
-- [`docs/decisions/decisions.md`](decisions/decisions.md)（D-01–D-61、O-01–O-08、撤回表）
-- [`docs/character/len.md`](character/len.md)、[`docs/character/butcher.md`](character/butcher.md)、[`docs/story/timeline.md`](story/timeline.md)（角色与剧情背景）
-- [`tests/test-log.md`](../tests/test-log.md)（M0-01–M0-08 实机记录；T-02 起未验证）
-- [`tests/reports/m1-a-rev2/report.md`](../tests/reports/m1-a-rev2/report.md)、`build-mod.txt`、`build-tests.txt`、`test-output.txt`（M1-A rev2 编译与 401 条测试）
-- [`tests/reports/m1-a/report.md`](../tests/reports/m1-a/report.md)（旧规则历史证据，含初版复核与后注）
-- [`tests/reports/m1-b-1/`](../tests/reports/m1-b-1/)、[`tests/reports/m1-b-2/`](../tests/reports/m1-b-2/)、[`tests/reports/m1-b-3/`](../tests/reports/m1-b-3/)（M1-B 三批报告与原始构建/测试输出；M1-B-3 最新离线 920 PASS / 0 FAIL）
-- 源码：`src/PlotExpansion/Main.cs`（F9 面板注册 + M1-B 状态服务/适配器 + `OnGameLoadedNormal`/`OnNewGameStarted` 订阅退订）、`src/PlotExpansion/DebugPanel.cs`（M0 三按钮）、`src/PlotExpansion/LunStateService.cs`、`src/PlotExpansion/Core/LunState.cs`、`Core/LunRules.cs`、`Core/LunStateCodec.cs`、`Core/SaveSessionGuard.cs`；测试 `tests/PlotExpansion.Tests/Program.cs`
-- Git 历史：`git log --date=short`（代码基线 `7f0340f → 0b6ad2c → 1cfa80d → 15056b7 → 7611fc7 → d1a63bd → 74598d3 → fe04d4f`；后续文档同步提交见 §11 与 Git 历史）
-- 创作者 2026-12-24 交接文档任务指令：核心创作理念六条、成瘾规则摘要、当前下一步为 M1-B、文档维护规则与汇报要求
-- 创作者 2026-12-25 购买机制与药物检测规则同步指令（常规止痛药池/特殊物品、化学成品检测机制与固定范围、成型机原液规则与两个示例、欣快度阈值与低药效反馈、毒性 750 死亡阈值、奥克莫吸三条件、移除掺药水 7 容器、技术核实与待确认要求）
-- 创作者 2026-12-25 成瘾度每周总增加上限同步指令（D-61：每周累计 +2、三源独立各 +1、三源全有效仍只 +2、未用额度不结转、增加优先于减少不变及额度已满后的第三来源规则、9 条规则测试用例、T-16 清单整理与附录 A 更正）
-- 创作者 2026-12-25 最终验收与交接指令：M1-A rev2 正式验收状态（ChatGPT 独立代码审查通过、创作者正式验收通过、离线 401 PASS / 0 FAIL、未实机）、D-61 尚未进代码、未确认构想（内部清查经营惩罚、购房前后节奏、MOD 叙事目标）、M1-B 交接边界、两份文档职责互链与新窗口启动清单
-- `docs/plans/`、报告中的构建 / 测试原始输出（`tests/reports/m1-a-rev2/*.txt`）
+- [`docs/systems/variables.md`](systems/variables.md)、[`docs/decisions/decisions.md`](decisions/decisions.md)（D-01–D-61、O-01–O-08、撤回表）、角色与剧情背景文档
+- [`tests/test-log.md`](../tests/test-log.md)（M0-01–M0-08 实机记录；T-02 起未验证；M1-C-1 未实机，不新增实机条目）
+- [`tests/reports/m1-a-rev2/`](../tests/reports/m1-a-rev2/)、[`tests/reports/m1-b-1/`](../tests/reports/m1-b-1/)、[`tests/reports/m1-b-2/`](../tests/reports/m1-b-2/)、[`tests/reports/m1-b-3/`](../tests/reports/m1-b-3/)（前序批次报告与原始输出）
+- [`tests/reports/m1-c/`](../tests/reports/m1-c/)（**新增**：M1-C-1 `report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt`；离线 1120 PASS / 0 FAIL）
+- 源码：`src/PlotExpansion/Main.cs`（先建服务再建 F9 M1 面板、`TryWriteRawForTest`、仅订阅 `OnGameLoadedNormal`/`OnNewGameStarted`）、`src/PlotExpansion/DebugPanel.cs`（M1 四分类面板）、`src/PlotExpansion/LunStateService.cs`（读档/锁定/`TryMutate`/`TrySave`/`TryCopyState`/`Shutdown`/`RawTextPresence`/`TryForceReset`）、`src/PlotExpansion/Core/PanelActionConfirm.cs`（新增）、`Core/LunState.cs`、`Core/LunRules.cs`、`Core/LunStateCodec.cs`、`Core/SaveSessionGuard.cs`；测试 `tests/PlotExpansion.Tests/Program.cs`（1120 条断言）
+- Git 历史：`git log --date=short`（代码基线 `7f0340f → 0b6ad2c → 1cfa80d → 15056b7 → 7611fc7 → d1a63bd → 74598d3 → fe04d4f → 5e102d0`；后续文档同步提交见 §11 与 Git 历史）
+- 创作者 2026-12-24–2026-12-26 历次决定 / 规则同步 / 审查要求与 2026-12-26 M1-C-1 开工批准、D-C-3～D-C-8 裁定与 R2 正式采纳记录（见 §11 与 `docs/plans/m1-c-implementation-plan.md` §6.1）
+- 构建/测试原始输出（`tests/reports/m1-b-3/*.txt`、`tests/reports/m1-c/*.txt`）
 
 无法从仓库独立确认、已标记为待确认或仍需实机核对的信息：
 
-- `0b6ad2c` 的 ChatGPT 审查与创作者验收：**已由创作者明确告知**——ChatGPT 独立代码审查通过、创作者正式验收通过；仓库内无独立审查原文，仅记录结论（离线 401 PASS / 0 FAIL 来自小D报告）。
-- `OnHandlingNightlyServicesLate` / `OnGameLoadedNormal` / `OnNewGameStarted` 的实机行为：**未实测**，仅接口存在性 / 规格记录。
+- 前序批次的 ChatGPT 审查与创作者验收：**已由创作者明确告知**（仓库内无独立审查原文，仅记录结论与离线数字）。
+- `OnHandlingNightlyServicesLate` / `OnGameLoadedNormal` / `OnNewGameStarted` 的实机行为：**未实测**，仅接口存在性 / 静态取证。
 - 真实成交物品实例上 `ChemicalProductHelper.GetPurity(item)` 的实际返回值与 45% 门槛边界：**未实机核对**（M4 计划）。
-- R-01–R-07 及 ⑦ 巡逻日：**创作者尚未补全**；死亡事件本体仍按 Q-10 暂留空（T-16 待确认）。
-- 2026-12-25 **T-16 待确认 5 项**：梦尘/芬太片购买纯度门槛具体数值（**未确认、不得擅自设为 45%**）、`bottled_water_premium`、不合格 `pink_alt_injector` 处理、低药效反馈组合边界（基本规则 D-58 已确认）、死亡事件本体阶段；精确“欣快度=0 / 毒性=0”API 读取仍属 **T-15 技术待核实**。**已明确、不在待确认**：`pink_injector`/`pure_white_injector` 按常规池有效成瘾品计购买 +1（规格 §5.1 / F-17）。
-- M1-B 当前状态：`LunStateCodec.cs`（M1-B-1，`1cfa80d`）**已通过 ChatGPT 代码审查与创作者验收**；`SaveSessionGuard.cs`（M1-B-2，`15056b7`）**已通过 ChatGPT 代码审查与创作者验收**；`LunStateService.cs` + `Main.cs` 接线（M1-B-3，最新 `fe04d4f`；初版 `7611fc7` + 修订 `d1a63bd` + 二次修订 `74598d3` + 三次修订 `fe04d4f`，删除公开 `State` 属性、隔离 `TryMutate` 提交引用并增加提交前会话/状态复核）**于 2026-12-26 通过 ChatGPT 代码审查并由创作者正式验收通过**；三批离线测试与报告见 `tests/reports/m1-b-1/`、`m1-b-2/`、`m1-b-3/`（M1-B-3 最新 920 PASS / 0 FAIL；M1-B 整体离线通过不等于实机通过）。**M1-B 尚未游戏实机验证；M1-C 尚未开始。**
-- 真实存档、生命周期钩子与磁盘持久化：**尚未实机验证**（M1-B 全部仅离线测试；`OnGameLoadedNormal` 时 `modData`/`runID` 是否已恢复、新游戏空 `runID` 过渡、`OnHandlingNightlyServicesLate` 可靠性、`TrySave` 后游戏保存流程是否落盘与重读、多 MOD 真实隔离，均留待 M1-C 实测）。
+- R-01–R-07 及 ⑦ 巡逻日：**创作者尚未补全**；死亡事件本体仍按 Q-10 暂留空（T-16 待确认）；T-16 其余未决项与 T-15 精确“欣快度=0/毒性=0”API 读取仍未确认。
+- M1-C-1（`5e102d0`）：仅小D自测（编译 0 警告 0 错误、离线 1120 PASS / 0 FAIL）；**ChatGPT 代码审查、创作者验收、游戏实机验证均未发生**；`Has/Get` 读取异常/成功读到 null 的 `BadLocked` 与内存序列化失败分支仅离线 Fake/反射覆盖，实机无法安全构造；F9 真实面板交互未实测。
+- 真实存档、生命周期钩子与磁盘持久化、多 MOD 实机隔离（D-04）：**尚未实机验证**（M1-C-2 须另行授权）。
 - 2026-12-25 新增三项仅对话构想（内部清查额外减少 1 顾客、购房前后 1–2 周节奏、MOD 叙事目标）：**未确认、未入规格、未实现**；详见 §3.9 与 `HANDOFF-小D.md` §8。
+
 
 ## 附录 B：当前文档状态说明（2026-12-25 一致性收尾后）
 
@@ -539,3 +540,6 @@ M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均
 5. **代码与现行规则的差异**（`LunRules.cs` 常量仍为 `item_*`、仍为旧 +3 模型）已在 §8 与 `HANDOFF-小D.md` §9 标记，待后续代码修订或确认。`lowPotencyFeedbackPending` 已在 `LunState.cs` 与 `LunStateCodec.cs` 中纳入（M1-B-1，`1cfa80d`，已验收）；购买触发与下次来访反馈 / 清理仍属 M4，未实现。
 
 > 维护规则：以后每次完成开发批次、创作者确认新规则 / 修改规则、开发阶段变化、新 commit 被审查、测试结果变化、发现新风险、下一步变化时，都必须检查并更新本文件（并在 §11 追加一行）；与 `docs/HANDOFF-小D.md` 保持互链和不矛盾的状态口径。
+
+
+**2026-12-26 补充（M1-C-1 提交后）**：M1-C-1（`5e102d0`）已提交代码与 `tests/reports/m1-c/`，方案 rev4 已记录 D-C-3～D-C-8 与 R2 正式采纳；`tests/test-log.md` 不新增实机条目（尚未实机）；`LunRules.cs` 仍为旧 +3 / `item_*` 口径；M1-C-2 部署/实机、M1-C-3 探查执行、M2 均未获授权 / 未开始。

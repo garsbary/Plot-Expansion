@@ -1,0 +1,23 @@
+M1-C-2 preparation baseline check
+generated_at_utc: 2026-12-26T09:14:40Z
+repo_head: 3eddbe7d346ba1cf16295d5d48159eb3470980f5
+head_subject: docs(M1-C-1): record R5 code review pass and sync rev5 docs
+accepted_code_commit: 4774775724aff32208444e90741e0cc4b456c8b6
+accepted_code_short: 4774775
+code_diff_since_accepted (src tests):
+  (empty = no code/test changes)
+commits_after_accepted:
+  3eddbe7 docs(M1-C-1): record R5 code review pass and sync rev5 docs
+  3ea165a docs(M1-C-1): sync plan rev4 and handoff for R5/R6 review revision
+manifest_version: 0.1.0
+manifest_sha256: 43eb9c42b390a9e0e5625a88e56540482dd133b5c7741c7b6b65f6cf86220d7b
+deployed_mods_dll_sha256: 81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46 (M0, read-only baseline before any deployment)
+deployed_mods_manifest_sha256: 43eb9c42b390a9e0e5625a88e56540482dd133b5c7741c7b6b65f6cf86220d7b
+source_build_dll_sha256_unpinned_head (HEAD=3eddbe7; shows SDK embeds HEAD): 7dafbdd7f99aabd7f3607cdbf0f543b5a111e143609f519d5f510de79f25923f
+source_build_dll_sha256_pinned_4774775: d0f8ec8403a46a1b64ec2c302d0fe991e037bf7eb171d1e521a62aabe93bf268
+pinned_rebuild_2_sha256: d0f8ec8403a46a1b64ec2c302d0fe991e037bf7eb171d1e521a62aabe93bf268
+package_dll_sha256: d0f8ec8403a46a1b64ec2c302d0fe991e037bf7eb171d1e521a62aabe93bf268
+prior_report_claimed_m1c1_build_sha256: a7b8844115f27b2e93eebbb4120a0c8da33dafddead898e4f3536ee52d6c46b3 (not reproduced; flagged)
+dotnet_sdk: 10.0.405
+mod_scan_status: NOT RUN (game launch prohibited in preparation)
+real_save_access: NONE (not opened/listed/modified)

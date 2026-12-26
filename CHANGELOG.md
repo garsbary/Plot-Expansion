@@ -7,7 +7,26 @@
 
 ---
 
-## [0.1.0 · M1 · docs · m1-c-1-review-r5-docs-rev5] · 2026-12-26 · M1-C-1 第二轮审查后纯文档修订：记录 R5 测试模式门禁代码审查通过、补齐 R6 文档同步（纯文档；代码基线仍 `4774775`；待 ChatGPT 检查文档与创作者验收；未改代码/未编译/未实机）
+## [0.1.0 · M1 · docs + tools · m1-c-2-preparation] · 2026-12-26 · M1-C-1 正式验收确认与 M1-C-2 准备包（仅准备材料/脚本/文档；未改已验收代码；未部署、未启动游戏、未接触真实存档；M1-C-2 未获正式执行授权）
+
+> 状态：**M1-C-1 已通过 ChatGPT 代码审查与创作者正式验收（未实机）**；M1-C-2 处于**准备阶段**且**尚未获得正式执行授权**；本条目不构成 M1-C-2 执行授权。
+
+- **基线与验收口径更正**：已验收 M1-C-1 代码基线 `4774775724aff32208444e90741e0cc4b456c8b6`（`4774775`）；文档同步基线 `3eddbe7d346ba1cf16295d5d48159eb3470980f5`（`3eddbe7`）发生在创作者正式验收之前，其“创作者验收待决定”已在方案 rev6、`docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md` 与本文件更正为“创作者已于 2026-12-26 正式验收 M1-C-1”。**M1-C-1 未实机验证，不代表 M1-C 整体完成。** `4774775` 后 `src/` 与 `tests/PlotExpansion.Tests` 无代码变化（`3ea165a`、`3eddbe7` 均为文档提交）；`manifest.xml` 版本仍 `0.1.0`（SHA256 `43eb9c42b390a9e0e5625a88e56540482dd133b5c7741c7b6b65f6cf86220d7b`）；游戏内当前部署仍为 M0 DLL（SHA256 `81e6524e...`）。
+- **候选部署包 `deploy/m1-c-2/`**：`PlotExpansion.dll`（107,008 字节，SHA256 `d0f8ec8403a46a1b64ec2c302d0fe991e037bf7eb171d1e521a62aabe93bf268`；使用 `-p:SkipModInstall=true -p:Deterministic=true -p:SourceRevisionId=4774775724aff32208444e90741e0cc4b456c8b6` 固定验收提交重建，0 警告 0 错误，多次重建哈希一致；不随包额外依赖 DLL）、`manifest.xml`、`build-mod.txt`、`PACKAGE-INFO.md`、`MOD-SCAN.md`、`FILES.txt`、`SHA256SUMS.txt`。说明：直接在当前 HEAD 构建会把 HEAD 文档提交写入 `InformationalVersion`（哈希 `7dafbdd7...`）；M1-C-1 报告旧记录 `a7b88441...` 本轮未复现，已列为待审查确认事项。`mod-scan plot_expansion` **未执行**（准备阶段禁止启动游戏），`MOD-SCAN.md` 记录静态预检结果与待执行步骤。
+- **备份/恢复脚本 `scripts/m1-c-2/`（纯 ASCII，兼容 Windows PowerShell 5.1；完全不使用 `robocopy` 或 `/MIR`）**：
+  - `Backup-SaveDirectory.ps1`：默认/生产模式只接受精确存档路径，校验 `saves_index.es3` 与 `save_*.es3` 标记、游戏进程关闭、备份根目录在源目录和 Git 仓库之外且非源祖先、拒绝覆盖已有备份；非删除逐文件复制到 `payload/`，生成 `SHA256SUMS.txt`/`DIRECTORIES.txt`/`backup-info.json` 并比对源目录前后与备份清单，校验失败退出码 1 输出 `BACKUP_FAILED`，成功才输出 `VERIFIED_IDENTICAL`/`BACKUP_SUCCESS`。
+  - `Restore-SaveDirectory.ps1`：默认 **dry-run** 不改文件；生产模式校验精确目标路径、进程关闭、路径隔离（含备份不在仓库内）、清单格式与相对路径安全（拒绝 `..`/盘符/重复项）及备份 payload 哈希一致后才允许继续；`-ExecuteRestore` 前先创建并验证 pre-restore 安全包；额外文件须显式 `-AllowRemoveExtraTargetFiles` 才逐个删除并记日志（空目录仅非递归清理）；恢复后生成目标 SHA256 清单文件（写入 `SafetyRoot`）并与备份逐文件大小/SHA256 及目录集合比对，完全一致才输出 `RESTORE_VERIFIED_IDENTICAL`；失败输出 `RESTORE_FAILED` 与安全包回滚命令，绝不把部分恢复说成成功。
+  - `Test-Scripts-Simulation.ps1`：仅在 `%TEMP%\PlotExpansion-M1C2-ScriptTest-<guid>` 下模拟 T1–T19（非标准源拒绝、仓库内/源内路径拒绝、缺标记拒绝、进程占用拒绝、备份成功与源不变、拒绝覆盖、非标准目标拒绝、dry-run 零改动、额外文件无开关拒绝、安全包恢复与额外文件清理、篡改备份拦截、进程拒绝、安全包回滚恢复、重复恢复、仓库内备份源拒绝、路径穿越拦截），**50 条断言全部 PASS**（`SIMULATION_TEST_PASS count=50`），结束后自动清理临时根目录；日志 `tests/reports/m1-c-2/script-simulation-log.txt`。**未对真实存档执行任何备份、恢复或访问。**
+- **实机测试手册 `docs/plans/m1-c-2-test-manual.md`**：33 个用例（T-C-01～T-C-31、可选 T-C-34、收尾 T-C-35），每个含编号/前提/操作步骤/预期结果/PASS 条件/FAIL 条件/对存档影响/失败安全处置 8 项；附 P-01～P-09 前置流程与 21 按钮精确位置标签表；明确 F9 `TrySave`/强制重置/坏档注入只写内存 `modData`、游戏自身保存才落盘；不含 M1-C-3 的 T-C-32/T-C-33。方案 §2.7/§5.2 同步改为脚本备份恢复流程并停用裸 `robocopy` 示例。
+- **其他文档**：`docs/plans/m1-c-implementation-plan.md` 更新为 **rev6**（新增 §0.3、改写 §2.7 与 P-04/P-05/P-08）；两份交接文档更新正式验收与准备状态；`tests/test-log.md` 新增第五节（仅准备记录，实机项全部“未验证”）；旧 `tests/reports/m1-c/report.md` 顶部加注后续候选包哈希说明；准备报告 `tests/reports/m1-c-2/preparation-report.md`（A–J）。
+- **明确未做**：未修改任何已验收 `.cs`、离线测试 C# 代码、工程配置或 `manifest.xml`；未修改游戏自动保存设置或 Steam 云同步设置；未执行真实存档备份/恢复；未启动游戏或部署 DLL。M1-C-3 未执行；M2 未开始。
+- **四态口径**：小D准备材料完成并提交=**是**；ChatGPT 对准备包的审查=**待审查**（对 M1-C-1 代码的审查此前已通过）；创作者对 M1-C-1 正式验收=**已通过（2026-12-26）**，对 M1-C-2 准备包的确认与执行授权=**待决定/未授权**；游戏实机验证=**否**。
+
+---
+
+## [0.1.0 · M1 · docs · m1-c-1-review-r5-docs-rev5] · 2026-12-26
+
+> 历史条目（rev5 文档同步时点，早于创作者正式验收）；M1-C-1 后续已通过创作者正式验收、M1-C-2 进入准备阶段，见顶部 `m1-c-2-preparation` 条目。 · M1-C-1 第二轮审查后纯文档修订：记录 R5 测试模式门禁代码审查通过、补齐 R6 文档同步（纯文档；代码基线仍 `4774775`；待 ChatGPT 检查文档与创作者验收；未改代码/未编译/未实机）
 
 - **第二轮审查结果（2026-12-26）**：ChatGPT 对代码基线 `4774775724aff32208444e90741e0cc4b456c8b6`（`4774775`）完成第二轮审查：**R5 测试模式门禁代码审查通过**（已独立检查 `TestModeGate.cs`、`LunStateService.cs`、`Main.cs`、`DebugPanel.cs` 关键调用路径；确认默认关闭、仅内存不持久化、15 秒双击人工启用、绑定当前存档对象/runID/slotId/令牌引用与代次、强制重置与坏档注入在实际写入路径独立复核、固定非法载荷限制、新增 41 条门禁测试、原 1120 条测试保留且总计 **1161 PASS / 0 FAIL**、两工程 **0 警告 0 错误**）。同时指出：上次提交/报告声称已完成 R6 文档同步，但实际文件未同步到最新提交（文档同步缺口）。本次 rev5 为**纯文档修订**，补齐并统一记录上述结果。
 - **文档修订内容（未改代码）**：

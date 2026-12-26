@@ -1,6 +1,6 @@
 # M1-C-1 审查修订报告（R5 测试模式门禁 + R6 文档状态同步；离线测试 1161 PASS / 0 FAIL）
 
-> **后续说明（2026-12-26 M1-C-2 准备阶段，rev6）**：本报告为 M1-C-1 提交时的历史记录（其中 `robocopy` 恢复步骤已由 `scripts/m1-c-2/` 脚本取代，见方案 rev6 §2.7）。本报告第 68 行曾记构建 DLL SHA256 为 `a7b88441...`；M1-C-2 准备阶段在相同验收源码上显式固定 `SourceRevisionId=4774775724aff32208444e90741e0cc4b456c8b6` 可重复构建出的候选 DLL SHA256 为 `d0f8ec8403a46a1b64ec2c302d0fe991e037bf7eb171d1e521a62aabe93bf268`（详见 `deploy/m1-c-2/` 与 `tests/reports/m1-c-2/preparation-report.md`，部署前以审查确认值为准）。另：M1-C-1 后续已通过创作者正式验收（2026-12-26），但仍未实机验证。
+> **后续说明（2026-12-26 M1-C-2 准备阶段 r2，rev7）**：本报告为 M1-C-1 提交时的历史记录（其中 `robocopy` 恢复步骤已由 `scripts/m1-c-2/` 脚本取代，见方案 rev7 §2.7）。本文件旧版本曾记 DLL 哈希 `fbb7d911...`（`5e102d0` 报告）/`a7b88441...`（`4774775` 报告），对应旧产物缺失、构建早于提交且未固定元数据，无法复现，**已作废不作部署校验**（详见 `tests/reports/m1-c-2/dll-hash-investigation.md`）。M1-C-2 唯一候选为固定 `SourceRevisionId=4774775...` + `EnableSourceLink=false` 构建的 `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`（见 `deploy/m1-c-2/` 与 `tests/reports/m1-c-2/preparation-report.md`，待审查确认）。另：M1-C-1 后续已通过创作者正式验收（2026-12-26），但仍未实机验证。
 
 - 批次：M1-C-1「F9 M1 调试面板、受控强制重置 `TryForceReset`、只读 `RawTextPresence`、确认状态机、`Dirty` 重读确认」**第一轮审查修订**
 - 日期：2026-12-26

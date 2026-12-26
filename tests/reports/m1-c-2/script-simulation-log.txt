@@ -1,149 +1,209 @@
-[2026-12-26 17:16:49] TEST_PASS: backup script exists
-[2026-12-26 17:16:49] TEST_PASS: restore script exists
-[2026-12-26 17:16:49] TEST_PASS: temp root is outside repository
-[2026-12-26 17:16:49] TEST_PASS: temp root is inside system temp
-[2026-12-26 17:16:49] SIMULATION TEMP ROOT: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77
-[2026-12-26 17:16:49] source files=7
-[2026-12-26 17:16:50] TEST_PASS: T1 production mode rejects non-standard source
-[2026-12-26 17:16:50] TEST_PASS: T1 no backup root created on refusal
-[2026-12-26 17:16:51] TEST_PASS: T2 rejects backup root inside source
-[2026-12-26 17:16:51] TEST_PASS: T3 rejects backup root inside repository
-[2026-12-26 17:16:52] TEST_PASS: T4 rejects source without expected save markers
-[2026-12-26 17:16:53] TEST_PASS: T5 rejects when configured process is running
-[2026-12-26 17:16:54] --- T6 backup output ---
-[2026-12-26 17:16:54] [2026-12-26 17:16:53] BACKUP START
-[2026-12-26 17:16:53] mode=SIMULATION_TEST
-[2026-12-26 17:16:53] source=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\save_src
-[2026-12-26 17:16:53] backupRoot=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\backups
-[2026-12-26 17:16:53] expectedSave=C:\Users\garsbary\AppData\LocalLow\Questing Goose Studio\Probably Stolen
-[2026-12-26 17:16:53] repoRoot=C:\Users\garsbary\WorkBuddy\2026-12-25-20-18-12\Plot-Expansion
-[2026-12-26 17:16:54] game process check: no running process named Probably Stolen
-[2026-12-26 17:16:54] backupTarget=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\backups\backup_20261226-171654
-[2026-12-26 17:16:54] target path validation: PASS (outside source, outside repo, not existing)
-[2026-12-26 17:16:54] reading source manifest BEFORE copy...
-[2026-12-26 17:16:54] source files=7, directories=4
-[2026-12-26 17:16:54] copying source tree to payload (no delete, no robocopy): C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\backups\backup_20261226-171654\payload
-[2026-12-26 17:16:54] copy finished; verifying...
-[2026-12-26 17:16:54] file count: 7
-[2026-12-26 17:16:54] directory count: 4
-[2026-12-26 17:16:54] directory structure: ModConfigs, ModData, Unity, Unity/cache
-[2026-12-26 17:16:54] manifest: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\backups\backup_20261226-171654\SHA256SUMS.txt
-[2026-12-26 17:16:54] verification: VERIFIED_IDENTICAL (sourceAfter == backupPayload; sourceBefore == sourceAfter)
-[2026-12-26 17:16:54] backupDir: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\backups\backup_20261226-171654
-[2026-12-26 17:16:54] BACKUP_SUCCESS
+[2026-12-26 20:49:41] TEST_PASS: backup script exists
+[2026-12-26 20:49:41] TEST_PASS: restore script exists
+[2026-12-26 20:49:41] TEST_PASS: temp root is outside repository
+[2026-12-26 20:49:41] TEST_PASS: temp root is inside system temp
+[2026-12-26 20:49:41] SIMULATION TEMP ROOT: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9
+[2026-12-26 20:49:41] source files=7
+[2026-12-26 20:49:42] TEST_PASS: T1 production mode rejects non-standard source
+[2026-12-26 20:49:42] TEST_PASS: T1 no backup root created on refusal
+[2026-12-26 20:49:43] TEST_PASS: T2 rejects backup root inside source
+[2026-12-26 20:49:44] TEST_PASS: T3 rejects backup root inside repository
+[2026-12-26 20:49:45] TEST_PASS: T4 rejects source without expected save markers
+[2026-12-26 20:49:45] TEST_PASS: T5 rejects when configured process is running
+[2026-12-26 20:49:47] --- T6 backup output ---
+[2026-12-26 20:49:47] [2026-12-26 20:49:46] BACKUP START
+[2026-12-26 20:49:46] mode=SIMULATION_TEST
+[2026-12-26 20:49:46] source=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\save_src
+[2026-12-26 20:49:46] backupRoot=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\backups
+[2026-12-26 20:49:46] expectedSave=C:\Users\garsbary\AppData\LocalLow\Questing Goose Studio\Probably Stolen
+[2026-12-26 20:49:46] repoRoot=C:\Users\garsbary\WorkBuddy\2026-12-25-20-18-12\Plot-Expansion
+[2026-12-26 20:49:46] game process check: no running process named Probably Stolen
+[2026-12-26 20:49:46] backupTarget=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\backups\backup_20261226-204946
+[2026-12-26 20:49:46] target path validation: PASS (outside source, outside repo, not existing)
+[2026-12-26 20:49:46] reading source manifest BEFORE copy...
+[2026-12-26 20:49:46] source files=7, directories=4
+[2026-12-26 20:49:46] copying source tree to payload (no delete, no robocopy): C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\backups\backup_20261226-204946\payload
+[2026-12-26 20:49:46] copy finished; verifying...
+[2026-12-26 20:49:47] file count: 7
+[2026-12-26 20:49:47] directory count: 4
+[2026-12-26 20:49:47] directory structure: ModConfigs, ModData, Unity, Unity/cache
+[2026-12-26 20:49:47] manifest: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\backups\backup_20261226-204946\SHA256SUMS.txt
+[2026-12-26 20:49:47] verification: VERIFIED_IDENTICAL (sourceAfter == backupPayload; sourceBefore == sourceAfter)
+[2026-12-26 20:49:47] backupDir: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\backups\backup_20261226-204946
+[2026-12-26 20:49:47] BACKUP_SUCCESS
 
-[2026-12-26 17:16:54] TEST_PASS: T6 backup success output
-[2026-12-26 17:16:54] TEST_PASS: T6 exactly one backup directory created
-[2026-12-26 17:16:54] TEST_PASS: T6 SHA256SUMS.txt exists
-[2026-12-26 17:16:54] TEST_PASS: T6 backup-info.json exists
-[2026-12-26 17:16:54] TEST_PASS: T6 DIRECTORIES.txt exists
-[2026-12-26 17:16:54] TEST_PASS: T6 backup log exists
-[2026-12-26 17:16:54] TEST_PASS: T6 payload equals source
-[2026-12-26 17:16:54] TEST_PASS: T6 source unchanged after backup
-[2026-12-26 17:16:55] TEST_PASS: T7 refuses existing backup target
-[2026-12-26 17:16:55] TEST_PASS: T7 existing target content untouched
-[2026-12-26 17:16:56] TEST_PASS: T8 production restore rejects non-standard target
-[2026-12-26 17:16:56] TEST_PASS: T8 target unchanged on refusal
-[2026-12-26 17:16:57] --- T9 restore dry-run output ---
-[2026-12-26 17:16:57] [2026-12-26 17:16:56] RESTORE START
-[2026-12-26 17:16:56] mode=SIMULATION_TEST
-[2026-12-26 17:16:56] executeRestore=False
-[2026-12-26 17:16:56] allowRemoveExtraTargetFiles=False
-[2026-12-26 17:16:56] backupDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\backups\backup_20261226-171654
-[2026-12-26 17:16:56] targetDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\save_src
-[2026-12-26 17:16:56] safetyRoot=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety
-[2026-12-26 17:16:56] game process check: no running process named Probably Stolen
-[2026-12-26 17:16:56] validating backup package manifest against backup payload...
-[2026-12-26 17:16:57] backup verification: OK (files=7)
-[2026-12-26 17:16:57] target current files=7, backup files=7
-[2026-12-26 17:16:57] plan: overwriteOrCreate=7, missingInTarget=0, changedInTarget=0, extraInTarget=0
-[2026-12-26 17:16:57] DRY_RUN: -ExecuteRestore not supplied; validation passed; no changes made.
-[2026-12-26 17:16:57] RESTORE_DRY_RUN_OK
+[2026-12-26 20:49:47] TEST_PASS: T6 backup success output
+[2026-12-26 20:49:47] TEST_PASS: T6 exactly one backup directory created
+[2026-12-26 20:49:47] TEST_PASS: T6 SHA256SUMS.txt exists
+[2026-12-26 20:49:47] TEST_PASS: T6 backup-info.json exists
+[2026-12-26 20:49:47] TEST_PASS: T6 DIRECTORIES.txt exists
+[2026-12-26 20:49:47] TEST_PASS: T6 backup log exists
+[2026-12-26 20:49:47] TEST_PASS: T6 payload equals source
+[2026-12-26 20:49:47] TEST_PASS: T6 source unchanged after backup
+[2026-12-26 20:49:48] TEST_PASS: T7 refuses existing backup target
+[2026-12-26 20:49:48] TEST_PASS: T7 existing target content untouched
+[2026-12-26 20:49:48] TEST_PASS: T8 production restore rejects non-standard target
+[2026-12-26 20:49:48] TEST_PASS: T8 target unchanged on refusal
+[2026-12-26 20:49:49] --- T9 restore dry-run output ---
+[2026-12-26 20:49:49] [2026-12-26 20:49:49] RESTORE START
+[2026-12-26 20:49:49] mode=SIMULATION_TEST
+[2026-12-26 20:49:49] executeRestore=False
+[2026-12-26 20:49:49] allowRemoveExtraTargetFiles=False
+[2026-12-26 20:49:49] backupDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\backups\backup_20261226-204946
+[2026-12-26 20:49:49] targetDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\save_src
+[2026-12-26 20:49:49] safetyRoot=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety
+[2026-12-26 20:49:49] game process check: no running process named Probably Stolen
+[2026-12-26 20:49:49] validating backup package manifest against backup payload...
+[2026-12-26 20:49:49] backup verification: OK (files=7)
+[2026-12-26 20:49:49] target current files=7, backup files=7
+[2026-12-26 20:49:49] plan: overwriteOrCreate=7, missingInTarget=0, changedInTarget=0, extraInTarget=0
+[2026-12-26 20:49:49] DRY_RUN: -ExecuteRestore not supplied; validation passed; no changes made.
+[2026-12-26 20:49:49] RESTORE_DRY_RUN_OK
 
-[2026-12-26 17:16:57] TEST_PASS: T9 dry-run succeeds without changes
-[2026-12-26 17:16:57] TEST_PASS: T9 target unchanged after dry-run
-[2026-12-26 17:16:57] TEST_PASS: T9 no safety directory created by dry-run
-[2026-12-26 17:16:57] TEST_PASS: T10 target mutated for restore tests
-[2026-12-26 17:16:58] TEST_PASS: T11 dry-run reports 2 extra files, no changes
-[2026-12-26 17:16:58] TEST_PASS: T11 target still mutated after dry-run
-[2026-12-26 17:16:59] TEST_PASS: T12 refuses extra files without explicit switch
-[2026-12-26 17:16:59] TEST_PASS: T12 target unchanged when extra removal refused
-[2026-12-26 17:16:59] TEST_PASS: T12 no safety dir created before refusal
-[2026-12-26 17:17:00] --- T13 restore output ---
-[2026-12-26 17:17:00] [2026-12-26 17:16:59] RESTORE START
-[2026-12-26 17:16:59] mode=SIMULATION_TEST
-[2026-12-26 17:16:59] executeRestore=True
-[2026-12-26 17:16:59] allowRemoveExtraTargetFiles=True
-[2026-12-26 17:16:59] backupDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\backups\backup_20261226-171654
-[2026-12-26 17:16:59] targetDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\save_src
-[2026-12-26 17:16:59] safetyRoot=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety
-[2026-12-26 17:16:59] game process check: no running process named Probably Stolen
-[2026-12-26 17:16:59] validating backup package manifest against backup payload...
-[2026-12-26 17:16:59] backup verification: OK (files=7)
-[2026-12-26 17:16:59] target current files=8, backup files=7
-[2026-12-26 17:16:59] plan: overwriteOrCreate=7, missingInTarget=1, changedInTarget=1, extraInTarget=2
-[2026-12-26 17:16:59] extra target files (not in backup):
-[2026-12-26 17:16:59]   EXTRA: NewDir/extra.txt
-[2026-12-26 17:16:59]   EXTRA: save_16.es3
-[2026-12-26 17:16:59] changed target files (will be replaced by backup version):
-[2026-12-26 17:16:59]   CHANGED: save_1.es3
-[2026-12-26 17:16:59] files missing in target (will be created from backup):
-[2026-12-26 17:16:59]   MISSING: ModData/plot_expansion_lun.dat
-[2026-12-26 17:16:59] creating pre-restore safety package: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety\pre_restore_20261226-171659
-[2026-12-26 17:17:00] pre-restore safety package verified: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety\pre_restore_20261226-171659
-[2026-12-26 17:17:00] [REMOVE_EXTRA] NewDir/extra.txt
-[2026-12-26 17:17:00] [REMOVE_EXTRA] save_16.es3
-[2026-12-26 17:17:00] [REMOVE_EXTRA_DIR] NewDir
-[2026-12-26 17:17:00] post-restore files=7, directories=4, all sizes and SHA256 match backup
-[2026-12-26 17:17:00] post-restore SHA256 manifest written: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety\restore_20261226-171659_verified_SHA256SUMS.txt
-[2026-12-26 17:17:00] pre-restore safety package: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety\pre_restore_20261226-171659
-[2026-12-26 17:17:00] RESTORE_VERIFIED_IDENTICAL
+[2026-12-26 20:49:49] TEST_PASS: T9 dry-run succeeds without changes
+[2026-12-26 20:49:49] TEST_PASS: T9 target unchanged after dry-run
+[2026-12-26 20:49:49] TEST_PASS: T9 no safety directory created by dry-run
+[2026-12-26 20:49:49] TEST_PASS: T10 target mutated for restore tests
+[2026-12-26 20:49:50] TEST_PASS: T11 dry-run reports 2 extra files, no changes
+[2026-12-26 20:49:50] TEST_PASS: T11 target still mutated after dry-run
+[2026-12-26 20:49:51] TEST_PASS: T12 refuses extra files without explicit switch
+[2026-12-26 20:49:51] TEST_PASS: T12 target unchanged when extra removal refused
+[2026-12-26 20:49:51] TEST_PASS: T12 no safety dir created before refusal
+[2026-12-26 20:49:53] --- T13 restore output ---
+[2026-12-26 20:49:53] [2026-12-26 20:49:52] RESTORE START
+[2026-12-26 20:49:52] mode=SIMULATION_TEST
+[2026-12-26 20:49:52] executeRestore=True
+[2026-12-26 20:49:52] allowRemoveExtraTargetFiles=True
+[2026-12-26 20:49:52] backupDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\backups\backup_20261226-204946
+[2026-12-26 20:49:52] targetDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\save_src
+[2026-12-26 20:49:52] safetyRoot=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety
+[2026-12-26 20:49:52] game process check: no running process named Probably Stolen
+[2026-12-26 20:49:52] validating backup package manifest against backup payload...
+[2026-12-26 20:49:52] backup verification: OK (files=7)
+[2026-12-26 20:49:52] target current files=8, backup files=7
+[2026-12-26 20:49:52] plan: overwriteOrCreate=7, missingInTarget=1, changedInTarget=1, extraInTarget=2
+[2026-12-26 20:49:52] extra target files (not in backup): count=2
+[2026-12-26 20:49:52]   EXTRA: NewDir/extra.txt
+[2026-12-26 20:49:52]   EXTRA: save_16.es3
+[2026-12-26 20:49:52] WARNING: the 2 EXTRA target file(s) listed above are not present in the backup.
+[2026-12-26 20:49:52] WARNING: -AllowRemoveExtraTargetFiles is set: those EXTRA target files WILL BE DELETED from the target if -ExecuteRestore runs (a pre-restore safety package is created and verified first). Review every EXTRA entry before executing.
+[2026-12-26 20:49:52] changed target files (will be replaced by backup version):
+[2026-12-26 20:49:52]   CHANGED: save_1.es3
+[2026-12-26 20:49:52] files missing in target (will be created from backup):
+[2026-12-26 20:49:52]   MISSING: ModData/plot_expansion_lun.dat
+[2026-12-26 20:49:52] creating pre-restore safety package: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety\pre_restore_20261226-204952
+[2026-12-26 20:49:53] pre-restore safety package verified: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety\pre_restore_20261226-204952
+[2026-12-26 20:49:53] WARNING: deleting 2 extra target file(s) not present in backup because -AllowRemoveExtraTargetFiles was explicitly supplied; pre-restore safety package: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety\pre_restore_20261226-204952
+[2026-12-26 20:49:53] [REMOVE_EXTRA] NewDir/extra.txt
+[2026-12-26 20:49:53] [REMOVE_EXTRA] save_16.es3
+[2026-12-26 20:49:53] [REMOVE_EXTRA_DIR] NewDir
+[2026-12-26 20:49:53] post-restore files=7, directories=4, all sizes and SHA256 match backup
+[2026-12-26 20:49:53] post-restore SHA256 manifest written: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety\restore_20261226-204952_verified_SHA256SUMS.txt
+[2026-12-26 20:49:53] pre-restore safety package: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety\pre_restore_20261226-204952
+[2026-12-26 20:49:53] RESTORE_VERIFIED_IDENTICAL
 
-[2026-12-26 17:17:00] TEST_PASS: T13 restore reports identical
-[2026-12-26 17:17:00] TEST_PASS: T13 target equals original backup after restore
-[2026-12-26 17:17:00] TEST_PASS: T13 extra file removed
-[2026-12-26 17:17:00] TEST_PASS: T13 empty extra directory removed
-[2026-12-26 17:17:00] TEST_PASS: T13 pre-restore safety package created
-[2026-12-26 17:17:00] TEST_PASS: T13 safety package equals pre-restore mutated target
-[2026-12-26 17:17:00] TEST_PASS: T13 restore log exists
-[2026-12-26 17:17:01] TEST_PASS: T14 tampered backup rejected
-[2026-12-26 17:17:01] TEST_PASS: T14 target unchanged after rejected backup
-[2026-12-26 17:17:01] TEST_PASS: T14 no safety dir created for rejected backup
-[2026-12-26 17:17:02] TEST_PASS: T15 restore rejects when configured process is running
-[2026-12-26 17:17:02] TEST_PASS: T15 target unchanged on process refusal
-[2026-12-26 17:17:03] --- T16 recovery restore output ---
-[2026-12-26 17:17:03] [2026-12-26 17:17:03] RESTORE START
-[2026-12-26 17:17:03] mode=SIMULATION_TEST
-[2026-12-26 17:17:03] executeRestore=True
-[2026-12-26 17:17:03] allowRemoveExtraTargetFiles=True
-[2026-12-26 17:17:03] backupDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety\pre_restore_20261226-171659
-[2026-12-26 17:17:03] targetDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\save_src
-[2026-12-26 17:17:03] safetyRoot=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety_recovery
-[2026-12-26 17:17:03] game process check: no running process named Probably Stolen
-[2026-12-26 17:17:03] validating backup package manifest against backup payload...
-[2026-12-26 17:17:03] backup verification: OK (files=8)
-[2026-12-26 17:17:03] target current files=7, backup files=8
-[2026-12-26 17:17:03] plan: overwriteOrCreate=8, missingInTarget=2, changedInTarget=1, extraInTarget=1
-[2026-12-26 17:17:03] extra target files (not in backup):
-[2026-12-26 17:17:03]   EXTRA: ModData/plot_expansion_lun.dat
-[2026-12-26 17:17:03] changed target files (will be replaced by backup version):
-[2026-12-26 17:17:03]   CHANGED: save_1.es3
-[2026-12-26 17:17:03] files missing in target (will be created from backup):
-[2026-12-26 17:17:03]   MISSING: NewDir/extra.txt
-[2026-12-26 17:17:03]   MISSING: save_16.es3
-[2026-12-26 17:17:03] creating pre-restore safety package: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety_recovery\pre_restore_20261226-171703
-[2026-12-26 17:17:03] pre-restore safety package verified: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety_recovery\pre_restore_20261226-171703
-[2026-12-26 17:17:03] [REMOVE_EXTRA] ModData/plot_expansion_lun.dat
-[2026-12-26 17:17:03] post-restore files=8, directories=5, all sizes and SHA256 match backup
-[2026-12-26 17:17:03] post-restore SHA256 manifest written: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety_recovery\restore_20261226-171703_verified_SHA256SUMS.txt
-[2026-12-26 17:17:03] pre-restore safety package: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-1282bdbe9ebd4ef28afe07a959f01d77\safety_recovery\pre_restore_20261226-171703
-[2026-12-26 17:17:03] RESTORE_VERIFIED_IDENTICAL
+[2026-12-26 20:49:53] TEST_PASS: T13 restore reports identical
+[2026-12-26 20:49:53] TEST_PASS: T13 target equals original backup after restore
+[2026-12-26 20:49:53] TEST_PASS: T13 extra file removed
+[2026-12-26 20:49:53] TEST_PASS: T13 empty extra directory removed
+[2026-12-26 20:49:53] TEST_PASS: T13 pre-restore safety package created
+[2026-12-26 20:49:53] TEST_PASS: T13 safety package equals pre-restore mutated target
+[2026-12-26 20:49:53] TEST_PASS: T13 restore log exists
+[2026-12-26 20:49:54] TEST_PASS: T14 tampered backup rejected
+[2026-12-26 20:49:54] TEST_PASS: T14 target unchanged after rejected backup
+[2026-12-26 20:49:54] TEST_PASS: T14 no safety dir created for rejected backup
+[2026-12-26 20:49:55] TEST_PASS: T15 restore rejects when configured process is running
+[2026-12-26 20:49:55] TEST_PASS: T15 target unchanged on process refusal
+[2026-12-26 20:49:56] --- T16 recovery restore output ---
+[2026-12-26 20:49:56] [2026-12-26 20:49:56] RESTORE START
+[2026-12-26 20:49:56] mode=SIMULATION_TEST
+[2026-12-26 20:49:56] executeRestore=True
+[2026-12-26 20:49:56] allowRemoveExtraTargetFiles=True
+[2026-12-26 20:49:56] backupDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety\pre_restore_20261226-204952
+[2026-12-26 20:49:56] targetDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\save_src
+[2026-12-26 20:49:56] safetyRoot=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety_recovery
+[2026-12-26 20:49:56] game process check: no running process named Probably Stolen
+[2026-12-26 20:49:56] validating backup package manifest against backup payload...
+[2026-12-26 20:49:56] backup verification: OK (files=8)
+[2026-12-26 20:49:56] target current files=7, backup files=8
+[2026-12-26 20:49:56] plan: overwriteOrCreate=8, missingInTarget=2, changedInTarget=1, extraInTarget=1
+[2026-12-26 20:49:56] extra target files (not in backup): count=1
+[2026-12-26 20:49:56]   EXTRA: ModData/plot_expansion_lun.dat
+[2026-12-26 20:49:56] WARNING: the 1 EXTRA target file(s) listed above are not present in the backup.
+[2026-12-26 20:49:56] WARNING: -AllowRemoveExtraTargetFiles is set: those EXTRA target files WILL BE DELETED from the target if -ExecuteRestore runs (a pre-restore safety package is created and verified first). Review every EXTRA entry before executing.
+[2026-12-26 20:49:56] changed target files (will be replaced by backup version):
+[2026-12-26 20:49:56]   CHANGED: save_1.es3
+[2026-12-26 20:49:56] files missing in target (will be created from backup):
+[2026-12-26 20:49:56]   MISSING: NewDir/extra.txt
+[2026-12-26 20:49:56]   MISSING: save_16.es3
+[2026-12-26 20:49:56] creating pre-restore safety package: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety_recovery\pre_restore_20261226-204956
+[2026-12-26 20:49:56] pre-restore safety package verified: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety_recovery\pre_restore_20261226-204956
+[2026-12-26 20:49:56] WARNING: deleting 1 extra target file(s) not present in backup because -AllowRemoveExtraTargetFiles was explicitly supplied; pre-restore safety package: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety_recovery\pre_restore_20261226-204956
+[2026-12-26 20:49:56] [REMOVE_EXTRA] ModData/plot_expansion_lun.dat
+[2026-12-26 20:49:56] post-restore files=8, directories=5, all sizes and SHA256 match backup
+[2026-12-26 20:49:56] post-restore SHA256 manifest written: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety_recovery\restore_20261226-204956_verified_SHA256SUMS.txt
+[2026-12-26 20:49:56] pre-restore safety package: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\safety_recovery\pre_restore_20261226-204956
+[2026-12-26 20:49:56] RESTORE_VERIFIED_IDENTICAL
 
-[2026-12-26 17:17:03] TEST_PASS: T16 recovery from safety package succeeds
-[2026-12-26 17:17:03] TEST_PASS: T16 recovery target equals safety package content
-[2026-12-26 17:17:05] TEST_PASS: T17 original backup restore repeat succeeds
-[2026-12-26 17:17:05] TEST_PASS: T17 target restored to original again
-[2026-12-26 17:17:05] TEST_PASS: T18 restore rejects existing repo-internal directory as backup
-[2026-12-26 17:17:06] TEST_PASS: T19 manifest path traversal rejected
-[2026-12-26 17:17:06] TEST_PASS: T19 target unchanged after traversal rejection
-[2026-12-26 17:17:06] SIMULATION_TEST_PASS count=50
+[2026-12-26 20:49:56] TEST_PASS: T16 recovery from safety package succeeds
+[2026-12-26 20:49:56] TEST_PASS: T16 recovery target equals safety package content
+[2026-12-26 20:49:58] TEST_PASS: T17 original backup restore repeat succeeds
+[2026-12-26 20:49:58] TEST_PASS: T17 target restored to original again
+[2026-12-26 20:49:59] TEST_PASS: T18 restore rejects existing repo-internal directory as backup
+[2026-12-26 20:50:00] TEST_PASS: T19 manifest path traversal rejected
+[2026-12-26 20:50:00] TEST_PASS: T19 target unchanged after traversal rejection
+[2026-12-26 20:50:00] for T20 junction link created: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_backup_link -> C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_backup_real
+[2026-12-26 20:50:01] --- T20 backup refusal output ---
+[2026-12-26 20:50:01] [2026-12-26 20:50:01] BACKUP START
+[2026-12-26 20:50:01] mode=SIMULATION_TEST
+[2026-12-26 20:50:01] source=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_backup_link
+[2026-12-26 20:50:01] backupRoot=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_backup_dest
+[2026-12-26 20:50:01] expectedSave=C:\Users\garsbary\AppData\LocalLow\Questing Goose Studio\Probably Stolen
+[2026-12-26 20:50:01] repoRoot=C:\Users\garsbary\WorkBuddy\2026-12-25-20-18-12\Plot-Expansion
+[2026-12-26 20:50:01] [FAIL] source root directory is a reparse point (Junction/SymbolicLink or other reparse type); refusing to follow, read, modify, or delete it: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_backup_link
+
+[2026-12-26 20:50:01] TEST_PASS: T20 backup rejects Junction source root
+[2026-12-26 20:50:01] TEST_PASS: T20 junction target content unchanged after backup refusal
+[2026-12-26 20:50:01] TEST_PASS: T20 junction link itself preserved after backup refusal
+[2026-12-26 20:50:01] TEST_PASS: T20 no backup directory created after source reparse refusal
+[2026-12-26 20:50:01] for T21 junction link created: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_restore_link -> C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_restore_real
+[2026-12-26 20:50:02] --- T21 restore refusal output ---
+[2026-12-26 20:50:02] [2026-12-26 20:50:02] RESTORE START
+[2026-12-26 20:50:02] mode=SIMULATION_TEST
+[2026-12-26 20:50:02] executeRestore=True
+[2026-12-26 20:50:02] allowRemoveExtraTargetFiles=True
+[2026-12-26 20:50:02] backupDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\backups\backup_20261226-204946
+[2026-12-26 20:50:02] targetDir=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_restore_link
+[2026-12-26 20:50:02] safetyRoot=C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_restore_safety
+[2026-12-26 20:50:02] [FAIL] restore target root directory is a reparse point (Junction/SymbolicLink or other reparse type); refusing to follow, read, modify, or delete it: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_restore_link
+
+[2026-12-26 20:50:02] TEST_PASS: T21 restore rejects Junction target root
+[2026-12-26 20:50:02] TEST_PASS: T21 junction target content unchanged after restore refusal
+[2026-12-26 20:50:02] TEST_PASS: T21 junction link itself preserved after restore refusal
+[2026-12-26 20:50:02] TEST_PASS: T21 no safety directory created after target reparse refusal
+[2026-12-26 20:50:02] TEST_SKIP: SymbolicLink root rejection not exercised on this machine (could not create SymbolicLink; likely missing SeCreateSymbolicLinkPrivilege/Developer Mode): Administrator privilege required for this operation.
+[2026-12-26 20:50:02] --- T23 omitted SafetyRoot output ---
+[2026-12-26 20:50:03] powershell.exe : C:\Users\garsbary\WorkBuddy\2026-12-25-20-18-12\Plot-Expansion
+\scripts\m1-c-2\R
+At C:\Users\garsbary\WorkBuddy\2026-12-25-20-18-12\Plot-Expansion\scripts\m1-c-
+2\Test-Scripts-Simulation.ps1:116 char:12
++     $out = & $exe -NoProfile -NonInteractive -ExecutionPolicy Bypass  ...
++            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (C:\Users\garsba...cripts\m1-c-2\R
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+estore-SaveDirectory.ps1 : Cannot process command because of one or more missin
+g mandatory parameters: SafetyRoot.
+    + CategoryInfo          : InvalidArgument: (:) [Restore-SaveDirectory.ps1]
+   , ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : MissingMandatoryParameter,Restore-SaveDirectory.
+   ps1
+
+
+[2026-12-26 20:50:03] TEST_PASS: T23 restore rejects omitted mandatory SafetyRoot
+[2026-12-26 20:50:03] TEST_PASS: T23 target unchanged when SafetyRoot omitted
+[2026-12-26 20:50:03] SIMULATION_TEST_PASS count=60
+[2026-12-26 20:50:03] [cleanup] removed test reparse link (non-recursive): C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_backup_link
+[2026-12-26 20:50:03] [cleanup] removed test reparse link (non-recursive): C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9\junction_restore_link
+[2026-12-26 20:50:03] [cleanup] removed temp test root: C:\Users\garsbary\AppData\Local\Temp\PlotExpansion-M1C2-ScriptTest-cf10556e6ddc494a96cb021195e5e3d9

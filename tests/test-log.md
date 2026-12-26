@@ -76,7 +76,7 @@
 | 编号 | 验证项 | 关联 | 状态 | 环境 / 日期 | 备注 |
 |---|---|---|---|---|---|
 | M1-C-1-OFF | M1-C-1 离线单元/组件测试 1161 项、两工程编译 | M1-C-1 `4774775` | 通过（仅离线自测，非实机） | .NET SDK 10.0.405 / 2026-12-26 | PASS 1161 / FAIL 0、0 警告 0 错误；ChatGPT 代码审查通过、创作者 2026-12-26 正式验收；**未部署、未实机**；报告 `tests/reports/m1-c/` |
-| M1-C-2-PREP | M1-C-2 候选部署包与备份/恢复脚本模拟测试 | 准备阶段（非执行授权） | 准备完成（模拟测试通过；未做实机） | Windows PowerShell 5.1 / .NET SDK 10.0.405 / 2026-12-26 | 候选 DLL 固定 `SourceRevisionId=4774775...` 构建 0 警告 0 错误、SHA256 `d0f8ec84...`；脚本模拟 T1–T19 共 50 断言在 `%TEMP%` 独立目录 PASS 并清理（`tests/reports/m1-c-2/script-simulation-log.txt`）；**未访问/备份/恢复真实存档、未部署、未启动游戏、未运行 `mod-scan`** |
+| M1-C-2-PREP | M1-C-2 候选部署包与备份/恢复脚本（审查修订 r2）模拟测试 | 准备阶段（非执行授权） | 准备/审查修订完成（未做实机） | Windows PowerShell 5.1 / .NET SDK 10.0.405 / 2026-12-26 | 唯一候选 DLL 固定 `SourceRevisionId=4774775...` + `EnableSourceLink=false` 重建 0 警告 0 错误、SHA256 `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`（旧 `d0f8ec84`/`a7b88441`/`fbb7d911` 作废）；脚本模拟 **60 PASS / 0 FAIL / 1 SKIP（T22 SymbolicLink 权限不足未实测；T20/T21 Junction 源根/目标根拒绝、T23 SafetyRoot 必填拒绝已 PASS）**，`%TEMP%` 独立目录运行并清理（`tests/reports/m1-c-2/script-simulation-log.txt`）；**仍未访问/备份/恢复真实存档、未部署、未启动游戏、未运行 `mod-scan`；M1-C-2 未获执行授权** |
 | T-C-01～T-C-31、T-C-34、T-C-35 | M1-C-2 部署、`mod-scan`、F9 面板、内存/落盘边界、坏档/强制重置/门禁/重读与恢复校验 | M1-C-2 | **未验证** | | 手册 `docs/plans/m1-c-2-test-manual.md`；**M1-C-2 尚未获正式执行授权**，须在创作者批准执行并按 P-01～P-09 完成后填写真实结果 |
 
 ## 记录写法

@@ -29,7 +29,7 @@
 
 | 检查项 | 结果 | 依据 |
 |---|---|---|
-| 候选 DLL 存在且哈希记录 | 通过（离线）：107,008 字节，SHA256 `d0f8ec8403a46a1b64ec2c302d0fe991e037bf7eb171d1e521a62aabe93bf268` | `deploy/m1-c-2/SHA256SUMS.txt` |
+| 候选 DLL 存在且哈希记录 | 通过（离线）：107,008 字节，SHA256 `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`（审查修订后唯一候选：固定 `SourceRevisionId=4774775...` + `EnableSourceLink=false`） | `deploy/m1-c-2/SHA256SUMS.txt`、`tests/reports/m1-c-2/dll-hash-investigation.md` |
 | manifest XML 可解析 | 通过：根 `Manifest`，ID `plot_expansion`，名称 `Plot Expansion`，版本 `0.1.0`，作者 `garsbary` | `deploy/m1-c-2/manifest.xml` |
 | 游戏版本声明 | 通过：`<GameVersions><Version>1.0.1</Version></GameVersions>` | 同上 |
 | 程序集声明 | 通过：仅 `PlotExpansion.dll`（无未声明额外 DLL） | 同上 |

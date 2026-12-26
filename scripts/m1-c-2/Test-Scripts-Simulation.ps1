@@ -6,7 +6,9 @@
   Runs ONLY inside a newly created independent temporary directory under %TEMP%.
   It never reads, writes, lists, or restores the real game save directory, never
   launches the game, and never touches the game install directory or the repo
-  contents (except writing the requested -LogPath).
+  contents (except writing the requested -LogPath). Test-created Junction links
+  (and SymbolicLink if the OS privilege allows creating one) are recorded and
+  removed non-recursively before the temp root is deleted.
 #>
 [CmdletBinding()]
 param(
@@ -17,6 +19,7 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $script:LogLines = New-Object System.Collections.ArrayList
 $script:PassCount = 0
+$script:TestLinks = New-Object System.Collections.ArrayList
 
 function Write-Log {
   param([string]$Message)
@@ -99,13 +102,18 @@ function Write-TextFile {
   [System.IO.File]::WriteAllText($Path, $Text, $enc)
 }
 
+function Test-IsReparse {
+  param([string]$Path)
+  return ((([System.IO.File]::GetAttributes($Path)) -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
+}
+
 function Invoke-ChildScript {
   param([string]$Script, [string[]]$Arguments)
   $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $old = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
   try {
-    $out = & $exe -NoProfile -ExecutionPolicy Bypass -File $Script @Arguments 2>&1 | Out-String
+    $out = & $exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $Script @Arguments 2>&1 | Out-String
     $code = $LASTEXITCODE
   }
   finally {
@@ -283,6 +291,75 @@ try {
   Assert-True ($r.Code -ne 0 -and $r.Output -match 'unsafe relative path in manifest') 'T19 manifest path traversal rejected'
   Assert-True (Test-MapEqual $srcOriginal (Get-TreeMap $src)) 'T19 target unchanged after traversal rejection'
 
+  # T20: backup refuses a Junction as the SourceDir root itself (must not follow, read, modify, or delete it)
+  $jReal = Join-Path $tempRoot 'junction_backup_real'
+  $jLink = Join-Path $tempRoot 'junction_backup_link'
+  Copy-TreeLocal -Source $src -Dest $jReal
+  [void](New-Item -ItemType Junction -Path $jLink -Target $jReal -ErrorAction Stop)
+  [void]$script:TestLinks.Add($jLink)
+  Write-Log ('for T20 junction link created: ' + $jLink + ' -> ' + $jReal)
+  $jBefore = Get-TreeMap $jReal
+  $jBackupRoot = Join-Path $tempRoot 'junction_backup_dest'
+  $r = Invoke-ChildScript $backupScript @('-SourceDir', $jLink, '-BackupRoot', $jBackupRoot, '-SimulationTest')
+  Write-Log ('--- T20 backup refusal output ---'); Write-Log $r.Output
+  Assert-True ($r.Code -ne 0 -and $r.Output -match 'source root directory is a reparse point') 'T20 backup rejects Junction source root'
+  Assert-True (Test-MapEqual $jBefore (Get-TreeMap $jReal)) 'T20 junction target content unchanged after backup refusal'
+  Assert-True ((Test-Path -LiteralPath $jLink) -and (Test-IsReparse $jLink)) 'T20 junction link itself preserved after backup refusal'
+  Assert-True (-not (Test-Path -LiteralPath $jBackupRoot)) 'T20 no backup directory created after source reparse refusal'
+
+  # T21: restore refuses a Junction as the TargetDir root itself (must not follow, modify, or delete it)
+  $jtReal = Join-Path $tempRoot 'junction_restore_real'
+  $jtLink = Join-Path $tempRoot 'junction_restore_link'
+  Copy-TreeLocal -Source $src -Dest $jtReal
+  [void](New-Item -ItemType Junction -Path $jtLink -Target $jtReal -ErrorAction Stop)
+  [void]$script:TestLinks.Add($jtLink)
+  Write-Log ('for T21 junction link created: ' + $jtLink + ' -> ' + $jtReal)
+  $jtBefore = Get-TreeMap $jtReal
+  $jtSafety = Join-Path $tempRoot 'junction_restore_safety'
+  $r = Invoke-ChildScript $restoreScript @('-BackupDir', $backupDir, '-TargetDir', $jtLink, '-SafetyRoot', $jtSafety, '-SimulationTest', '-ExecuteRestore', '-AllowRemoveExtraTargetFiles')
+  Write-Log ('--- T21 restore refusal output ---'); Write-Log $r.Output
+  Assert-True ($r.Code -ne 0 -and $r.Output -match 'restore target root directory is a reparse point') 'T21 restore rejects Junction target root'
+  Assert-True (Test-MapEqual $jtBefore (Get-TreeMap $jtReal)) 'T21 junction target content unchanged after restore refusal'
+  Assert-True ((Test-Path -LiteralPath $jtLink) -and (Test-IsReparse $jtLink)) 'T21 junction link itself preserved after restore refusal'
+  Assert-True (-not (Test-Path -LiteralPath $jtSafety)) 'T21 no safety directory created after target reparse refusal'
+
+  # T22 (conditional): SymbolicLink root coverage only if this environment can create one inside the temp root.
+  $slLink = Join-Path $tempRoot 'symlink_root_link'
+  $slReal = Join-Path $tempRoot 'symlink_root_real'
+  Copy-TreeLocal -Source $src -Dest $slReal
+  $slCreated = $false
+  try {
+    [void](New-Item -ItemType SymbolicLink -Path $slLink -Target $slReal -ErrorAction Stop)
+    [void]$script:TestLinks.Add($slLink)
+    $slCreated = $true
+    Write-Log ('for T22 SymbolicLink created: ' + $slLink + ' -> ' + $slReal)
+  }
+  catch {
+    Write-Log ('TEST_SKIP: SymbolicLink root rejection not exercised on this machine (could not create SymbolicLink; likely missing SeCreateSymbolicLinkPrivilege/Developer Mode): ' + $_.Exception.Message)
+  }
+  if ($slCreated) {
+    $slBefore = Get-TreeMap $slReal
+    $slDest = Join-Path $tempRoot 'symlink_backup_dest'
+    $r = Invoke-ChildScript $backupScript @('-SourceDir', $slLink, '-BackupRoot', $slDest, '-SimulationTest')
+    Assert-True ($r.Code -ne 0 -and $r.Output -match 'source root directory is a reparse point') 'T22 backup rejects SymbolicLink source root'
+    Assert-True (Test-MapEqual $slBefore (Get-TreeMap $slReal)) 'T22 symlink target content unchanged after backup refusal'
+    Assert-True ((Test-Path -LiteralPath $slLink) -and (Test-IsReparse $slLink)) 'T22 symlink link itself preserved after backup refusal'
+    Assert-True (-not (Test-Path -LiteralPath $slDest)) 'T22 no backup directory created after symlink source refusal'
+
+    $slSafety = Join-Path $tempRoot 'symlink_restore_safety'
+    $r = Invoke-ChildScript $restoreScript @('-BackupDir', $backupDir, '-TargetDir', $slLink, '-SafetyRoot', $slSafety, '-SimulationTest', '-ExecuteRestore', '-AllowRemoveExtraTargetFiles')
+    Assert-True ($r.Code -ne 0 -and $r.Output -match 'restore target root directory is a reparse point') 'T22 restore rejects SymbolicLink target root'
+    Assert-True (Test-MapEqual $slBefore (Get-TreeMap $slReal)) 'T22 symlink target content unchanged after restore refusal'
+    Assert-True ((Test-Path -LiteralPath $slLink) -and (Test-IsReparse $slLink)) 'T22 symlink link itself preserved after restore refusal'
+    Assert-True (-not (Test-Path -LiteralPath $slSafety)) 'T22 no safety directory created after symlink target refusal'
+  }
+
+  # T23: SafetyRoot is mandatory (no machine-specific default directory)
+  $r = Invoke-ChildScript $restoreScript @('-BackupDir', $backupDir, '-TargetDir', $src, '-SimulationTest', '-ExecuteRestore', '-AllowRemoveExtraTargetFiles')
+  Write-Log ('--- T23 omitted SafetyRoot output ---'); Write-Log $r.Output
+  Assert-True ($r.Code -ne 0 -and $r.Output -match 'SafetyRoot') 'T23 restore rejects omitted mandatory SafetyRoot'
+  Assert-True (Test-MapEqual $srcOriginal (Get-TreeMap $src)) 'T23 target unchanged when SafetyRoot omitted'
+
   Write-Log ('SIMULATION_TEST_PASS count=' + $script:PassCount)
 }
 catch {
@@ -295,15 +372,29 @@ finally {
       $tempBaseNorm = Get-NormPath ([System.IO.Path]::GetTempPath())
       $leaf = [System.IO.Path]::GetFileName($tempRoot)
       if ($tempRoot.StartsWith($tempBaseNorm + '\', [System.StringComparison]::OrdinalIgnoreCase) -and $leaf.StartsWith('PlotExpansion-M1C2-ScriptTest-')) {
+        # Remove only test-created reparse links non-recursively first, so no cleanup walk ever traverses a link target.
+        foreach ($link in $script:TestLinks) {
+          try {
+            if (Test-Path -LiteralPath $link) {
+              if (Test-IsReparse $link) {
+                [System.IO.Directory]::Delete($link, $false)
+                Write-Log ('[cleanup] removed test reparse link (non-recursive): ' + $link)
+              }
+            }
+          }
+          catch {
+            Write-Log ('[cleanup] failed to remove test link ' + $link + ': ' + $_.Exception.Message)
+          }
+        }
         if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
-        Write-Host ('[cleanup] removed temp test root: ' + $tempRoot)
+        Write-Log ('[cleanup] removed temp test root: ' + $tempRoot)
       }
       else {
-        Write-Host ('[cleanup] skipped: temp root path safety check failed: ' + $tempRoot)
+        Write-Log ('[cleanup] skipped: temp root path safety check failed: ' + $tempRoot)
       }
     }
     catch {
-      Write-Host ('[cleanup] failed: ' + $_.Exception.Message)
+      Write-Log ('[cleanup] failed: ' + $_.Exception.Message)
     }
   }
 }

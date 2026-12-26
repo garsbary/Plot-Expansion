@@ -8,22 +8,30 @@
 
   Safety properties:
   - Refuses to run while the game process is running.
+  - Rejects a backup root, backup payload root, target root, or existing safety root
+    that is itself a reparse point (Junction/SymbolicLink/other) without following,
+    modifying, or deleting the link.
+  - SafetyRoot is MANDATORY: the caller must choose a directory outside the target,
+    the backup, and the Git repository (no machine-specific default path).
   - Validates backup package SHA256 manifest before touching the target.
   - Production mode only accepts the exact expected save directory.
   - Requires the backup to be outside the target/repo and the target to be outside the repo.
+  - Lists every EXTRA target file (not in backup) and warns explicitly when
+    -AllowRemoveExtraTargetFiles is set that those extra files will be deleted.
   - Before any target change, copies the current target into a new pre-restore safety package
     outside the target, outside the backup, and outside the repo, and verifies it.
   - Never uses robocopy /MIR or any recursive sync/delete.
   - Target files absent from the backup ("extra" files) are NOT removed unless
     -AllowRemoveExtraTargetFiles is explicitly supplied; each removal is logged.
-  - After restore, regenerates the target SHA256 manifest and compares every file/size/hash
-    against the backup manifest. Only a complete match reports RESTORE_VERIFIED_IDENTICAL.
+  - After restore, regenerates the target SHA256 manifest (written under SafetyRoot)
+    and compares every file/size/hash and directory against the backup manifest.
+    Only a complete match reports RESTORE_VERIFIED_IDENTICAL.
 #>
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true)][string]$BackupDir,
   [string]$TargetDir = (Join-Path $env:USERPROFILE 'AppData\LocalLow\Questing Goose Studio\Probably Stolen'),
-  [string]$SafetyRoot = (Join-Path $env:USERPROFILE 'WorkBuddy\m1-c-2-pre-restore'),
+  [Parameter(Mandatory = $true)][string]$SafetyRoot,
   [switch]$ExecuteRestore,
   [switch]$AllowRemoveExtraTargetFiles,
   [switch]$SimulationTest,
@@ -62,6 +70,12 @@ function Test-SameOrUnder {
   $p = Get-NormPath $Parent
   if ([string]::Equals($c, $p, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
   return $c.StartsWith($p + '\', [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Test-IsReparsePoint {
+  param([string]$Path)
+  $attrs = [System.IO.File]::GetAttributes($Path)
+  return (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
 }
 
 function Get-Sha256 {
@@ -265,6 +279,26 @@ try {
 
   if (-not (Test-Path -LiteralPath $backupFull -PathType Container)) { Fail ('backup directory does not exist: ' + $backupFull) }
   if (-not (Test-Path -LiteralPath $targetFull -PathType Container)) { Fail ('target directory does not exist: ' + $targetFull) }
+
+  # If the backup root or target root itself is a reparse point, reject before reading/enumerating/modifying anything; never follow or alter the link.
+  try { $backupIsReparse = Test-IsReparsePoint $backupFull }
+  catch { Fail ('cannot read backup source root directory attributes: ' + $_.Exception.Message + '; refusing to continue') }
+  if ($backupIsReparse) {
+    Fail ('backup source root directory is a reparse point (Junction/SymbolicLink or other reparse type); refusing to follow, read, modify, or delete it: ' + $backupFull)
+  }
+  try { $targetIsReparse = Test-IsReparsePoint $targetFull }
+  catch { Fail ('cannot read restore target root directory attributes: ' + $_.Exception.Message + '; refusing to continue') }
+  if ($targetIsReparse) {
+    Fail ('restore target root directory is a reparse point (Junction/SymbolicLink or other reparse type); refusing to follow, read, modify, or delete it: ' + $targetFull)
+  }
+  if (Test-Path -LiteralPath $safetyRootFull) {
+    try { $safetyRootIsReparse = Test-IsReparsePoint $safetyRootFull }
+    catch { Fail ('cannot read safety root attributes: ' + $_.Exception.Message + '; refusing to continue') }
+    if ($safetyRootIsReparse) {
+      Fail ('safety root directory is a reparse point (Junction/SymbolicLink or other reparse type); refusing to write through or modify it: ' + $safetyRootFull)
+    }
+  }
+
   if ($SimulationTest) {
     if (Test-SameOrUnder $targetFull $expectedSave) { Fail 'SIMULATION_TEST must not use the real save directory as target' }
   }
@@ -294,6 +328,11 @@ try {
   $payloadDir = Join-Path $backupFull 'payload'
   $manifestPath = Join-Path $backupFull 'SHA256SUMS.txt'
   if (-not (Test-Path -LiteralPath $payloadDir -PathType Container)) { Fail 'backup payload directory missing' }
+  try { $payloadIsReparse = Test-IsReparsePoint $payloadDir }
+  catch { Fail ('cannot read backup payload root attributes: ' + $_.Exception.Message + '; refusing to continue') }
+  if ($payloadIsReparse) {
+    Fail ('backup payload root directory is a reparse point (Junction/SymbolicLink or other reparse type); refusing to follow, read, modify, or delete it: ' + $payloadDir)
+  }
   if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { Fail 'backup SHA256SUMS.txt missing' }
 
   Write-Log 'validating backup package manifest against backup payload...'
@@ -333,8 +372,15 @@ try {
   Write-Log ('target current files=' + $currentManifest.Count + ', backup files=' + $backupActual.Count)
   Write-Log ('plan: overwriteOrCreate=' + $backupActual.Count + ', missingInTarget=' + $missingInTarget.Count + ', changedInTarget=' + $changedFiles.Count + ', extraInTarget=' + $extraFiles.Count)
   if ($extraFiles.Count -gt 0) {
-    Write-Log 'extra target files (not in backup):'
+    Write-Log ('extra target files (not in backup): count=' + $extraFiles.Count)
     foreach ($f in $extraFiles) { Write-Log ('  EXTRA: ' + $f) }
+    Write-Log ('WARNING: the ' + $extraFiles.Count + ' EXTRA target file(s) listed above are not present in the backup.')
+    if ($AllowRemoveExtraTargetFiles) {
+      Write-Log 'WARNING: -AllowRemoveExtraTargetFiles is set: those EXTRA target files WILL BE DELETED from the target if -ExecuteRestore runs (a pre-restore safety package is created and verified first). Review every EXTRA entry before executing.'
+    }
+    else {
+      Write-Log 'WARNING: -AllowRemoveExtraTargetFiles is NOT set: execution would refuse to delete those EXTRA target files.'
+    }
   }
   if ($changedFiles.Count -gt 0) {
     Write-Log 'changed target files (will be replaced by backup version):'
@@ -377,6 +423,7 @@ try {
 
   try {
     if ($extraFiles.Count -gt 0) {
+      Write-Log ('WARNING: deleting ' + $extraFiles.Count + ' extra target file(s) not present in backup because -AllowRemoveExtraTargetFiles was explicitly supplied; pre-restore safety package: ' + $safetyDir)
       foreach ($rel in $extraFiles) {
         if (-not (Test-SafeRelativePath $rel)) { throw ('unsafe extra path: ' + $rel) }
         $p = Join-Path $targetFull ($rel.Replace('/', '\'))

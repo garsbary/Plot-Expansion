@@ -1,8 +1,8 @@
-# M1-C 实施前技术调查与详细实施方案（rev6 · M1-C-1 已通过代码审查与创作者正式验收（未实机）；M1-C-2 准备包已就绪但尚未获正式执行授权）
+# M1-C 实施前技术调查与详细实施方案（rev7 · M1-C-1 已通过代码审查与创作者正式验收（未实机）；M1-C-2 准备包完成审查修订 r2（唯一候选 033b4a72…）但尚未获正式执行授权）
 
-> 编制日期：2026-12-26；rev2：记录创作者三项设计决定；rev3：按审查意见 R1–R4 修订（原始 JSON 可用性与读取异常重试、双段内存快照、S-105 修正、全文同步）；rev4：记录创作者对 D-C-3～D-C-8 的裁定、R2 正式采纳、M1-C-1 实施结果（`5e102d0`，1120 PASS / 0 FAIL）与**第一轮审查修订 R5/R6**（测试模式门禁 `Core/TestModeGate.cs` + 固定载荷限制 + 实际写入路径复核；修订代码提交 `4774775`、离线测试 1161 PASS / 0 FAIL、两工程 0 警告 0 错误）；**rev5：纯文档修订——记录第二轮审查结果并补齐 R6 文档同步；rev6：记录创作者已正式验收 M1-C-1（在 `3eddbe7` 文档同步之后验收，此前文档的“创作者已正式验收（2026-12-26）”已更正），整理 M1-C-2 准备包（候选部署包/备份恢复脚本/模拟测试/实机手册），明确 M1-C-2 尚未获正式执行授权、M1-C-1 未实机验证、自动保存未批准、M1-C-3 未执行**
-> 仓库文档基线：rev5 文档提交 `3eddbe7d346ba1cf16295d5d48159eb3470980f5`（`3eddbe7`）；本次 rev6 准备阶段文档提交 SHA 见 Git 历史；**当前已验收 M1-C-1 代码基线 `4774775724aff32208444e90741e0cc4b456c8b6`（`4774775`，`fix(M1-C-1): gate destructive F9 writes behind opt-in test mode and fixed payload`；ChatGPT 代码审查通过，创作者于 2026-12-26 正式验收；尚未实机验证）**；初版 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`）；实施前代码基线 `fe04d4f`（`fe04d4fc2d88f1966a800daee67aedbab427b8f7`）
-> 状态：**M1-C-1（`4774775724aff32208444e90741e0cc4b456c8b6`，`4774775`）已通过 ChatGPT 代码审查与创作者正式验收（2026-12-26，在文档同步提交 `3eddbe7` 之后完成验收，故 `3eddbe7` 中的“验收待决定”属验收前历史口径，本 rev6 已更正）；M1-C-1 尚未通过游戏实机验证或真实存档持久化验证，也不代表 M1-C 整体完成。当前处于 M1-C-2「部署与真实游戏测试」准备阶段：准备包已生成（`deploy/m1-c-2/`、`scripts/m1-c-2/`、`docs/plans/m1-c-2-test-manual.md`、`tests/reports/m1-c-2/preparation-report.md`），但 M1-C-2 尚未获得创作者正式执行授权。本轮未部署 DLL、未启动游戏、未访问/备份/恢复/修改真实存档、未修改自动保存或 Steam 云同步设置；自动保存仍未获批准，M1-C-3 夜切钩子探查仍未执行。**
+> 编制日期：2026-12-26；rev2：记录创作者三项设计决定；rev3：按审查意见 R1–R4 修订（原始 JSON 可用性与读取异常重试、双段内存快照、S-105 修正、全文同步）；rev4：记录创作者对 D-C-3～D-C-8 的裁定、R2 正式采纳、M1-C-1 实施结果（`5e102d0`，1120 PASS / 0 FAIL）与**第一轮审查修订 R5/R6**（测试模式门禁 `Core/TestModeGate.cs` + 固定载荷限制 + 实际写入路径复核；修订代码提交 `4774775`、离线测试 1161 PASS / 0 FAIL、两工程 0 警告 0 错误）；**rev5：纯文档修订——记录第二轮审查结果并补齐 R6 文档同步；rev6：记录创作者已正式验收 M1-C-1 并整理 M1-C-2 准备包 r1；rev7：按创作者初步审查意见完成准备包 r2 修订——DLL 哈希调查并改定唯一候选 `033b4a72...`（固定 SourceRevisionId + 关闭 SourceLink）、备份/恢复根目录重解析点默认拒绝、恢复 SafetyRoot 必填、手册去除本机绝对路径改占位符、增加 EXTRA 删除警告；模拟测试 60 PASS / 0 FAIL / 1 SKIP；M1-C-2 仍未获正式执行授权**
+> 仓库文档基线：rev5 文档提交 `3eddbe7d346ba1cf16295d5d48159eb3470980f5`（`3eddbe7`）；本次 rev7（准备包审查修订 r2）文档提交 SHA 见 Git 历史；**当前已验收 M1-C-1 代码基线仍为 `4774775724aff32208444e90741e0cc4b456c8b6`（`4774775`；ChatGPT 代码审查通过，创作者于 2026-12-26 正式验收；尚未实机验证）；r2 准备修订仅改准备脚本/候选包/文档（未改代码）**；初版 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`）；实施前代码基线 `fe04d4f`（`fe04d4fc2d88f1966a800daee67aedbab427b8f7`）
+> 状态：**M1-C-1（`4774775724aff32208444e90741e0cc4b456c8b6`，`4774775`）已通过 ChatGPT 代码审查与创作者正式验收（2026-12-26，在文档同步提交 `3eddbe7` 之后完成验收，故 `3eddbe7` 中的“验收待决定”属验收前历史口径，本 rev6 已更正）；M1-C-1 尚未通过游戏实机验证或真实存档持久化验证，也不代表 M1-C 整体完成。当前处于 M1-C-2「部署与真实游戏测试」准备与审查阶段：准备包 r2 已修订（唯一候选 `deploy/m1-c-2/PlotExpansion.dll` SHA256 `033b4a72...`；`scripts/m1-c-2/` 根目录重解析点默认拒绝、`SafetyRoot` 必填、模拟测试 T1–T23 共 60 PASS / 0 FAIL / 1 SKIP（SymbolicLink 因权限未实测）；手册已去除本机绝对路径；`tests/reports/m1-c-2/preparation-report.md` 与 `dll-hash-investigation.md`），但 M1-C-2 尚未获得创作者正式执行授权。本轮未部署 DLL、未启动游戏、未访问/备份/恢复/修改真实存档、未修改自动保存或 Steam 云同步设置；自动保存仍未获批准，M1-C-3 夜切钩子探查仍未执行。**
 > **D-C-1=B 的“`OnHandlingNightlyServicesLate` 只读日志探查设计”仍仅设计获准（M1-C-3）；不批准现在订阅钩子或实现自动保存，执行须另行批准。**
 > M1-C-1 实施与修订修改了 `src/PlotExpansion/Core/TestModeGate.cs`（新增）、`Core/PanelActionConfirm.cs`（新增 + 增补 `EnableTestMode`）、`LunStateService.cs`、`DebugPanel.cs`、`Main.cs`、`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`、`Program.cs` 并更新 `tests/reports/m1-c/`；**未修改 `LunRules.cs`、`LunState.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`manifest.xml`（版本仍 `0.1.0`）、游戏文件或存档**。 **rev5（2026-12-26）为纯文档修订：仅补齐 R6 文档同步与第二轮审查状态记录，未修改任何 `.cs`、测试程序、工程配置、`manifest.xml` 或游戏文件，未编译、未运行测试、未部署、未启动游戏、未接触存档。**
 > 证据口径：**静态取证（只读反编译 / IL 调用链扫描）与离线测试 ≠ 游戏实机验证**。文中“已确认”仅指静态取证或离线测试层面；凡标注“待实机验证”的项目不得视为已通过。小D报告完成、ChatGPT 代码审查通过、创作者验收通过、游戏实机验证是四种不同状态，不能互相替代。
@@ -45,16 +45,25 @@
 3. **四态口径（rev6 当前值；rev5 当时记录为“验收待决定/文档待检查”，现已推进）**：小D报告与文档完成并提交=是（rev6 记录准备包）；ChatGPT 代码审查=通过（R5 门禁通过、R6 文档已补齐）；**创作者对 M1-C-1 正式验收=已通过（2026-12-26；不等于 M1-C 整体完成或实机通过）**；**游戏实机验证=否**（未部署、未启动游戏、未接触真实存档、未订阅夜切钩子、未实现自动保存；`Main.TryWriteRawForTest` 与真实 F9 交互、磁盘持久化、生命周期钩子尚待实机验证）。
 
 
-### 0.3 rev6 更新（2026-12-26，M1-C-1 正式验收后 · M1-C-2 准备阶段）
+### 0.3 rev6 更新（2026-12-26，M1-C-1 正式验收后 · M1-C-2 准备阶段 r1 当时记录；r2 修订见 §0.4）
 
 1. **M1-C-1 正式验收确认**：M1-C-1 代码基线 `4774775724aff32208444e90741e0cc4b456c8b6`（`4774775`）已由 ChatGPT 完成代码审查（第二轮确认 R5 测试模式门禁代码审查通过），并由创作者**正式验收通过**。文档同步提交 `3eddbe7d346ba1cf16295d5d48159eb3470980f5`（`3eddbe7`）发生在创作者正式验收之前，故其中“创作者验收待决定”已于本 rev6 及两份交接文档、CHANGELOG 中更正。**该验收仅针对 M1-C-1，不代表 M1-C 整体完成，也不代表已通过真实游戏或真实存档持久化验证。**
 2. **M1-C-2 准备包（准备阶段产物，非执行授权）**：
-   - 候选部署包：`deploy/m1-c-2/`（`PlotExpansion.dll` 107,008 字节，SHA256 `d0f8ec8403a46a1b64ec2c302d0fe991e037bf7eb171d1e521a62aabe93bf268`，以 `-p:SourceRevisionId=4774775724aff32208444e90741e0cc4b456c8b6` 固定验收提交确定性重建；`manifest.xml` SHA256 `43eb9c42b390a9e0e5625a88e56540482dd133b5c7741c7b6b65f6cf86220d7b`、版本 `0.1.0`；附 `PACKAGE-INFO.md`、`MOD-SCAN.md`、`FILES.txt`、`SHA256SUMS.txt`、`build-mod.txt`）。`mod-scan` 本轮未运行（禁止启动游戏），仅做静态预检。
+   - 候选部署包：`deploy/m1-c-2/`（r1 当时候选 `PlotExpansion.dll` 107,008 字节，SHA256 `d0f8ec8403a46a1b64ec2c302d0fe991e037bf7eb171d1e521a62aabe93bf268`，**已被 r2 唯一候选 `033b4a72...` 取代，见 §0.4**；当时以 `-p:SourceRevisionId=4774775724aff32208444e90741e0cc4b456c8b6` 固定验收提交重建；`manifest.xml` SHA256 `43eb9c42b390a9e0e5625a88e56540482dd133b5c7741c7b6b65f6cf86220d7b`、版本 `0.1.0`；附 `PACKAGE-INFO.md`、`MOD-SCAN.md`、`FILES.txt`、`SHA256SUMS.txt`、`build-mod.txt`）。`mod-scan` 本轮未运行（禁止启动游戏），仅做静态预检。
    - 备份与恢复脚本：`scripts/m1-c-2/Backup-SaveDirectory.ps1`、`Restore-SaveDirectory.ps1` 及模拟测试脚本 `Test-Scripts-Simulation.ps1`（**不使用 `robocopy` 或 `/MIR`**，全部逐文件非删除复制 + 清单校验）。
    - 实机测试操作手册：`docs/plans/m1-c-2-test-manual.md`（T-C-01～T-C-31 + 可选 T-C-34 + 收尾 T-C-35，共 33 个用例，每例含编号/前提/步骤/预期/PASS/FAIL/存档影响/失败处置 8 项；**不含 M1-C-3 的 T-C-32/T-C-33**）。
    - 准备报告：`tests/reports/m1-c-2/preparation-report.md`（A–J）；模拟测试日志 `tests/reports/m1-c-2/script-simulation-log.txt`（T1–T19、50 条断言全部 PASS，仅在 `%TEMP%` 独立临时目录执行并已清理，未接触真实存档）。
 3. **备份/恢复执行入口更新**：自 rev6 起，M1-C-2 的整目录备份与恢复统一使用 `scripts/m1-c-2/` 脚本；§2.7/§5.2/§5.3 中旧的 `robocopy`/`/MIR` 命令示例仅作历史参考，**不得在 M1-C-2 直接执行**。
 4. **授权边界**：M1-C-2 准备完成 ≠ 测试执行完成，也 ≠ 执行授权。部署、启动游戏、真实存档备份/恢复、关闭自动保存或暂停 Steam 云同步、任何实机用例，均须创作者另行正式批准 M1-C-2 执行（并确认 D-C-4/D-C-5 操作方式）后方可进行。自动保存仍未获批准；M1-C-3 仍未执行且执行须另行批准。
+
+
+### 0.4 rev7 更新（2026-12-26，M1-C-2 准备包审查修订 r2 · 仍非执行授权）
+
+1. **唯一候选 DLL 改定**：上一轮 r1 候选 `d0f8ec84...` 经实测依赖构建时文档 HEAD（SourceLink 写 `3eddbe7`；HEAD 变 `c46159c` 后同命令得 `3fd10ad8...`），已作废；旧报告 `fbb7d911...`/`a7b88441...` 的旧产物缺失、两次构建均早于提交时间且未固定元数据，无法复现（证据缺口如实保留，详见 `tests/reports/m1-c-2/dll-hash-investigation.md`）。**唯一候选改为 `deploy/m1-c-2/PlotExpansion.dll`，107,008 字节，SHA256 `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`**：构建命令在 `-p:SkipModInstall=true -p:Deterministic=true` 基础上固定 `-p:SourceRevisionId=4774775724aff32208444e90741e0cc4b456c8b6` 并 `-p:EnableSourceLink=false`；`AssemblyVersion/FileVersion=1.0.0.0`，`InformationalVersion=1.0.0+4774775...`，DLL/PDB 无文档 HEAD/SourceLink 字符，重复构建一致，0 警告 0 错误。`git diff 4774775 -- src tests/PlotExpansion.Tests` 为空。**DLL 内嵌本机 PDB 路径，必须部署 Git 提交的候选二进制，不得现场重编译替代。**
+2. **备份/恢复根目录重解析点拒绝**：`Backup-SaveDirectory.ps1` 在读取源前拒绝 `SourceDir` 根及已有 `BackupRoot` 根为 Junction/SymbolicLink/其他 ReparsePoint；`Restore-SaveDirectory.ps1` 在读取/改动前拒绝 `BackupDir`、`TargetDir`、已有 `SafetyRoot`、`payload` 根重解析点；命中即报 `... root directory is a reparse point ... refusing to follow, read, modify, or delete it` 退出 1，不跟随/修改/删除链接。树内部重解析点原有拒绝保留。**Junction 经 T20/T21 实测拒绝且目标内容不变、链接保留、未创建备份/安全目录；SymbolicLink 因本机非管理员无法创建，T22 标 `TEST_SKIP` 未实测；其他 reparse 类型未构造实测（仅依赖 `FileAttributes.ReparsePoint` 判定，不夸大覆盖）。**
+3. **恢复脚本加固**：`-SafetyRoot` 改为 **Mandatory 必填**（无默认目录）；默认 dry-run 零修改；`EXTRA` 清单含总数、且设置 `-AllowRemoveExtraTargetFiles` 时明确输出 `WILL BE DELETED` 警告，删除前再警告；pre-restore 安全包在任何目标修改前创建并校验；失败输出 `RESTORE_FAILED` 与回滚命令；恢复后写实测 `restore_<时间戳>_verified_SHA256SUMS.txt`（在 SafetyRoot 下）并逐文件/大小/SHA256/目录集合比对，**只有完全一致才输出 `RESTORE_VERIFIED_IDENTICAL`**。审查意见四 7 点逐项复核见准备报告 E 节。
+4. **手册去本机路径**：`docs/plans/m1-c-2-test-manual.md` 的命令示例改用 `<你电脑上选择的...>` 占位符（手册内 `garsbary` 与 `C:\Users\` 0 命中），新增 §0.8 路径选择/逐字核对提醒与 §0.9 根目录重解析点说明；P-04/P-08/T-C-35 更新为占位符、两步 dry-run+执行与 EXTRA 警告；33 用例 8 要素保持完整，不含 M1-C-3。所有 `-BackupRoot`/`-SafetyRoot`/`-BackupDir` 必须由创作者按自己电脑实际目录填写，禁止照抄小D机器路径；`-TargetDir` 默认按 `%USERPROFILE%` 动态解析。
+5. **模拟测试重跑**：`scripts/m1-c-2/Test-Scripts-Simulation.ps1` 在 `%TEMP%` 独立临时目录运行，**60 PASS / 0 FAIL / 1 SKIP（T22 SymbolicLink）**，退出码 0；新增 T20 4 条、T21 4 条、T23 2 条；清理先非递归删除测试 Junction 再删临时根。真实存档目录从未被访问/列出/读取/修改，游戏未启动、未部署、`mod-scan` 未运行；M1-C-2 仍**未获正式执行授权**；自动保存未批准；M1-C-3 未执行。
 
 ---
 
@@ -65,7 +74,7 @@
 | 项 | 核对结果 | 依据 / 备注 |
 |---|---|---|
 | 分支 / 代码基线 | `main` @ `4774775724aff32208444e90741e0cc4b456c8b6`（`4774775`，M1-C-1 第一轮审查修订 R5/R6，2026-12-26；**ChatGPT 第二轮审查确认 R5 测试模式门禁代码审查通过；R6 文档同步由 rev5 补齐；创作者已正式验收（2026-12-26）；未部署、未实机**）；初版 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`）；实施前代码基线 `fe04d4fc2d88f1966a800daee67aedbab427b8f7`（M1-B-3 三次审查修订，已通过审查并验收） | `git log`；`docs/PROJECT-HANDOFF.md` §5.1 |
-| 最新文档基线 | `3eddbe7`（rev5 纯文档同步，发生于创作者正式验收之前）；本次 rev6 准备阶段文档提交 SHA 见 Git 历史 | `git log` |
+| 最新文档基线 | `3eddbe7`（rev5 纯文档同步，发生于创作者正式验收之前）；本次 rev7（准备包审查修订 r2）文档提交 SHA 见 Git 历史 | `git log` |
 | 工作区 | 已跟踪代码/测试无改动（与 `4774775` 完全一致）；本 rev6 提交新增准备包/脚本/手册/报告及文档更新；另有 3 份未跟踪中文工作副本（按约定不入库） | `git status --short` |
 | 已部署模组 | `E:\SteamLibrary\steamapps\common\Probably Stolen\Mods\PlotExpansion\`：M0 版 DLL 7,680 字节，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`；`manifest.xml` 版本 0.1.0 | 只读哈希；与 `tests/test-log.md` M0-08 一致 |
 | 工程配置 | MOD：`netstandard2.1`；测试：`net10.0`，链接 `Core/*.cs` 与 `LunStateService.cs`；`local.props` 不入库；SDK 10.0.405 | 未改动 |
@@ -226,16 +235,16 @@
   - **自动保存是否实施，留待创作者根据实机探查结果另行决定**；若决定实施，须另立批次、重新设计并审查批准（见 §6.1、§6.3）。
 - 若未来获批自动保存：因 game over 分支不 `SaveGame`，且 `TrySave` 会把 `Dirty` 清为 `false`（按 M1-B 语义，`Dirty=false` 只表示“已写入内存 modData”，不承诺落盘），日志/报告不得写成“已落盘”；夜间钩子处理器必须极短、只做令牌校验 + 受控写入 + 日志、不抛异常、不碰 UI、不改游戏状态。**该设计不在当前批准范围。**
 
-### 2.7 独立测试存档、备份与还原（M1-C 实机流程基础；rev6 改用受控脚本，停用裸 `robocopy`）
+### 2.7 独立测试存档、备份与还原（M1-C 实机流程基础；rev7 使用受控脚本 r2：根目录重解析点拒绝、SafetyRoot 必填、停用裸 `robocopy`）
 
-- **存档目录**：`C:\Users\garsbary\AppData\LocalLow\Questing Goose Studio\Probably Stolen\`（Unity `Application.persistentDataPath`；`SaveFiles.AbsolutePath(relative)` 即 `Path.Combine(Application.persistentDataPath, relative)`）。目录内容包括 `saves_index.es3`、`save_*.es3` 及历史 `save_*_day*.es3`、`Player.log`、`GameLog_*.txt`、`steam_autocloud.vdf`、`ModConfigs\`、`ModData\` 等。**这些是私有数据，不入库；正式槽不加载、不修改、不覆盖。**
-- **rev6 强制流程（仅在未来获 M1-C-2 正式执行授权后执行；本轮未执行）**：
+- **存档目录**：`%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\`（按当前 Windows 用户动态解析；Unity `Application.persistentDataPath`；`SaveFiles.AbsolutePath(relative)` 即 `Path.Combine(Application.persistentDataPath, relative)`；文档/手册中不得把某台机器的绝对路径当作通用路径）。目录内容包括 `saves_index.es3`、`save_*.es3` 及历史 `save_*_day*.es3`、`Player.log`、`GameLog_*.txt`、`steam_autocloud.vdf`、`ModConfigs\`、`ModData\` 等。**这些是私有数据，不入库；正式槽不加载、不修改、不覆盖。**
+- **rev7 强制流程（仅在未来获 M1-C-2 正式执行授权后执行；本轮未执行）**：
   1. **前置**：确认游戏进程 `Probably Stolen` 完全退出（备份/恢复脚本都会强制检查进程，运行中即拒绝）；记录游戏版本/日期/当前部署 DLL SHA256（当前仍为 M0 版 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`）；确认游戏目录 `dev.txt` 存在、`1dev.txt` 不存在。
   2. **D-C-4 设置（创作者操作）**：由创作者关闭游戏内自动保存并暂停 Steam 云同步，记录实际设置；脚本与小D均不擅自修改这些设置。
-  3. **完整备份**：运行 `scripts/m1-c-2/Backup-SaveDirectory.ps1 -BackupRoot "<仓库外备份根目录>"`（省略 `-SourceDir` 即默认精确存档路径；生产模式强制校验源目录等于该精确路径、含 `saves_index.es3` 与至少一个 `save_*.es3`）。备份位置必须位于存档目录之外且在 Git 仓库之外（脚本强制校验，且拒绝备份根目录是源目录祖先）。脚本拒绝覆盖已存在的备份目录，逐文件复制到 `payload\` 并生成 `SHA256SUMS.txt`/`DIRECTORIES.txt`/`backup-info.json`，验证源目录复制前后未变化且与备份逐文件一致后才输出 `BACKUP_SUCCESS` / `VERIFIED_IDENTICAL`。
+  3. **完整备份**：运行 `scripts/m1-c-2/Backup-SaveDirectory.ps1 -BackupRoot "<你电脑上位于游戏存档目录之外且在 Git 仓库之外的备份根目录>"`（省略 `-SourceDir` 即默认精确存档路径；生产模式强制校验源目录等于该精确路径、含 `saves_index.es3` 与至少一个 `save_*.es3`）。备份位置必须位于存档目录之外且在 Git 仓库之外（脚本强制校验，拒绝备份根目录是源目录祖先，并拒绝源目录根/已有备份根为 Junction/SymbolicLink/其他重解析点）。脚本拒绝覆盖已存在的备份目录，逐文件复制到 `payload\` 并生成 `SHA256SUMS.txt`/`DIRECTORIES.txt`/`backup-info.json`，验证源目录复制前后未变化且与备份逐文件一致后才输出 `BACKUP_SUCCESS` / `VERIFIED_IDENTICAL`。
   4. **只用独立测试存档**：进入游戏后只新建专用测试槽（New Game），记录 `saveSlotId` 与 `runID`；不加载/保存/覆盖正式槽。破坏性操作（强制重置、注入坏档）还必须在 F9「测试」分类两击显式启用默认关闭的测试模式门禁（R5）。
   5. **测试期间取证**：记录 F8 日志截图、`Player.log`/`GameLog_*.txt` 中 `[Plot Expansion]`、`Game Saved in Slot`、`OnEndDayButtonClick` 等关键行，以及关键步骤前后磁盘 `save_<测试槽>.es3` 的 SHA256（区分内存 `modData` 写入与游戏自身落盘）。
-  6. **恢复（替代裸 `robocopy /MIR`）**：退出游戏并确认进程结束 → 先运行 `scripts/m1-c-2/Restore-SaveDirectory.ps1 -BackupDir "<P-04备份目录>" -SafetyRoot "<仓库外安全目录>"`（默认 dry-run 不改任何文件）查看计划 → 再加 `-ExecuteRestore`（测试新增了测试槽等额外文件时还需显式 `-AllowRemoveExtraTargetFiles`）执行。脚本会先校验备份包 SHA256，再把当前目标整目录备份到 `SafetyRoot` 下并校验通过后才改动目标；完成后重新生成目标 SHA256 清单并逐文件/目录与备份清单比对，**只有输出 `RESTORE_VERIFIED_IDENTICAL` 且退出码 0 才算恢复通过**。失败会输出 `RESTORE_FAILED` 与用 pre-restore 安全包回滚的命令，绝不把部分恢复报告为成功。详见 `docs/plans/m1-c-2-test-manual.md`（P-01～P-09）与 `tests/reports/m1-c-2/preparation-report.md` D/E。
+  6. **恢复（替代裸 `robocopy /MIR`）**：退出游戏并确认进程结束 → 先运行 `scripts/m1-c-2/Restore-SaveDirectory.ps1 -BackupDir "<P-04备份目录>" -SafetyRoot "<你电脑上选择的安全根目录：在存档目标、备份目录、Git仓库之外>"`（`-SafetyRoot` 必填；默认 dry-run 不改任何文件，并输出完整 `EXTRA:` 清单）→ 确认后再加 `-ExecuteRestore`（测试新增了测试槽等额外文件时还需显式 `-AllowRemoveExtraTargetFiles`，脚本会先输出 `WILL BE DELETED` 警告并在安全包校验后才删除；根目录为 Junction/SymbolicLink/其他重解析点时默认拒绝）。脚本会先校验备份包 SHA256，再把当前目标整目录备份到 `SafetyRoot` 下并校验通过后才改动目标；完成后重新生成目标 SHA256 清单并逐文件/目录与备份清单比对，**只有输出 `RESTORE_VERIFIED_IDENTICAL` 且退出码 0 才算恢复通过**。失败会输出 `RESTORE_FAILED` 与用 pre-restore 安全包回滚的命令，绝不把部分恢复报告为成功。详见 `docs/plans/m1-c-2-test-manual.md`（P-01～P-09）与 `tests/reports/m1-c-2/preparation-report.md` D/E。
   7. **禁止裸同步镜像命令**：M1-C-2 不再使用 `robocopy /MIR` 或无 dry-run/前置安全备份保护的镜像同步；脚本内部完全不调用 `robocopy`，也不做任何递归同步删除。
 
 ### 2.8 已确认事实清单（静态取证 / 离线测试层面）
@@ -718,11 +727,11 @@ public bool IsTestModeEnabled(SaveSessionToken token)
 | P-01 | 确认 `Probably Stolen.exe` 未运行；记录日期、游戏版本（界面/日志复核）、Steam buildid（若可见） | 进程不存在；记录环境 |
 | P-02 | 记录当前 `Mods\PlotExpansion\PlotExpansion.dll` SHA256 与大小；确认 `dev.txt` 存在；确认 `1dev.txt` 不存在 | 与构建产物/预期一致 |
 | P-03 | 关闭/暂停游戏内自动保存；关闭 Steam 云同步或让 Steam 离线（按已定 D-C-4） | 记录实际设置 |
-| P-04 | 运行 `scripts/m1-c-2/Backup-SaveDirectory.ps1 -BackupRoot "<仓库外备份根目录>"` 整目录备份到 `probe\m1c\backups\`（位于 Git 仓库外）；生成 `SHA256SUMS.txt` 并自动比对源目录前后与备份 | 退出码 0；`BACKUP_SUCCESS` / `VERIFIED_IDENTICAL`；备份目录不覆盖旧备份 |
-| P-05 | 游戏关闭时从已审定的 `deploy/m1-c-2/` 候选包复制 `PlotExpansion.dll` 与 `manifest.xml` 到 `Mods\PlotExpansion\`（**不要用不带 `SkipModInstall` 和固定 `SourceRevisionId` 的 `dotnet build` 自动安装**，避免重新生成哈希不同的 DLL）；核对部署后 SHA256 | 部署 DLL SHA256 = `d0f8ec8403a46a1b64ec2c302d0fe991e037bf7eb171d1e521a62aabe93bf268`；manifest SHA256 = `43eb9c42b390a9e0e5625a88e56540482dd133b5c7741c7b6b65f6cf86220d7b`（版本 `0.1.0`） |
+| P-04 | 运行 `scripts/m1-c-2/Backup-SaveDirectory.ps1 -BackupRoot "<你电脑上位于游戏存档目录之外且在 Git 仓库之外的备份根目录>"`（占位符由创作者按自己电脑实际目录替换，禁止照抄小D机器路径；脚本在根目录下新建 `backup_<时间戳>`）；生成 `SHA256SUMS.txt` 并自动比对源目录前后与备份 | 核对日志 `source=` 为 `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen` 且 `backupTarget=` 为自选路径；退出码 0；`BACKUP_SUCCESS` / `VERIFIED_IDENTICAL`；不覆盖旧备份；源/已有备份根非重解析点 |
+| P-05 | 游戏关闭时从已审定的 `deploy/m1-c-2/` 候选包复制 `PlotExpansion.dll` 与 `manifest.xml` 到 `Mods\PlotExpansion\`（**不要用普通 `dotnet build` 自动安装或现场重编译替代**：默认会嵌入构建时 HEAD/SourceLink 或不同 PDB 路径导致哈希不同）；核对部署后 SHA256 | 部署 DLL SHA256 = `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`（107,008 字节）；manifest SHA256 = `43eb9c42b390a9e0e5625a88e56540482dd133b5c7741c7b6b65f6cf86220d7b`（版本 `0.1.0`） |
 | P-06 | 启动游戏，进入 **New Game** 建立专用测试槽（记下 `saveSlotId` 与 `runID`）；**不加载任何正式存档** | 测试槽编号记录在案（如 `save_16.es3`）；无正式槽被打开 |
 | P-07 | 如测试中需要第二测试档：再新建一个 New Game 槽，仅用于换档场景 | 两个测试槽编号均记录 |
-| P-08 | 退出游戏 → 确认进程结束 → 先运行 `Restore-SaveDirectory.ps1 -BackupDir ... -SafetyRoot ...` dry-run，再加 `-ExecuteRestore`（清理测试新增文件时显式加 `-AllowRemoveExtraTargetFiles`）恢复 | 脚本先生成并校验 pre-restore 安全包；恢复后生成 SHA256 清单并与备份逐文件/目录比对；文件集合/大小/SHA256 完全一致，无测试槽残留；退出码 0 且记录 `RESTORE_VERIFIED_IDENTICAL` |
+| P-08 | 退出游戏 → 确认进程结束 → 先运行 `Restore-SaveDirectory.ps1 -BackupDir "<P-04目录>" -SafetyRoot "<你电脑上选择的安全根目录>"` dry-run 核对 `RESTORE_DRY_RUN_OK` 与完整 `EXTRA:` 清单，再追加 `-ExecuteRestore`（确认仅清理测试新增文件时才显式加 `-AllowRemoveExtraTargetFiles`，脚本会警告 `WILL BE DELETED`） | `-SafetyRoot` 必填；脚本先校验备份及根路径非重解析点、生成并校验 pre-restore 安全包后才改动目标；恢复后在 SafetyRoot 写出实测 SHA256 清单并与备份逐文件/目录比对；文件集合/大小/SHA256 完全一致，无测试槽残留；退出码 0 且记录 `RESTORE_VERIFIED_IDENTICAL` |
 | P-09 | 实机报告归档：F8/Player.log/GameLog 摘录、截图、P-02/P-04/P-08 哈希记录 | 写入 `tests/reports/m1-c/` 与 `test-log.md` |
 
 ### 5.3 实机场景清单（操作为主；不替代 §5.2 的备份/还原）

@@ -7,7 +7,26 @@
 
 ---
 
+## [0.1.0 · M1 · docs + tools · m1-c-2-prep-review-r2] · 2026-12-26 · M1-C-2 准备包审查修订 r2：唯一候选 DLL、根重解析点拒绝、SafetyRoot 必填、手册去本机路径、60 PASS/1 SKIP（仅脚本/候选包/文档；未改代码；未部署；未获执行授权）
+
+> 状态：**M1-C-1 已通过 ChatGPT 代码审查与创作者正式验收（未实机）**；M1-C-2 准备包完成审查修订 r2，**仍处于准备/审查阶段且未获正式执行授权**；本条目不构成执行授权。
+
+- **候选 DLL 哈希调查与唯一候选**：旧报告 `fbb7d911...`（`5e102d0` 报告）与 `a7b88441...`（`4774775` 报告）的构建日志时间均早于对应提交（13:02:35 < 13:04:14；13:30:13 < 13:32:29），命令未固定 `SourceRevisionId`/未关闭 SourceLink，旧 DLL/PDB/元数据缺失无法复现（证据缺口明确记录）；r1 候选 `d0f8ec84...` 实测依赖构建时文档 HEAD（SourceLink 写 `3eddbe7`，HEAD 变 `c46159c` 后同命令得 `3fd10ad8...`），作废。**唯一候选改定 `deploy/m1-c-2/PlotExpansion.dll` 107,008 字节 SHA256 `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`**：构建命令 `-p:SkipModInstall=true -p:Deterministic=true -p:EnableSourceLink=false -p:SourceRevisionId=4774775724aff32208444e90741e0cc4b456c8b6`；`AssemblyVersion/FileVersion=1.0.0.0`、`InformationalVersion=1.0.0+4774775...`，DLL/PDB 无文档 HEAD/SourceLink 残留，同路径连续两次重建哈希一致，0 警告 0 错误；`git diff 4774775 -- src tests/PlotExpansion.Tests` 为空。DLL 内嵌本机 PDB 路径，必须使用 Git 提交的候选二进制，不得现场重编译替代。调查详见 `tests/reports/m1-c-2/dll-hash-investigation.md`；更新包内 `PlotExpansion.dll`/`build-mod.txt`/`PACKAGE-INFO.md`/`MOD-SCAN.md`/`FILES.txt`/`SHA256SUMS.txt` 并 `sha256sum -c` 全 OK。
+- **备份/恢复脚本加固（纯 ASCII，兼容 Windows PowerShell 5.1；仍完全不使用 `robocopy`/`/MIR`）**：
+  - `Backup-SaveDirectory.ps1`（348 行，SHA256 `9235d910...`）：读取源前检查 `SourceDir` 根属性及已有 `BackupRoot` 根属性，若为 Junction/SymbolicLink/其他 ReparsePoint 即 `Fail` 并明确输出 `source/backup root directory is a reparse point ... refusing to follow, read, modify, or delete it`，不跟随/不修改/不删除链接；树内部重解析点拒绝保留。
+  - `Restore-SaveDirectory.ps1`（509 行，SHA256 `15400c9e...`）：`-SafetyRoot` 改为 **Mandatory 必填**（无默认目录）；读取/改动前拒绝 `BackupDir`、`TargetDir`、已有 `SafetyRoot`、`payload` 根重解析点；`EXTRA` 清单输出总数并新增 `WARNING: ... not present in the backup.` 与设置 `-AllowRemoveExtraTargetFiles` 时 `WILL BE DELETED` 明确警告，实际删除前再次警告；dry-run 零修改、pre-restore 安全包在任何目标修改前创建并校验、失败输出 `RESTORE_FAILED` 与 `RECOVERY:` 回滚命令、恢复后重新生成实测 `restore_<时间戳>_verified_SHA256SUMS.txt` 并逐文件/大小/SHA256/目录集合比对，只有完全一致才输出 `RESTORE_VERIFIED_IDENTICAL`；审查意见四 7 点逐项复核见准备报告 E 节。
+  - `Test-Scripts-Simulation.ps1`（401 行，SHA256 `3ec43e5a...`）：新增 `-NonInteractive`、T20（Junction 备份源根拒绝，4 断言）、T21（Junction 恢复目标根拒绝，4 断言）、T22（SymbolicLink 条件测试：本机因 `Administrator privilege required` 无法创建而 `TEST_SKIP`，不计 PASS）、T23（省略必填 SafetyRoot 拒绝，2 断言）；清理先非递归删除测试 Junction 再删临时根并写入日志。
+- **模拟测试最终结果**：`SIMULATION_TEST_PASS count=60`（**60 PASS / 0 FAIL**，退出码 0）+ **1 SKIP（T22 SymbolicLink）**；T20/T21 验证拒绝后真实目标目录全部文件哈希/大小未变、Junction 链接本身保留 `ReparsePoint`、未创建备份/安全目录；仅在 `%TEMP%\PlotExpansion-M1C2-ScriptTest-<GUID>` 独立虚构目录运行，真实存档从未访问。日志 `tests/reports/m1-c-2/script-simulation-log.txt`（209 行，SHA256 `4f4f9645...`）。**兼容性限制已如实记录：Junction 已实测；SymbolicLink 因系统权限未实测；其他 reparse 类型未构造实测，仅依赖 `FileAttributes.ReparsePoint` 判断。**
+- **测试手册 r2**：`docs/plans/m1-c-2-test-manual.md`（453 行，SHA256 `f26aec6a...`；33 用例×8 要素，不含 M1-C-3）。移除全部本机绝对路径/用户名（`garsbary` 与 `C:\Users\` 0 命中），命令改用 `<你电脑上选择的...>` 占位符；新增 §0.8 路径选择与执行前逐字核对、§0.9 根目录重解析点说明；P-04/P-08/T-C-35 改为两步 dry-run+执行、`SafetyRoot` 必填、`EXTRA` 清单核对与删除警告；候选哈希改 `033b4a72...`。
+- **文档与记录**：方案更新为 **rev7**（新增 §0.4，更新 §2.7/P-04/P-05/P-08）；`PROJECT-HANDOFF.md`、`HANDOFF-小D.md`、`CHANGELOG.md`、`tests/test-log.md`、`tests/reports/m1-c-2/{preparation-report.md,dll-hash-investigation.md,baseline-check.txt,build-mod.txt,script-simulation-log.txt}` 与旧报告顶注同步；旧 `m1-c-2-preparation`（r1）条目标注为历史。
+- **明确未做**：未修改任何已验收 `.cs`、测试 C#、工程配置或 `src/.../manifest.xml`；未部署、未启动游戏、未访问/操作真实存档、未执行真实备份/恢复、未修改自动保存或 Steam 云同步设置、未运行 `mod-scan`、未执行实机用例、未执行 M1-C-3、未进入 M2。
+- **四态口径**：小D准备包 r2 修订完成并提交=**是**；ChatGPT 对 r2 的审查=**待审查**；创作者对 M1-C-1 正式验收=**已通过（2026-12-26）**，对 M1-C-2 执行授权=**未授权**；游戏实机验证=**否**。
+
+---
+
 ## [0.1.0 · M1 · docs + tools · m1-c-2-preparation] · 2026-12-26 · M1-C-1 正式验收确认与 M1-C-2 准备包（仅准备材料/脚本/文档；未改已验收代码；未部署、未启动游戏、未接触真实存档；M1-C-2 未获正式执行授权）
+
+> **历史条目（r1 准备包，已被顶部 `m1-c-2-prep-review-r2` 取代）**：当时候选 DLL 为 `d0f8ec84...`、模拟测试 50 断言；r2 已改定唯一候选 `033b4a72...`、脚本根目录重解析点拒绝与 SafetyRoot 必填、模拟测试 60 PASS/1 SKIP，详见顶部条目与调查记录。
 
 > 状态：**M1-C-1 已通过 ChatGPT 代码审查与创作者正式验收（未实机）**；M1-C-2 处于**准备阶段**且**尚未获得正式执行授权**；本条目不构成 M1-C-2 执行授权。
 

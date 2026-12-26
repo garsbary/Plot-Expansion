@@ -7,6 +7,9 @@
   It validates source/target paths, refuses to overwrite an existing backup,
   copies the whole selected directory tree, and verifies SHA256 manifests of
   both source and backup. It does not use robocopy /MIR or any sync/delete tool.
+  A source root, existing backup root, or any enumerated child that is itself a
+  reparse point (Junction/SymbolicLink/other) is rejected without following,
+  modifying, or deleting the link.
 
   Default (production) mode only accepts the exact expected save directory:
     %USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen
@@ -55,6 +58,12 @@ function Test-SameOrUnder {
   $p = Get-NormPath $Parent
   if ([string]::Equals($c, $p, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
   return $c.StartsWith($p + '\', [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Test-IsReparsePoint {
+  param([string]$Path)
+  $attrs = [System.IO.File]::GetAttributes($Path)
+  return (($attrs -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
 }
 
 function Get-Sha256 {
@@ -196,6 +205,13 @@ try {
 
   if (-not (Test-Path -LiteralPath $sourceFull -PathType Container)) { Fail ('source directory does not exist: ' + $sourceFull) }
 
+  # If the source root itself is a reparse point, reject before enumerating/reading anything; never follow or alter the link.
+  try { $sourceIsReparse = Test-IsReparsePoint $sourceFull }
+  catch { Fail ('cannot read source root directory attributes: ' + $_.Exception.Message + '; refusing to continue') }
+  if ($sourceIsReparse) {
+    Fail ('source root directory is a reparse point (Junction/SymbolicLink or other reparse type); refusing to follow, read, modify, or delete it: ' + $sourceFull)
+  }
+
   if ($SimulationTest) {
     if (Test-SameOrUnder $sourceFull $expectedSave) { Fail 'SIMULATION_TEST must not use the real save directory' }
   }
@@ -216,6 +232,13 @@ try {
   if (Test-SameOrUnder $backupRootFull $repoFull) { Fail 'backup root must be outside the Git repository' }
   if (Test-SameOrUnder $backupRootFull $expectedSave) { Fail 'backup root must be outside the real save directory' }
   if (Test-SameOrUnder $sourceFull $backupRootFull) { Fail 'backup root must not be an ancestor of the source directory' }
+  if (Test-Path -LiteralPath $backupRootFull) {
+    try { $backupRootIsReparse = Test-IsReparsePoint $backupRootFull }
+    catch { Fail ('cannot read backup root attributes: ' + $_.Exception.Message + '; refusing to continue') }
+    if ($backupRootIsReparse) {
+      Fail ('backup root directory is a reparse point (Junction/SymbolicLink or other reparse type); refusing to write through or modify it: ' + $backupRootFull)
+    }
+  }
 
   $running = @(Get-Process -Name $ProcessName -ErrorAction SilentlyContinue)
   if ($running.Count -gt 0) {

@@ -1,7 +1,8 @@
 # M1-C-2 实机测试操作手册（准备版 · 非执行授权）
 
-> 生成日期：2026-12-26
-> 状态：**M1-C-2 准备阶段手册**；M1-C-1 已通过 ChatGPT 代码审查与创作者正式验收（尚未实机验证）；M1-C-2 尚未获得部署/实机正式执行授权；**本手册不构成执行授权**。本轮未部署、未启动游戏、未接触真实存档。
+> 生成日期：2026-12-26（审查修订版 r2）
+> 状态：**M1-C-2 准备阶段手册（非执行授权）**；M1-C-1 已通过 ChatGPT 代码审查与创作者正式验收（尚未实机验证）；M1-C-2 尚未获得部署/实机正式执行授权；**本手册不构成执行授权**。本轮未部署、未启动游戏、未接触真实存档。
+> 审查修订要点：唯一候选 DLL 更新为 `033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`；示例路径全部改为通用占位符并禁止照抄小D机器路径；恢复脚本 `-SafetyRoot` 必填；备份/恢复脚本对源/目标根目录重解析点默认拒绝。
 > 依据：`docs/plans/m1-c-implementation-plan.md`（本轮更新后的 rev6 状态）、`tests/test-log.md`、`scripts/m1-c-2/` 备份恢复脚本与 `deploy/m1-c-2/` 候选包。
 > 范围：M1-C-2 场景 T-C-01～T-C-31（可选 T-C-34）+ 收尾 T-C-35。**M1-C-3 的夜切钩子只读探查（T-C-32/T-C-33）不在本范围，不得擅自执行。**
 
@@ -9,11 +10,13 @@
 
 1. **实机执行需另行批准**：只有创作者正式批准 M1-C-2 执行与 D-C-4/D-C-5 操作方式后才可部署、启动游戏或接触存档；准备阶段的任何产物不得当作测试通过。
 2. **只操作独立测试存档槽**：不从正式槽加载/保存/覆盖；破坏性按钮（强制重置、坏档注入）只在测试槽、且先人工启用测试模式后执行。
-3. **整目录备份/恢复**：使用 `scripts/m1-c-2/Backup-SaveDirectory.ps1` 与 `Restore-SaveDirectory.ps1`（不使用 `robocopy /MIR` 或任何递归同步删除）。备份目标位于存档目录之外且位于 Git 仓库之外；恢复前脚本自动创建 pre-restore 安全包；恢复必须得到 `RESTORE_VERIFIED_IDENTICAL` 才算通过。
+3. **整目录备份/恢复**：使用 `scripts/m1-c-2/Backup-SaveDirectory.ps1` 与 `Restore-SaveDirectory.ps1`（完全不使用 `robocopy`、`/MIR` 或任何递归同步删除）。`-BackupRoot` 必须在游戏存档目录之外且在 Git 仓库之外；`-SafetyRoot` 为**必填参数**，必须在恢复目标目录之外、备份目录之外、Git 仓库之外，由创作者在自己电脑上选择；`-TargetDir` 默认按 `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen` 动态解析，通常省略；若显式传入必须与该精确路径一致。恢复默认 dry-run 不改文件，正式恢复前脚本自动创建并校验 pre-restore 安全包，只有得到 `RESTORE_VERIFIED_IDENTICAL`（且退出码 0）才算通过。
 4. **严格区分内存写入与磁盘落盘**：F9 的“保存状态（写入当前存档对象内存）”只写当前存档对象 `modData` 内存，**不等于**磁盘已保存；真实落盘只发生在游戏自身保存（ESC 手动保存/结束一天的 `SaveGame()`）。强制重置、坏档注入、快照也只写内存 `modData`，不得描述为“已落盘/已持久化”。
 5. **R5 测试模式门禁**：默认关闭且仅内存不持久化；必须在「测试」分类连续点击两次“启用测试模式（仅测试副本，默认关闭；连续点击两次确认）”（15 秒窗口）并核对日志中的 `slotId/runID/代次`；强制重置/坏档注入实际写入前服务与 `Main.TryWriteRawForTest` 还会独立复核；会话切换/新游戏/重新读取/重置成功换发令牌/Shutdown 会自动关闭门禁；每次重置成功或坏档注入重新读取后通常需重新启用。
 6. **证据纪律**：每个用例记录实测日志行、截图/文件、时间、测试槽、部署 DLL SHA256、游戏版本；结果只用 `PASS / FAIL / 未执行`。`FAIL` 不改写为通过；失败即停止依赖场景并保留证据。
 7. **已知不可安全构造项**：`Has/Get` 抛异常或成功读到 `null` 的 `BadLocked`、内存状态序列化失败分支由离线 S-86–S-89 覆盖；实机不得宣称其已通过，只记录可构造的 `value_string`/`absent` 场景。
+8. **路径必须由创作者按自己电脑的实际目录填写**：本手册命令中的 `<...>` 全部是通用占位符；小D本机构建/调查日志中的历史绝对路径（形如 `C:\Users\<小D机器用户名>\...`）仅作历史证据，**不得照抄小D机器上的绝对路径**。`-BackupRoot`、`-BackupDir`、`-SafetyRoot` 必须由创作者按自己电脑的实际目录选择并替换占位符；正式执行前必须逐字核对脚本启动日志打印的 `source=`、`backupRoot=`、`backupTarget=`、`backupDir=`、`targetDir=`、`safetyRoot=` 是否为你选择的实际目录且方向正确（源=存档、目标=你指定的备份/安全目录或恢复目标=存档）。
+9. **根目录重解析点拒绝（默认拒绝）**：脚本在读取/改动前检查 `SourceDir`、`TargetDir`、`BackupRoot`/`BackupDir`/`SafetyRoot` 及备份 `payload` 根目录自身属性；若其自身是 Junction、SymbolicLink 或其他 ReparsePoint，直接报 `root directory is a reparse point ...` 并退出拒绝，不跟随链接、不修改也不删除链接本身。正式执行所用目录应为普通目录（非链接）。
 
 ### 0.1 已验收面板 21 按钮精确位置与标签（核对自 `DebugPanel.Register`）
 
@@ -35,11 +38,11 @@
 | P-01 | 确认 `Probably Stolen.exe` 未运行（脚本也会再次检查）；记录日期、游戏版本、测试槽准备 | 进程不存在；记录环境 |
 | P-02 | 记录当前 `Mods\PlotExpansion\PlotExpansion.dll` 的 SHA256/大小与 `manifest.xml`；确认 `dev.txt` 存在、`1dev.txt` 不存在 | 当前应为 M0 版 `81e6524e...793260c46`（若已变化如实记录） |
 | P-03 | 按 D-C-4 由创作者关闭游戏内自动保存并暂停 Steam 云同步 | 记录实际设置；不擅自修改系统设置 |
-| P-04 | 运行备份脚本（示例）：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\m1-c-2\Backup-SaveDirectory.ps1 -BackupRoot "C:\Users\garsbary\WorkBuddy\2026-12-25-20-18-12\probe\m1c\backups_<时间戳>"` | 退出码 0；输出 `VERIFIED_IDENTICAL`/`BACKUP_SUCCESS`；记录 backupDir 与清单 |
-| P-05 | 将 `deploy/m1-c-2/PlotExpansion.dll` 与 `manifest.xml` 复制到 `<GameDir>\Mods\PlotExpansion\`（游戏关闭时）；核对部署哈希 | 部署 DLL=`d0f8ec84...3bf268`、manifest=`43eb9c42...20d7b`（与候选包一致） |
+| P-04 | 运行备份脚本（示例，路径**必须由创作者按自己电脑选择并替换**）：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\m1-c-2\Backup-SaveDirectory.ps1 -BackupRoot "<你电脑上位于游戏存档目录之外、且在 Git 仓库之外的备份根目录>"`；脚本会在该根目录下新建 `backup_<时间戳>`，不会覆盖已有备份；源/备份根目录自身不得是 Junction/SymbolicLink/其他重解析点 | 核对日志 `source=` 为 `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen`（按当前用户动态解析）且 `backupTarget=` 位于你选择的仓库外目录；退出码 0；输出 `VERIFIED_IDENTICAL`/`BACKUP_SUCCESS`；记录 backupDir 与清单 |
+| P-05 | 将 `deploy/m1-c-2/PlotExpansion.dll` 与 `manifest.xml` 复制到 `<GameDir>\Mods\PlotExpansion\`（游戏关闭时）；核对部署哈希 | 部署 DLL SHA256=`033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`（107,008 字节）、manifest SHA256=`43eb9c42b390a9e0e5625a88e56540482dd133b5c7741c7b6b65f6cf86220d7b`（与候选包一致；不要现场重编译替代） |
 | P-06 | 启动游戏，进入 New Game 建立专用测试槽；记录 `saveSlotId`/`runID` | 只打开测试槽；正式槽未被加载 |
 | P-07 | 如需第二测试档，再新建一个测试槽（T-C-16/17/30/31 用） | 两个测试槽编号记录在案 |
-| P-08 | 测试结束（或终止）后：退出游戏、确认进程结束；运行恢复脚本 dry-run 后执行（省略 `-TargetDir` 用默认精确路径）：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\m1-c-2\\Restore-SaveDirectory.ps1 -BackupDir "<P-04备份目录完整路径>" -SafetyRoot "<仓库外安全目录>" -ExecuteRestore -AllowRemoveExtraTargetFiles`；保存输出与日志 | 输出 `RESTORE_VERIFIED_IDENTICAL`；与 P-04 清单逐文件一致 |
+| P-08 | 测试结束（或终止）后：退出游戏、确认进程结束。**先 dry-run（不改任何文件）**：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\m1-c-2\Restore-SaveDirectory.ps1 -BackupDir "<P-04备份目录完整路径>" -SafetyRoot "<你在自己电脑上选择的安全根目录：必须在存档目标目录之外、备份目录之外、Git 仓库之外，不得照抄小D机器路径>"`；核对输出 `RESTORE_DRY_RUN_OK` 并逐项查看 `EXTRA:` 清单，确认后再追加 `-ExecuteRestore`（需要清理本次测试新增的额外文件/测试槽时再显式追加 `-AllowRemoveExtraTargetFiles`，脚本会明确警告这些 EXTRA 文件将被删除并先创建/校验 pre-restore 安全包）；保存全部输出与日志 | dry-run 零修改且显示完整 `EXTRA:` 列表；正式执行输出 `RESTORE_VERIFIED_IDENTICAL`（退出码 0）、与 P-04 备份清单逐文件/字节数/SHA256 及目录集合一致、测试新增文件已清理、pre-restore 安全包已生成并校验、备份目录未改动；`-SafetyRoot` 必填，省略即拒绝 |
 | P-09 | 归档 F8/`Player.log`/`GameLog` 摘录、截图、哈希记录到 `tests/reports/m1-c-2/`、`tests/test-log.md`、`tests/screenshots/` | 证据可复核；失败项如实记录 |
 
 ## 2. 测试用例（每个用例 8 项：编号 / 前提 / 操作步骤 / 预期结果 / PASS 条件 / FAIL 条件 / 对存档的影响 / 失败后的安全处置）
@@ -50,7 +53,7 @@
 2. **前提**：已获得 M1-C-2 正式执行授权；游戏进程已关闭；已按 P-01～P-04 完成整目录备份且校验 `VERIFIED_IDENTICAL`；候选包 `deploy/m1-c-2/` 的 DLL/manifest 哈希已记录；游戏目录存在 `dev.txt`、不存在 `1dev.txt`；已按 D-C-4 记录并关闭游戏内自动保存、暂停 Steam 云同步。
 3. **操作步骤**：按 P-05 将候选包 `PlotExpansion.dll` 与 `manifest.xml` 复制到 `<GameDir>\Mods\PlotExpansion\` 并核对哈希；启动游戏进入主菜单并新建/进入专用测试档；打开 F9；在游戏内控制台运行 `mod-scan plot_expansion`；点击「状态」→“打印服务状态与完整状态”；保存截图与 `Player.log` 摘录。
 4. **预期结果**：日志含 `Init`、`OnEnable：加载成功，游戏版本=…`、状态服务创建日志（测试模式默认关闭 `IsEnabled=False`、仅内存不持久化）、`F9 调试面板已注册（Special → Plot Expansion · M1）`、`已订阅 OnGameLoadedNormal / OnNewGameStarted`（不订阅夜切钩子、不启用自动保存）。F9 主面板 Special 列出现 `Plot Expansion · M1`，点开为「状态 / 修改 / 存档 / 测试」4 列共 21 个按钮；状态日志显示测试模式已启用=False。`mod-scan` 输出 author、game versions、assemblies、declared: none、detected: none、manifest covers everything detected。
-5. **PASS 条件**：部署后 DLL SHA256=`d0f8ec8403a46a1b64ec2c302d0fe991e037bf7eb171d1e521a62aabe93bf268`、manifest 与候选包一致（`43eb9c42b390a9e0e5625a88e56540482dd133b5c7741c7b6b65f6cf86220d7b`）；上述日志/面板/按钮/`mod-scan` 全部符合；全程无 `[Plot Expansion]` Error/未捕获异常。
+5. **PASS 条件**：部署后 DLL SHA256=`033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6`、manifest 与候选包一致（`43eb9c42b390a9e0e5625a88e56540482dd133b5c7741c7b6b65f6cf86220d7b`）；上述日志/面板/按钮/`mod-scan` 全部符合；全程无 `[Plot Expansion]` Error/未捕获异常。
 6. **FAIL 条件**：任一日志缺失或报错；面板不存在、分类缺失、按钮不可见或不足 21 个；`mod-scan` 报未声明能力/detected 项/失败；部署文件哈希不符。
 7. **对存档的影响**：部署只写 `<GameDir>\Mods\PlotExpansion\` 文件，不直接写存档；启动游戏并新建测试档会由游戏自身创建/写入测试槽及日志，正式存档由 P-04 备份保护。
 8. **失败后的安全处置**：立即退出游戏（不再点击测试按钮）；记录失败日志/截图；用恢复脚本从 P-04 备份还原并校验；本轮实机测试停止并报告，不继续依赖场景。
@@ -400,9 +403,9 @@
 
 1. **编号**：`T-C-35`
 2. **前提**：所有计划内实机场景结束（或决定提前终止）；游戏已完全退出且进程不存在；P-04 备份目录、`SHA256SUMS.txt` 完好；已准备位于仓库外且位于目标目录外的 `SafetyRoot`；未手动删除/改动备份目录。
-3. **操作步骤**：确认进程已结束；先运行恢复脚本 dry-run 查看计划（不修改目标）；再执行恢复（在终端中调用 Windows PowerShell 执行脚本，省略 `-TargetDir` 即使用默认精确路径）：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\m1-c-2\\Restore-SaveDirectory.ps1 -BackupDir "<P-04备份目录完整路径>" -SafetyRoot "<仓库外且非存档目录的安全目录>" -ExecuteRestore -AllowRemoveExtraTargetFiles`（**不要**把字面量 `<存档目录默认值>` 传给 `-TargetDir`；若显式传入 `-TargetDir`，必须严格等于 `%USERPROFILE%\\AppData\\LocalLow\\Questing Goose Studio\\Probably Stolen`。`-AllowRemoveExtraTargetFiles` 仅用于移除本次测试新增的测试槽/额外文件，执行前脚本会自动创建并校验 pre-restore 安全备份）；检查输出与恢复日志；确认输出 `RESTORE_VERIFIED_IDENTICAL`；归档日志与截图。
-4. **预期结果**：脚本输出 `RESTORE_VERIFIED_IDENTICAL`、退出码 0；目标目录文件集合、每文件大小与 SHA256 与 P-04 备份清单完全一致；测试期间新增的测试槽/额外文件与目录已移除；备份目录未被修改；预恢复安全包保存在安全目录；无残留测试文件；不出现“部分恢复成功”的误报。
-5. **PASS 条件**：退出码 0 且日志明确 `RESTORE_VERIFIED_IDENTICAL`；逐文件清单一致；额外文件按显式开关清理完毕；安全包存在且校验通过。
+3. **操作步骤**：确认进程已结束。① **dry-run（零修改）**：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\m1-c-2\Restore-SaveDirectory.ps1 -BackupDir "<P-04备份目录完整路径>" -SafetyRoot "<你在自己电脑上选择的安全根目录：在目标存档目录之外、备份目录之外、Git仓库之外>"`；确认输出 `RESTORE_DRY_RUN_OK`，逐项核对 `EXTRA:` 清单（这些是不在备份中的目标文件，若启用删除开关将在执行时被删除）。② **正式执行**：同上命令追加 `-ExecuteRestore`，确认需要清理的 `EXTRA` 均为本次测试新增文件后再加 `-AllowRemoveExtraTargetFiles`；脚本先校验备份包、创建并验证 pre-restore 安全包，才修改目标。③ 保存完整 dry-run/执行输出与恢复日志，归档截图；只有输出 `RESTORE_VERIFIED_IDENTICAL`（退出码 0）且实测清单比对一致才报告恢复通过。**注意**：省略 `-TargetDir` 即使用动态默认精确路径 `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen`，不要传字面量 `<存档目录默认值>` 或照抄小D机器路径；`-SafetyRoot` 必填。
+4. **预期结果**：dry-run 输出 `RESTORE_DRY_RUN_OK` 且不改动目标/不创建安全目录；执行时脚本先打印 `EXTRA:` 清单与删除警告（`-AllowRemoveExtraTargetFiles` 设定时明确提示 `WILL BE DELETED`），再校验备份包、创建并验证 pre-restore 安全包；成功输出 `RESTORE_VERIFIED_IDENTICAL`、退出码 0，并在 `SafetyRoot` 写出实测的 `restore_<时间戳>_verified_SHA256SUMS.txt`；目标目录文件集合、每文件大小与 SHA256 与 P-04 备份清单完全一致；测试期间新增的测试槽/额外文件与目录已移除；备份目录未被修改；无残留测试文件；不出现“部分恢复成功”的误报。
+5. **PASS 条件**：先有 dry-run 零修改证据并逐项核对 `EXTRA:`；执行退出码 0 且日志明确 `RESTORE_VERIFIED_IDENTICAL`；逐文件大小/SHA256 与目录集合一致；额外文件按显式开关清理完毕并留有 `[REMOVE_EXTRA*]` 日志；pre-restore 安全包存在且校验通过；恢复后实测 SHA256 清单文件已生成；备份目录未被改动。
 6. **FAIL 条件**：退出码非 0、任何文件缺失/多出/大小或 SHA256 不一致；未创建安全包却报告成功；脚本报错/中断；任何“部分恢复但成功”的表述。
 7. **对存档的影响**：以 P-04 备份为准将整个存档目录恢复为测试前状态（包括日志/索引/配置/所有存档槽）；本次测试产生的测试槽被清除；备份本身不改动。
 8. **失败后的安全处置**：若恢复失败或中途中断：**不得启动游戏/不得继续后续测试**；记录失败输出；保留 P-04 备份、pre-restore 安全包与日志；按脚本提示用安全包作为备份源执行恢复回到恢复前状态，或修复原因后重试；只有再次得到 `RESTORE_VERIFIED_IDENTICAL` 才能报告恢复通过；否则如实报告失败并等待创作者/审查决定。
@@ -433,7 +436,7 @@
 ```text
 用例：T-C-XX
 日期/环境：2026-__-__ / 游戏版本 1.0.1.5 / 测试槽 save_<N> / runID
-部署：PlotExpansion.dll SHA256=d0f8ec84... / manifest 0.1.0
+部署：PlotExpansion.dll SHA256=033b4a720d5eacd206fcdd463948f23ede3056d122e76529d7fe5ee2595542a6 / manifest 0.1.0
 前置：P-01～P-06 完成（备份目录：...）
 结果：PASS / FAIL / 未执行
 关键日志行：

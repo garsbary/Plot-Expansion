@@ -1,9 +1,9 @@
 # 窗口交接文档 · HANDOFF-小D
 
-"> 生成日期：2026-12-25（Asia/Shanghai；验收后最终交接补全）；**2026-12-26 同步：M1-C-1（代码基线 `5e102d0`）小D报告完成并提交，待 ChatGPT 代码审查与创作者验收**
+> 生成日期：2026-12-25（Asia/Shanghai；验收后最终交接补全）；**2026-12-26 同步：M1-C-1 初版 `5e102d0` → 第一轮审查（暂不通过 R5/R6）修订 `4774775`；小D报告完成并提交（修订），待 ChatGPT 复审与创作者验收**
 > 仓库：<https://github.com/garsbary/Plot-Expansion>（默认分支 `main`；本机 remote = `ssh://git@ssh.github.com:443/garsbary/Plot-Expansion.git`）
-> 对应文档基线：首次交接 `1b17618`（`1b17618b5b1062d2072a2587ee88a2262572b493`，2026-12-25）；本次 M1-C-1 同步提交 SHA 见 Git 历史；**最新代码提交 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`，M1-C-1 初版；未部署、未实机）**；前序代码基线 `fe04d4f`（M1-B-3 三次审查修订，2026-12-26 通过 ChatGPT 代码审查并由创作者验收）。
-> **2026-12-26 最新状态（M1-C-1 提交后）**：创作者 2026-12-26 明确批准 M1-C-1 开始编码，并裁定 D-C-3～D-C-8（确认窗口统一 15 秒；实机前关闭自动保存并暂停 Steam 云同步；创作者亲自操作实机、ChatGPT 给逐步清单、小D负责代码和报告；规则自检仅当前已验收规则不含 D-61；坏档注入仅一个固定非法载荷按钮；版本保持 `0.1.0`）、正式采纳 R2 双段内存状态快照。**M1-C-1（`5e102d0`）小D报告完成并提交：新增 `Core/PanelActionConfirm.cs`（确认状态机/入口令牌）、`LunStateService` 新增只读 `RawTextPresence` 与受控 `TryForceReset`、`DebugPanel` 重写为 M1 四分类面板、`Main` 接线调整与受控测试写入委托、测试第 23–25 组 200 条（总 1120 PASS / 0 FAIL）、两工程 0 警告 0 错误；尚未通过 ChatGPT 代码审查，尚未经创作者验收，未部署、未启动游戏、未接触真实存档、未订阅夜切钩子、未实现自动保存。M1-C-2 部署/实机尚未获授权；M1-C-3 只读探查仅设计获准；M2 及后续未开始、禁止提前开发。** 下文 §0–§3.5、§4、§5 中较早的历史快照（如“920 条 / F9 三按钮 M0”）以本段、§3.6、§5 更新行与 `docs/PROJECT-HANDOFF.md` 为准。
+> 对应文档基线：首次交接 `1b17618`（`1b17618b5b1062d2072a2587ee88a2262572b493`，2026-12-25）；本次 M1-C-1 修订同步提交 SHA 见 Git 历史；**最新代码提交 `4774775724aff32208444e90741e0cc4b456c8b6`（`4774775`，M1-C-1 第一轮审查修订 R5/R6；未部署、未实机）**；初版 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`，第一轮审查暂不通过）；前序代码基线 `fe04d4f`（M1-B-3 三次审查修订，2026-12-26 通过 ChatGPT 代码审查并由创作者验收）。
+> **2026-12-26 最新状态（M1-C-1 第一轮审查修订后）**：创作者 2026-12-26 明确批准 M1-C-1 开始编码，并裁定 D-C-3～D-C-8（确认窗口统一 15 秒；实机前关闭自动保存并暂停 Steam 云同步；创作者亲自操作实机、ChatGPT 给逐步清单、小D负责代码和报告；规则自检仅当前已验收规则不含 D-61；坏档注入仅一个固定非法载荷按钮；版本保持 `0.1.0`）、正式采纳 R2 双段内存状态快照。**M1-C-1 初版 `5e102d0` 已完成 F9 M1 四分类面板、受控 `TryForceReset`、只读 `RawTextPresence`、确认状态机/入口令牌 `Core/PanelActionConfirm.cs`、`Dirty` 重读确认、`Main` 接线与测试写入委托、第 23–25 组 200 条（离线 1120 PASS / 0 FAIL）；ChatGPT 第一轮代码审查结论“暂不通过”（R5 破坏性 F9 操作缺真正测试模式门禁、R6 方案文档状态未统一）。小D已完成修订并提交 `4774775`：新增默认关闭的 `Core/TestModeGate.cs`（仅内存不持久化、显式启用、绑定当前 store/runID/slotId/令牌引用与代次、固定载荷 `{"schema":1,"favor":-1}`；`TryForceReset` 与 `Main.TryWriteRawForTest` 写前独立复核；拒绝零后端 `Set`）、`LunStateService` 门禁方法 `TryEnableTestMode/DisableTestMode/IsTestModeEnabled`、`DebugPanel` 新增启用/关闭测试模式（共 21 按钮）、新增第 26 组 `TestTestModeGate` 41 条（总 1161 PASS / 0 FAIL）、两工程 0 警告 0 错误；方案/交接文档统一 rev4。** 修订后尚未通过 ChatGPT 复审，尚未经创作者验收，未部署、未启动游戏、未接触真实存档、未订阅夜切钩子、未实现自动保存。M1-C-2 部署/实机尚未获授权；M1-C-3 只读探查仅设计获准、执行须另行批准；M2 及后续未开始、禁止提前开发。** 下文 §0–§3.5、§4 中较早的历史快照（如“920 条 / F9 三按钮 M0”）以本段、§3.6、§5 更新行与 `docs/PROJECT-HANDOFF.md` 为准。
 >
 > 文件职责：本文件是**小D的技术工作交接文档**，记录代码结构、提交历史、实际测试证据、技术调查、开发任务与待处理事项；可与 [`docs/PROJECT-HANDOFF.md`](PROJECT-HANDOFF.md)（**项目权威交接文档**，记录创作者确认的设计、项目阶段、正式规则与验收状态）配合阅读。两份文件互相链接；规则/项目状态以 `PROJECT-HANDOFF.md` 为准，代码事实以本文件与仓库为准。可记录尚未落盘的对话构想，但必须明确标记为未确认。
 > 用途：供新对话窗口直接接手。先读本文（尤其本段与 §3.6/§5/§10.1/§14），再读 `docs/PROJECT-HANDOFF.md`、M1-C 方案 rev4 与代码。
@@ -137,9 +137,9 @@ tests/
 | MC 版本 / 加载器 | **不适用**：本模组不是 Minecraft 模组；无 MC 版本，无 Forge/Fabric/NeoForge，无 `mods.toml` / `fabric.mod.json` / `gradle.properties` / Java 源码 |
 | 仓库地址 | <https://github.com/garsbary/Plot-Expansion>（默认分支 `main`） |
 | 最新文档 commit | 本次补全前为 `1b17618`（`docs: add cross-window handoff document (HANDOFF-小D)`，2026-12-25 12:25:26 +0800）；本次最终补全提交 SHA 见 Git 历史 |
-| 最新代码 commit | `fe04d4f`（`fix(M1-B-3): revalidate session and state before TryMutate commit`，2026-12-25；M1-B-3 三次审查修订；**2026-12-26 通过 ChatGPT 代码审查并由创作者正式验收通过**）；前序 `74598d3`（`fix(M1-B-3): isolate committed state from mutate delegate references`，审查修订 2，已通过该轮审查但发现重入/生命周期覆盖问题）、`d1a63bd`（`fix(M1-B-3): remove public State property and enforce copy-only state reads`，审查修订 1，已通过该轮审查）、`7611fc7`（M1-B-3 初版）、`15056b7`（M1-B-2，创作者验收通过）、`1cfa80d`（M1-B-1，创作者验收通过）、`0b6ad2c`（M1-A rev2，审查+验收通过）；均未实机验证 |
+| 最新代码 commit | `4774775`（`fix(M1-C-1): gate destructive F9 writes behind opt-in test mode and fixed payload`，2026-12-26；M1-C-1 第一轮审查修订 R5/R6；**小D报告完成并提交（修订），待 ChatGPT 复审与创作者验收；未部署、未实机**）；初版 `5e102d0`（`feat(M1-C-1): add M1 F9 panel, controlled force reset, and dirty reread confirm with offline tests`，第一轮审查暂不通过）；前序 `fe04d4f`（M1-B-3 三次审查修订，2026-12-26 通过审查+验收）、`74598d3`、`d1a63bd`、`7611fc7`、`15056b7`（M1-B-2 已验收）、`1cfa80d`（M1-B-1 已验收）、`0b6ad2c`（M1-A rev2 已验收）；均已审查/（M1-C-1 除外）验收但未实机 |
 | 当前真实可运行状态 | 游戏内实际部署的是 **M0 版 DLL**（7,680 字节，SHA256 `81e6524e3147b39ac05fe6482d905243863e2e7f3a8e4d640c7465b793260c46`，`tests/reports/m1-a-rev2/report.md` §3）；仓库里的 M1-A rev2 产物 23,040 字节，**未部署、未接入入口、未实机验证** |
-| 当前阶段 | **M1「存档与规则内核」进行中：M1-A rev2 与 M1-B 已完成代码实现、ChatGPT 代码审查与创作者验收（尚未游戏实机验证）；M1-C 进行中：M1-C-1 已完成编码与离线验证并提交 `5e102d0`，小D报告完成并提交，待 ChatGPT 代码审查与创作者验收；未部署、未实机**。M1-C-1 新增 `Core/PanelActionConfirm.cs`、`LunStateService.RawTextPresence/TryForceReset`、M1 四分类 F9 面板、`Main` 接线与测试写入委托、第 23–25 组 200 条（总 1120 PASS / 0 FAIL，两工程 0 警告 0 错误）；**M1-C-2 部署/实机尚未获授权**；M1-C-3 只读探查仅设计获准；**M2 及后续仍未开始、禁止提前开发**；真实存档、生命周期钩子与磁盘持久化均尚未实机验证 |
+| 当前阶段 | **M1「存档与规则内核」进行中：M1-A rev2 与 M1-B 已完成代码实现、ChatGPT 代码审查与创作者验收（尚未游戏实机验证）；M1-C 进行中：M1-C-1 初版 `5e102d0` 第一轮审查暂不通过（R5/R6），修订 `4774775` 已提交，小D报告完成并提交，待 ChatGPT 复审与创作者验收；未部署、未实机**。M1-C-1 新增 `Core/TestModeGate.cs`（R5）、`Core/PanelActionConfirm.cs`、`LunStateService.RawTextPresence/TryForceReset/TryEnableTestMode/DisableTestMode/IsTestModeEnabled`、M1 四分类 21 按钮 F9 面板、`Main` 接线与 `TryWriteRawForTest` 独立门禁/固定载荷复核、第 23–26 组 241 条（总 1161 PASS / 0 FAIL，两工程 0 警告 0 错误）；**M1-C-2 部署/实机尚未获授权**；M1-C-3 只读探查仅设计获准；**M2 及后续仍未开始、禁止提前开发**；真实存档、生命周期钩子与磁盘持久化均尚未实机验证 |
 | 状态口径提醒 | 「助手自测通过」「ChatGPT 审查」「创作者验收」「游戏内实机验证」是四个不同状态，不能互相替代（`docs/PROJECT-HANDOFF.md` §1、§5.2）；M1-A rev2 与 M1-B-1/2/3 均已通过 ChatGPT 审查和创作者验收，但**尚未实机验证、未部署** |
 | 文档职责 | 本文件 = 小D技术交接（代码/提交/测试证据/技术调查/待办）；`docs/PROJECT-HANDOFF.md` = 项目权威交接（创作者确认的设计/阶段/规则/验收状态）；两者互链 |
 
@@ -167,7 +167,7 @@ tests/
 | 14 | **M1-B-1**：`LunState` 补顶层 `lowPotencyFeedbackPending` 与全部 `[JsonProperty]`；`LunStateCodec` 三层严格解析/校验/序列化；测试 A 组 286 条 | `src/PlotExpansion/Core/LunState.cs`、`Core/LunStateCodec.cs`、`src/PlotExpansion/PlotExpansion.csproj`、`tests/PlotExpansion.Tests/Program.cs`、`tests/reports/m1-b-1/`；`1cfa80d` | 小D报告：编译 0 警告 0 错误、离线 PASS 687 / FAIL 0；**ChatGPT 代码审查通过；创作者验收通过**；未部署、未实机验证 |
 | 15 | **M1-B-2**：`SaveSessionGuard` 会话令牌 / 防串档；测试 G 组 102 条 | `src/PlotExpansion/Core/SaveSessionGuard.cs`、`tests/PlotExpansion.Tests/Program.cs`、`tests/reports/m1-b-2/`；`15056b7` | 小D报告：编译 0 警告 0 错误、离线 PASS 789 / FAIL 0；**ChatGPT 代码审查通过；创作者验收通过**；未接线钩子、未部署、未实机验证 |
 | 16 | **M1-B-3**：`LunStateService`（读档/坏档锁定/事务式 `TryMutate`/`TrySave`/`TryCopyState`/`Shutdown`）+ `Main.cs` 生命周期接线（仅 `OnGameLoadedNormal`/`OnNewGameStarted`）；测试第 16–22 组，最新 920 条 | `src/PlotExpansion/LunStateService.cs`、`Main.cs`、`tests/PlotExpansion.Tests/Program.cs`、`tests/reports/m1-b-3/`；初版 `7611fc7` + 修订 `d1a63bd`、`74598d3`、最新 `fe04d4f` | 小D报告：编译 0 警告 0 错误、离线 PASS 920 / FAIL 0；**2026-12-26 通过 ChatGPT 代码审查并由创作者正式验收通过**；未部署、未实机验证 |
-| 17 | **M1-C-1**：F9 M1 四分类面板；受控 `TryForceReset` + 只读 `RawTextPresence`；纯确认状态机/入口令牌 `Core/PanelActionConfirm.cs`（统一 15 秒窗口）；`Dirty` 重读确认；`Main` 接线与受控测试写入委托；测试第 23–25 组 200 条 | `src/PlotExpansion/Core/PanelActionConfirm.cs`（新）、`LunStateService.cs`、`DebugPanel.cs`、`Main.cs`、`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`、`Program.cs`、`tests/reports/m1-c/`；`5e102d0` | 小D报告：编译 0 警告 0 错误、离线 **PASS 1120 / FAIL 0**（原 920 保留 + 新增 200）、退出码 0；**ChatGPT 代码审查：未（待审查）；创作者验收：未；未部署、未实机验证** |
+| 17 | **M1-C-1 修订（4774775）**：新增 `Core/TestModeGate.cs`（默认关闭、仅内存不持久化、显式启用、绑定当前 store/runID/slotId/令牌引用与代次、固定非法载荷唯一、任一不一致自动关闭）；`LunStateService` 构造注入门禁并新增 `TryEnableTestMode/DisableTestMode/IsTestModeEnabled`、`TryForceReset` 写前门禁复核（拒绝零后端调用）；`DebugPanel` 测试分类新增启用/关闭测试模式（共 21 按钮），强制重置/坏档注入武装前/执行前检查门禁；`Main.TryWriteRawForTest` 独立复核门禁+固定载荷；`PanelActionConfirm` 新增 `EnableTestMode`；第 26 组 `TestTestModeGate` 41 条 | `src/PlotExpansion/Core/TestModeGate.cs`（新）、`Core/PanelActionConfirm.cs`、`LunStateService.cs`、`DebugPanel.cs`、`Main.cs`、`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`、`Program.cs`、`tests/reports/m1-c/`；`5e102d0` + `4774775` | 小D报告：编译 0 警告 0 错误、离线 **PASS 1161 / FAIL 0**（原 1120 保留 + 新增 41）、退出码 0；**ChatGPT 第一轮审查 `5e102d0` 暂不通过（R5/R6）；修订 `4774775` 复审：未；创作者验收：未；未部署、未实机** |
 
 ---
 
@@ -275,48 +275,62 @@ tests/
 
 ---
 
-### 3.6 M1-C-1 实际代码结构（2026-12-26，代码提交 `5e102d0`；待 ChatGPT 审查与创作者验收；未部署、未实机）
+### 3.6 M1-C-1 实际代码结构（2026-12-26，初版 `5e102d0` + R5/R6 修订 `4774775`；第一轮审查暂不通过已修订，待 ChatGPT 复审与创作者验收；未部署、未实机）
 
 #### 3.6.1 `src/PlotExpansion/Core/PanelActionConfirm.cs`（新增，纯 C#，无游戏依赖）
 
-- `enum F9ConfirmAction { None, ForceReset, InjectBad, ReRead }`。
+- `enum F9ConfirmAction { None, ForceReset, InjectBad, ReRead, EnableTestMode }`（`EnableTestMode=4` 为 R5 新增）。
 - `static class F9EntryToken`：`TryResolveEntryToken(bool isActive, SaveSessionToken currentToken, out SaveSessionToken token, out string error)` —— 服务未活动或当前令牌 null 返回 false、不输出令牌，原因含“当前无活动会话令牌；请先进入存档”；成功输出同一令牌引用。
 - `sealed class F9ConfirmState`：`ConfirmWindowSeconds=15`（D-C-3）、`ConfirmWindow=15s`；只读 `IsArmed/ArmedAction/ArmedToken/ArmedRunId/ArmedSlotId/ArmedGeneration/ArmedStore/ArmedAtUtc`；`TryArm(action, token, armedAtUtc, out error)`（已武装时拒绝覆盖；`None`/null 令牌拒绝；绑定令牌引用、代次、runID、slotId、store 引用、武装 UTC 时间）；`TryConfirm(action, nowUtc, currentToken, isTokenStillCurrent, out confirmedToken, out error)`（校验已武装/动作匹配/时间不倒退且 `<=15s`/武装令牌谓词有效/当前令牌非空且 store 引用、代次、runID（Ordinal）、slotId 与绑定记录一致；任一失败立即解除武装、不输出令牌、给出原因；成功输出武装令牌并一次性解除，不缓存复用）；`Cancel()` 清空全部绑定字段。
 
+#### 3.6.1a `src/PlotExpansion/Core/TestModeGate.cs`（R5 新增，纯 C#，无游戏依赖）
+
+- `const string ApprovedBadPayload = "{\"schema\":1,\"favor\":-1}"`（唯一批准固定载荷，D-C-7）；`static bool IsApprovedPayload(string rawPayload)` 逐字符 Ordinal 相等，null/空串/空白/其他合法 JSON/改序/前后缀/追加均拒绝。
+- 原因常量：`ReasonDisabled`（测试模式未启用…）、`ReasonInvalidTarget`、`ReasonSessionChanged`（…自动关闭…）、`ReasonPayloadRejected`。
+- 只读属性：`IsEnabled`（默认 false）、`BoundSlotId`、`BoundRunId`、`BoundGeneration`、`EnableCount`。
+- `TryEnable(object store, string runId, int slotId, SaveSessionToken token, out string error)`：store/token 非 null 且令牌 Store 引用、RunId、SlotId 与传入身份一致才启用；仅记录内存绑定（store 引用、runID、slotId、令牌引用、代次），不读写存储/服务状态。
+- `TryAuthorize(object store, string runId, int slotId, SaveSessionToken token, out string error)`：未启用返回 `ReasonDisabled`；store 引用/runID/slotId/令牌代次/令牌引用/令牌自身字段任一不一致即 `Disable()` 并返回 `ReasonSessionChanged`；不访问存储、不抛异常。
+- `TryAuthorizeTestWrite(object store, string runId, int slotId, SaveSessionToken token, string rawPayload, out string error)`：先 `TryAuthorize`，再校验 `IsApprovedPayload`（拒绝原因含“载荷被拒绝”/“固定非法”）；默认关闭时任何载荷均先被门禁拒绝。
+- `Disable()` 清空全部绑定字段（幂等），不触碰存储/服务状态/令牌。
+- 设计要点（R5）：默认关闭、仅内存不持久化、每次 `Main.OnEnable` 重建；会话变化/重新读取/新游戏/重置成功换发令牌/停用自动关闭；作为 `LunStateService` 构造必填依赖（null 抛 `ArgumentNullException`）；`TryForceReset` 与 `Main.TryWriteRawForTest` 各自在写入前独立复核；F9 仅通过服务方法与 `IsTestModeEnabled` 查询操作。
+
+
 #### 3.6.2 `LunStateService` 新增成员与契约（`src/PlotExpansion/LunStateService.cs`）
 
+- 构造：`LunStateService(..., TestModeGate testModeGate)`（新增必填参数，null 抛 `ArgumentNullException`）。
 - 常量：`PreResetSnapshotKey="lun_state_v1_pre_reset_snapshot"`、`PreResetSnapshotPrefix="M1C_PRE_RESET_SNAPSHOT_V1"`。
+- 门禁方法（R5 新增）：`TryEnableTestMode(SaveSessionToken token, out string error)`（活动/当前有效令牌/Loaded 或 BadLocked 下绑定当前 store/runID/slotId/令牌引用与代次；失败不改原状态）、`DisableTestMode()`（幂等，返回是否原本启用，不改状态/令牌/存储）、`IsTestModeEnabled(SaveSessionToken token)`（只读查询，要求 `token == guard.Current` 且 `testModeGate.TryAuthorize` 通过）。`OnGameLoadedNormal`/`OnNewGameStarted`/`TryForceReset` 成功换发令牌/`Shutdown` 调用 `DisableTestModeOnSessionChange` / `Disable` 关闭门禁并记 warning。
 - `enum LunRawTextPresence { Unknown=0, KeyAbsent=1, ValueNull=2, ValueString=3 }`；只读属性 `RawTextPresence` 在构造、`OnGameLoadedNormal`、`OnNewGameStarted`、`TrySave`、`TryForceReset`、`Shutdown` 全路径维护：
   - 构造/重置读取前/`Shutdown`/外层 catch → `Unknown`；`Has` 抛异常或 `Get` 抛异常 → `Unknown`（`RawText=null`，不得当作键不存在/值 null）；`Has=false` → `KeyAbsent`；`Get` 成功返回 null → `ValueNull`；`Get` 成功返回具体字符串（含空串）→ `ValueString`；`OnNewGameStarted` 正常/异常 → `Unknown`；`TrySave`/`TryForceReset` 成功 → `ValueString`；`BadLocked` 保留原文时 `ValueString`（或 `Unknown`/`ValueNull` 按确认结果）。
 - `TryForceReset(SaveSessionToken token, out string replacedRawText, out string error)`（受控强制重置，调试/测试用途）：
-  - 入口前置与 `TrySave` 相同（`TryPrepareWriteAccess`：活跃 → store 非 null → 空 runID 过渡刷新令牌 → `guard.TryValidate`）；`NotLoaded`/未活动/`Shutdown` 后/过期令牌/旧 store/旧 runID/错误代次全部拒绝且无任何后端调用。
+- 入口前置与 `TrySave` 相同（`TryPrepareWriteAccess`：活跃 → store 非 null → 空 runID 过渡刷新令牌 → `guard.TryValidate`）；`NotLoaded`/未活动/`Shutdown` 后/过期令牌/旧 store/旧 runID/错误代次全部拒绝且无任何后端调用。**R5：入口前置通过后、任何读写前立即 `testModeGate.TryAuthorize(store, runId, slotId, token, out gateError)`；默认关闭/失效返回 false、错误含“测试模式门禁拒绝”+原因、`Set/Get/Has=0`、字段/令牌不变。**
   - 仅允许 `Loaded` 与 `BadLocked`；校验 presence 与 `RawText` 一致、`Loaded` 必有 state、`BadLocked` 必无 state（不变量异常 fail-closed 拒绝）。
   - 默认目标：`LunStateCodec.TrySerialize(new LunState())` 后 `TryDeserialize` 生成**独立提交对象**。
   - 内存状态段（R2 正式采纳）：`Loaded` 时 `LunStateCodec.TrySerialize(state)`，失败立即拒绝（发生在任何存储调用之前）；`BadLocked` 记 `not_applicable`。
   - 原始存储内容确认（R1）：已确认三态直接映射 `absent`/`value_null`/`value_string`；`Unknown` 必须先只读重试 `backend.Has`/`backend.Get`（异常即拒绝，保留锁定/原文信息/`LoadError`/`Dirty`/令牌，不写状态键；重试仅局部证据，成功也只在整次重置成功后才统一更新字段）。
   - 快照（强制前置）：写入 `PreResetSnapshotKey` 后 `Get` 读回逐字符比对，失败即拒绝（不写状态键）；payload 固定前缀信封（`
 ` 分隔、原文/内存 JSON UTF-8 Base64），字段：`capturedUtc`（UTC ISO-8601）、`statusBefore`、`dirtyBefore`、`slotId`、`runId`、`tokenGeneration`、`storagePresence`、`storageRawLength`、`storageRawBase64`、`memoryStatePresence`、`memoryStateLength`、`memoryStateBase64`。日志含 `[存储原文段]` 与 `[内存状态段]`、原文/内存 JSON 全文与长度、元数据及快照校验结果。
-  - 写前再次校验令牌/身份；写状态键默认 JSON（异常不改字段/令牌，快照保留作证据）；成功才 `guard.BeginSession` 换发新令牌并设置 `Status=Loaded`、`RawText=defaultJson`、`RawTextPresence=ValueString`、`Dirty=false`、`LoadError=null`；`replacedRawText` 为 `value_string` 原文字符串（空串保留），否则 null。
+- 写前再次校验令牌/身份；写状态键默认 JSON（异常不改字段/令牌，快照保留作证据）；成功才 `guard.BeginSession` 换发新令牌、**关闭测试模式门禁（`testModeGate.Disable()`，日志注明自动关闭）**并设置 `Status=Loaded`、`RawText=defaultJson`、`RawTextPresence=ValueString`、`Dirty=false`、`LoadError=null`；`replacedRawText` 为 `value_string` 原文字符串（空串保留），否则 null。
   - 失败不变量：任一失败/异常时内部 `state`/`Status`/`RawText`/`RawTextPresence`/`LoadError`/`Dirty`/当前令牌保持调用前值；不抛异常。成功只表示写入当前存档对象内存 `modData`（快照另读回校验），待游戏保存流程落盘（未验证磁盘持久化）。
 
 #### 3.6.3 `DebugPanel.cs` M1 面板（`src/PlotExpansion/DebugPanel.cs`，依赖游戏 `ModHelper`）
 
 - 面板 id `m1`、标题 `Plot Expansion · M1`、分类 `状态/修改/存档/测试`；`Register()` 仅在 `ModHelper.AddDebugPanel` 返回 true 后注册按钮（返回 false 只记 warning 且不注册任何按钮）；`Unregister()` 取消确认并 `RemoveDebugFunctions`。`DebugPanel(string modId, ModLog log, LunStateService service, RawTestWriter rawWriter)`（`RawTestWriter` 委托由 `Main.TryWriteRawForTest` 提供）。
-- 按钮（共 19 个）：状态——打印模组信息（tall）、打印当前日期、打印服务状态与完整状态（tall；服务字段 + `TryCopyState` 全部字段与派生值）；修改——好感 ±10、成瘾 ±1、越界 +0.5/-1、切换白线/灰线、推进一个晋升机会（`TryCopyState` 判定可推进机会；`TryMutate` 内 `locked→open` 或 `CompleteOpportunity`，失败抛异常回滚）；存档——保存状态（固定“写入当前存档对象内存 modData、待游戏保存流程落盘、未验证磁盘持久化”口径）、从当前存档对象内存重新读取（不重读磁盘；`Dirty=false` 直接调无参 `OnGameLoadedNormal()`；`Dirty=true` 同按钮限时两次点击确认，第二次经令牌绑定+`IsDirty==true && Status==Loaded` 复核；超时后本次点击按新的第一次点击重新武装）、打印存储原文与长度（按 `RawTextPresence` 四态分述，空串标长度 0）、强制重置本模组数据（tall；两次点击确认、`Loaded`/`BadLocked` 允许）；测试——写一条测试日志、运行规则自检（30 项纯函数断言，首行注明 M1-A rev2 口径不含 D-61/真实 ID）、旧会话令牌写入测试（`Dirty=true` 拒绝；`Dirty=false` 时旧令牌 `TryMutate`/`TrySave` 均拒并输出 PASS/FAIL）、注入坏档并重新读取（tall；固定载荷 `{"schema":1,"favor":-1}`、两次点击确认、仅 `Loaded` 允许、`Dirty=true` 警告覆盖未保存修改、写后立即调无参 `OnGameLoadedNormal()` 并验证 `BadLocked`/原文一致）。
-- 所有按钮经 `Wrap` try/catch（异常记 `Error` 并取消确认）、每次点击重读 `CurrentToken` 并经 `F9EntryToken` 入口校验；点击其他按钮取消旧武装；三个两击动作（强制重置/Dirty 重读/坏档注入）各自独立武装共用同一 `F9ConfirmState`；面板不直接访问后端或 `PlayerStore.modData`。
+- 按钮（共 21 个）：状态——打印模组信息（tall）、打印当前日期、打印服务状态与完整状态（tall；服务字段含 `IsTestModeEnabled(token)`、`TryCopyState` 全部字段与派生值）；修改——好感 ±10、成瘾 ±1、越界 +0.5/-1、切换白线/灰线、推进一个晋升机会；存档——保存状态（固定“写入当前存档对象内存 modData、待游戏保存流程落盘、未验证磁盘持久化”口径）、从当前存档对象内存重新读取（不重读磁盘；`Dirty=false` 直接调无参 `OnGameLoadedNormal()`；`Dirty=true` 同按钮限时两次点击确认）、打印存储原文与长度（按 `RawTextPresence` 四态分述）、**强制重置本模组数据（需先启用测试模式；tall；武装前与执行前检查 `IsTestModeEnabled`，默认拒绝）**；测试——写一条测试日志、运行规则自检（30 项纯函数断言，首行注明 M1-A rev2 口径不含 D-61/真实 ID）、旧会话令牌写入测试、**启用测试模式（仅测试副本，默认关闭；两击确认，`F9ConfirmAction.EnableTestMode` + `TryEnableTestMode`）**、**关闭测试模式（立即生效，`DisableTestMode`）**、**注入坏档并重新读取（仅测试副本，需先启用测试模式；tall；武装前/执行前检查门禁 + 固定载荷 `{"schema":1,"favor":-1}` + 两击确认 + 写后立即无参 `OnGameLoadedNormal()` 并验证 `BadLocked`/原文一致，重新读取后门禁自动关闭）**。
+- 所有按钮经 `Wrap` try/catch（异常记 `Error` 并取消确认）、每次点击重读 `CurrentToken` 并经 `F9EntryToken` 入口校验；点击其他按钮取消旧武装；四个两击动作（强制重置/Dirty 重读/坏档注入/启用测试模式）各自独立武装共用同一 `F9ConfirmState`；面板不直接访问后端、`TestModeGate` 或 `PlayerStore.modData`（仅通过服务门禁方法）。
 
 #### 3.6.4 `Main.cs` 接线（`src/PlotExpansion/Main.cs`）
 
-- `OnEnable`：先 `EnsureStateService()`，再 `new DebugPanel(ModId, Log, stateService, TryWriteRawForTest)` → `Register()`（成功记 `OnEnable：F9 调试面板已注册（Special → Plot Expansion · M1）。`），最后 `SubscribeLifecycleHooks()`（仍仅 `OnGameLoadedNormal`/`OnNewGameStarted`；不订阅夜切钩子、无自动保存）。
-- `TryWriteRawForTest(string raw, out string error)`：`PlayerStore.HasInstance` 门控 → 经同一 `ModHelperSaveBackend.Set(ns, StateKey, raw)` 写固定非法载荷并 warning；不修改服务状态；仅测试注入使用。
-- `OnDisable`：`Shutdown()` → 退订两钩子 → 清空服务/后端引用 → `DestroyPanel`/`Unregister()` → 日志；不写存储。
+- `OnEnable`：先 `EnsureStateService()`（创建 `ModHelperSaveBackend` + 默认关闭 `TestModeGate` + `LunStateService`，门禁为构造必填依赖并记录默认关闭日志），再 `new DebugPanel(ModId, Log, stateService, TryWriteRawForTest)` → `Register()`（成功记 `OnEnable：F9 调试面板已注册（Special → Plot Expansion · M1）。`），最后 `SubscribeLifecycleHooks()`（仍仅 `OnGameLoadedNormal`/`OnNewGameStarted`；不订阅夜切钩子、无自动保存）。
+- `TryWriteRawForTest(string raw, out string error)`（R5 独立复核）：服务/门禁存在且 `IsActive` → `PlayerStore.HasInstance` → 后端可用 → `store=PlayerStore.Instance` 与 `token=stateService.CurrentToken` 均非 null → `testModeGate.TryAuthorizeTestWrite(store, GetRunId(store), GetSlotId(store), token, raw, out gateError)`（门禁默认关闭/失效、载荷非唯一固定载荷均拒绝）→ `Status==Loaded`；任一失败直接拒绝并 warning、**不调用后端 `Set`**；全部通过才以同一 `ModHelperSaveBackend.Set(ns, StateKey, TestModeGate.ApprovedBadPayload)` 写常量并 warning；不修改服务状态；仅测试注入使用。
+- `OnDisable`：`Shutdown()`（含关闭测试模式门禁）→ 退订两钩子 → 清空服务/后端/门禁引用 → `Unregister()` → 日志；不写存储。
 
 #### 3.6.5 M1-C-1 构建/测试证据与限制
 
-- 构建：MOD 工程与测试工程均 **0 警告 0 错误**（原始输出 `tests/reports/m1-c/build-mod.txt`、`build-tests.txt`）；MOD 用 `-p:SkipModInstall=true` 未部署。
-- 离线测试：**PASS 1120 / FAIL 0**、退出码 0（`tests/reports/m1-c/test-output.txt`）：原 920 保留（401 + A 286 + G 102 + S 131）；新增第 23 组 `TestServiceForceReset` S-70–S-89 **140 条**、第 24 组 `TestPanelActionConfirmState` S-90–S-97 **30 条**、第 25 组 `TestDirtyRereadMemorySemantics` S-100–S-105 **30 条**，共 200 条。`FakeSaveBackend` 扩展了按 key 注入 `Has/Get/Set` 异常、`GetOverrides` 读回覆盖、`Calls`/`SetHistory` 调用记录、`PokeMemory`。
+- 构建：MOD 工程与测试工程均 **0 警告 0 错误**（原始输出 `tests/reports/m1-c/build-mod.txt`、`build-tests.txt`）；MOD 用 `-p:SkipModInstall=true` 未部署；构建产物 DLL 107,008 字节 SHA256 `a7b8844115f27b2e93eebbb4120a0c8da33dafddead898e4f3536ee52d6c46b3`。
+- 离线测试：**PASS 1161 / FAIL 0**、退出码 0（`tests/reports/m1-c/test-output.txt`）：原 1120 全部保留（920 + 第 23 组 140 + 第 24 组 30 + 第 25 组 30）；R5 新增第 26 组 `TestTestModeGate` S-110–S-121 **41 条**（默认关闭拒绝、显式启用、身份/令牌/会话变化拒绝并自动关闭、固定载荷唯一性、服务启用/重置/重读/新游戏/Shutdown 自动关闭、拒绝零后端调用、构造 null 门禁 fail-closed）。S-70–S-89 共 37 处通过 `EnableTestModeForFixture` 显式启用门禁（夹具准备，未改断言）。
 - 兼容性说明：原 920 条中仅 **S-06** 因 M1-C-1 经批准新增唯一受控入口 `TryForceReset`，由“无公开 Reset/Clear/Force/Delete/Overwrite 入口”更新为“唯一 reset/force 类公开入口为 `TryForceReset(SaveSessionToken, out string replacedRawText, out string error)` 且签名精确、无其他重置类入口”（未删除、未弱化防护意图）；其余 919 条未改。
-- 已知限制：`DebugPanel` 依赖游戏 `ModHelper`/`StoreStation`/`PlayerStore`，离线测试工程不链接该文件，面板交互仅编译检查 + 纯状态机/服务语义覆盖，真实 F9 交互待 M1-C-2；S-73 的 `Status=NotLoaded` 防御分支与 S-89 的内存序列化失败分支由测试程序反射注入覆盖（不暴露生产接口）；`Has/Get` 读取异常与成功读到 null 的 `BadLocked` 仅离线 Fake 覆盖；**未部署、未启动游戏、未接触真实存档、未订阅 `OnHandlingNightlyServicesLate`、未实现自动保存**。
+- 已知限制：`DebugPanel` / `Main` 依赖游戏 `ModHelper`/`StoreStation`/`PlayerStore`，离线测试工程不链接，面板交互（含启用/关闭测试模式、默认拒绝与自动关闭）与 `Main.TryWriteRawForTest` 独立复核仅编译检查 + 纯类/服务语义覆盖，真实 F9 交互待 M1-C-2；S-73 的 `Status=NotLoaded` 防御分支与 S-89 的内存序列化失败分支由测试程序反射注入覆盖（不暴露生产接口）；`Has/Get` 读取异常与成功读到 null 的 `BadLocked` 仅离线 Fake 覆盖；**未部署、未启动游戏、未接触真实存档、未订阅 `OnHandlingNightlyServicesLate`、未实现自动保存**。
 
 ## 4. 数值表
 
@@ -408,8 +422,8 @@ tests/
 
 | 路径 | 职责 | 状态 | 备注 |
 |---|---|---|---|
-| `src/PlotExpansion/Main.cs` | `IMod` 入口：日志、F9 面板注册/注销、M1-B 状态服务与适配器、2 个生命周期钩子订阅/退订、M1-C-1 受控测试写入委托 `TryWriteRawForTest` | 已更新（M0 + M1-B-3 + M1-C-1；M1-C-1 小D报告完成并提交 `5e102d0`，待审查/验收；未实机） | `OnEnable` 先 `EnsureStateService()` 再创建/注册 `DebugPanel(ModId, Log, stateService, TryWriteRawForTest)`，成功日志 `F9 调试面板已注册（Special → Plot Expansion · M1）`；仅订阅 `OnGameLoadedNormal`/`OnNewGameStarted`；`OnDisable` 先 `Shutdown` 再退订、最后卸载面板；`TryWriteRawForTest` 经 `PlayerStore.HasInstance` 门控 + 同一 `ModHelperSaveBackend` 写固定载荷；无夜切/自动保存/剧情逻辑 |
-| `src/PlotExpansion/DebugPanel.cs` | M1 F9 面板（四分类：状态/修改/存档/测试，19 按钮、两击确认、Dirty 重读确认、日志与异常捕获） | 已重写（M1-C-1 `5e102d0`；小D报告完成并提交，待审查/验收；未实机） | 面板 id `m1`、标题 `Plot Expansion · M1`；注册失败不注册按钮；所有按钮入口校验/异常捕获；`Dirty=false` 重读直接执行、`Dirty=true` 限时两次点击确认；强制重置/坏档注入两击确认；依赖 `ModHelper` 无法离线实例化（仅编译/纯状态机覆盖） |
+| `src/PlotExpansion/Main.cs` | `IMod` 入口：日志、F9 面板注册/注销、M1-B 状态服务与适配器、2 个生命周期钩子订阅/退订、R5 默认关闭测试模式门禁、受控测试写入委托 `TryWriteRawForTest` | 已更新（M0 + M1-B-3 + M1-C-1 `5e102d0` + R5/R6 修订 `4774775`；小D报告完成并提交，待复审/验收；未实机） | `OnEnable` 先 `EnsureStateService()`（后端 + 默认关闭 `TestModeGate` + 服务）再创建/注册 `DebugPanel(ModId, Log, stateService, TryWriteRawForTest)`，仅订阅 `OnGameLoadedNormal`/`OnNewGameStarted`；`OnDisable` 先 `Shutdown`（含关闭门禁）再退订、最后卸载面板；`TryWriteRawForTest` 独立复核活动/存档对象/当前令牌/门禁/固定载荷/`Loaded` 后写常量；无夜切/自动保存/剧情逻辑 |
+| `src/PlotExpansion/DebugPanel.cs` | M1 F9 面板（四分类：状态/修改/存档/测试，**21 按钮**，含启用/关闭测试模式；两击确认、`Dirty` 重读确认、门禁检查、日志与异常捕获） | 已重写（M1-C-1 `5e102d0` + R5 修订 `4774775`；小D报告完成并提交，待复审/验收；未实机） | 面板 id `m1`、标题 `Plot Expansion · M1`；注册失败不注册按钮；所有按钮入口校验/异常捕获；`Dirty=false` 重读直接执行、`Dirty=true` 限时两次点击确认；“启用测试模式（两击确认）/关闭测试模式（立即生效）”；强制重置/坏档注入武装前与执行前检查 `IsTestModeEnabled`（默认拒绝）；依赖 `ModHelper` 无法离线实例化 |
 | `src/PlotExpansion/Core/LunState.cs` | `LunState` 及子对象的纯数据模型 | 已完成（M1-B-1，创作者验收通过；未实机） | 新增顶层 `LowPotencyFeedbackPending` 与全部 `[JsonProperty]`；仅修两处旧注释；常量/逻辑同 M1-A rev2 |
 | `src/PlotExpansion/Core/LunRules.cs` | 纯函数规则层（成瘾 / 越界 / tick / 好感 / 服务 / 晋升） | 已完成（M1-A rev2，已审查+验收；未实机） | 635 行；`MaxAddictionGainPerVisit=3`、无 D-61 每周 +2 夹取、治疗常量 `item_*` 为旧写法；未接入 `Main.cs` |
 | `src/PlotExpansion/PlotExpansion.csproj` | MOD 工程配置与构建后自动安装 | 已完成（M0 + M1-B-1 依赖引用） | netstandard2.1；引用 3 个游戏 DLL + `Newtonsoft.Json.dll`（均 `Private=false`，不打包）；`InstallMod`；`SkipModInstall` 开关 |
@@ -417,11 +431,12 @@ tests/
 | `src/PlotExpansion/local.props.example` | 本机 `GameDir` 配置模板 | 完成 | `local.props` 不入库（`.gitignore`） |
 | `src/PlotExpansion/README.md` | 工程说明 / 构建 / 进游戏验证 / 测试纪律 | 进行中 | 已更新为 M0 工程骨架 + M1-A rev2 规则内核（未接入、未实机）；旧“仅 M0”冲突已消解 |
 | `src/.gitkeep` | 占位 | 完成 | — |
-| `tests/PlotExpansion.Tests/Program.cs` | 离线单元测试（规则 + JSON 编解码 + 会话守卫 + 状态服务 + M1-C-1 强制重置/确认状态机/Dirty 重读语义） | 已更新（M1-C-1 `5e102d0`；小D报告完成并提交，待审查/验收；未实机） | 4624 行；**1120 条**（原 920 保留：401 + A 286 + G 102 + S 131；新增第 23 组 140 + 第 24 组 30 + 第 25 组 30 = 200）；`FakeSaveBackend` 扩展按 key 失败注入/读回覆盖/调用/写入历史；仅 S-06 适配唯一受控 `TryForceReset` 入口；**未覆盖 D-61 结算 / 购买检测 / M4 反馈业务 / 真实 F9 面板** |
-| `tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj` | 测试工程 | 已更新（M1-C-1 新增 `PanelActionConfirm.cs` 链接） | net10.0；链接 `LunState.cs`、`LunRules.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`PanelActionConfirm.cs`、`LunStateService.cs`；引用游戏 `Newtonsoft.Json.dll`（`Private=true` 仅复制到被忽略的测试 bin） |
-| `tests/reports/m1-c/report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt` | M1-C-1 报告与原始构建/测试输出 | 完成（小D报告；待审查/验收；未实机） | `5e102d0`；编译 0 警告 0 错误；离线 **1120 PASS / FAIL 0**（原 920 + 新增 200）；`test-output.txt` 1333 行 |
+| `tests/PlotExpansion.Tests/Program.cs` | 离线单元测试（规则 + JSON 编解码 + 会话守卫 + 状态服务 + M1-C-1 强制重置/确认状态机/Dirty 重读语义 + R5 测试模式门禁） | 已更新（M1-C-1 `5e102d0` + R5 修订 `4774775`；小D报告完成并提交，待复审/验收；未实机） | 约 5000 行；**1161 条**（原 920 保留：401 + A 286 + G 102 + S 131；第 23 组 140 + 第 24 组 30 + 第 25 组 30 + R5 第 26 组 41）；`ServiceContext` 注入 `TestModeGate`；S-70–S-89 共 37 处夹具显式启用门禁；S-06 适配唯一受控 `TryForceReset`；**未覆盖 D-61 结算 / 购买检测 / M4 反馈业务 / 真实 F9 面板** |
+| `tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj` | 测试工程 | 已更新（M1-C-1 链接 `PanelActionConfirm.cs` + R5 链接 `TestModeGate.cs`） | net10.0；链接 `LunState.cs`、`LunRules.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`PanelActionConfirm.cs`、`TestModeGate.cs`、`LunStateService.cs`；引用游戏 `Newtonsoft.Json.dll`（`Private=true` 仅复制到被忽略的测试 bin） |
+| `tests/reports/m1-c/report.md`、`build-mod.txt`、`build-tests.txt`、`test-output.txt` | M1-C-1 修订报告与原始构建/测试输出 | 完成（小D报告；第一轮审查暂不通过已修订，待复审/验收；未实机） | `5e102d0` + `4774775`；编译 0 警告 0 错误；离线 **1161 PASS / FAIL 0**（原 1120 保留 + 第 26 组 41）；`test-output.txt` 1376 行 |
 | `tests/reports/m1-a-rev2/report.md` | M1-A rev2 批次报告（行为、编译、测试、风险） | 完成（ChatGPT 审查通过、创作者验收通过；未实机） | 2026-12-25 验收；`0b6ad2c`；报告原文不改 |
-| `src/PlotExpansion/Core/PanelActionConfirm.cs` | M1-C-1 纯确认状态机与入口令牌解析 helper（无游戏依赖） | 新增（`5e102d0`；小D报告完成并提交；待审查/验收；未实机） | `F9ConfirmAction`、`F9EntryToken`（`TryResolveEntryToken`）、`F9ConfirmState`（15 秒窗口、绑定令牌引用/代次/runID/slot/store 引用、`TryArm/TryConfirm/Cancel`、一次性消费、只读绑定属性）；不触碰服务或存储 |
+| `src/PlotExpansion/Core/PanelActionConfirm.cs` | M1-C-1 纯确认状态机与入口令牌解析 helper（无游戏依赖） | 新增（`5e102d0`；R5 修订 `4774775` 新增 `F9ConfirmAction.EnableTestMode`；第一轮审查暂不通过已修订，小D报告完成并提交，待复审/验收；未实机） | `F9ConfirmAction`、`F9EntryToken`（`TryResolveEntryToken`）、`F9ConfirmState`（15 秒窗口、绑定令牌引用/代次/runID/slot/store 引用、`TryArm/TryConfirm/Cancel`、一次性消费、只读绑定属性）；不触碰服务或存储 |
+| `src/PlotExpansion/Core/TestModeGate.cs` | R5 测试模式门禁（纯 C#，无游戏依赖） | 新增（`4774775`；小D报告完成并提交；待复审/验收；未实机） | 默认关闭、仅内存不持久化；`ApprovedBadPayload={"schema":1,"favor":-1}`、`IsApprovedPayload`、`TryEnable`（绑定 store 引用/runID/slotId/令牌引用与代次）、`TryAuthorize`（不一致自动关闭）、`TryAuthorizeTestWrite`（先门禁后固定载荷）、`Disable` |
 | `tests/reports/m1-a-rev2/build-mod.txt`、`build-tests.txt` | 原始编译输出 | 完成 | 各 9 行；0 警告 0 错误 |
 | `tests/reports/m1-a-rev2/test-output.txt` | 离线测试原始输出 | 完成 | 430 行；PASS 401 / FAIL 0 |
 | `tests/reports/m1-a/report.md` 等 4 个文件 | M1-A 初版旧规则报告 | 完成（历史） | 顶注已说明被 `m1-a-rev2` 取代；不回改 |
@@ -440,14 +455,14 @@ tests/
 | `docs/plans/m1-implementation-plan.md` | M1 三批（A/B/C）实施计划（193 行） | 进行中 | 顶部状态已同步验收；文末 §五已加 2026-12-25 历史注记（旧规则仅作历史） |
 | `docs/plans/m1-addiction-tick-revision-plan.md` | M1-A rev2 最小改动方案（147 行） | 完成（已批准、已实施记录） | 顶部有 D-61 历史注记；正文旧 `item_*` / +3 为当时记录，不回改 |
 | `docs/project-plan.md` | 项目目标、优先级、阶段路线图（162 行） | 进行中 | 顶部更新 2026-12-25；§1 现状表已同步 M0 完成 + M1-A rev2 验收通过 |
-| `docs/PROJECT-HANDOFF.md` | **项目权威交接文档**（11 章 + 附录 A/B） | 进行中 | 最后更新 2026-12-26；已同步 M1-C-1 提交（`5e102d0`，小D报告完成并提交，待审查/验收，未部署/未实机）、M1-C 方案 rev4（D-C-3～D-C-8 与 R2）、前序 M1-A rev2 与 M1-B 审查+验收通过、D-61/购买检测规则未进代码、未确认构想；与本文件互链 |
+| `docs/PROJECT-HANDOFF.md` | **项目权威交接文档**（11 章 + 附录 A/B） | 进行中 | 最后更新 2026-12-26；已同步 M1-C-1 修订 `4774775`（第一轮审查暂不通过 R5/R6，修订待复审/验收，未部署/未实机）、M1-C 方案 rev4（D-C-1～D-C-8 决定、R2 采纳、R5 门禁）、前序 M1-A rev2 与 M1-B 审查+验收通过、D-61/购买检测规则未进代码、未确认构想；与本文件互链 |
 | `docs/HANDOFF-小D.md` | **小D技术工作交接文档**（本文件） | 进行中 | 代码结构、提交历史、测试证据、技术调查、待办、未确认构想标记、冲突清单、新窗口启动清单 |
 | `README.md`（仓库根） | 项目首页与快速入口 | 进行中 | 首屏状态已同步 M1-A rev2 审查+验收通过；已加入两份交接文档入口 |
 | `CHANGELOG.md` | 更新日志（270 行） | 进行中 | 最新两条 2026-12-25：购买/检测规则、D-61；均注明“代码未修改” |
 | `.gitignore` | 排除构建产物、本机配置、反编译转储等 | 完成 | 排除了 `bin/`、`obj/`、`local.props`、`*.dll`、`probe/`、`*.il` 等 |
 | `src/PlotExpansion/Core/LunStateCodec.cs` | M1-B-1 JSON 编解码与严格校验 | 已完成（创作者验收通过） | `1cfa80d`；M1-B-1 报告 `tests/reports/m1-b-1/`；未实机验证 |
 | `src/PlotExpansion/Core/SaveSessionGuard.cs` | M1-B-2 会话令牌 / 防串档 | 已完成编码，创作者验收通过 | `15056b7`；M1-B-2 报告 `tests/reports/m1-b-2/`；未实机验证 |
-| `src/PlotExpansion/LunStateService.cs` | 存档服务：读档/坏档锁定/事务式 `TryMutate`/`TrySave`/`TryCopyState`/`Shutdown` + **M1-C-1 只读 `RawTextPresence`、`TryForceReset`、`PreResetSnapshotKey`/`PreResetSnapshotPrefix`** | M1-B-3 已通过审查+验收（`fe04d4f`）；**M1-C-1 扩展已提交 `5e102d0`，小D报告完成并提交；待审查/验收；未实机** | 1278 行；`TryForceReset` 仅 `Loaded`/`BadLocked`；三态确认+`Unknown` 只读重试；双段快照写入+读回逐字符校验；内存状态序列化失败拒绝；成功换发新令牌；失败不变量；仍未暴露公开 `LunState` 状态属性/字段 |
+| `src/PlotExpansion/LunStateService.cs` | 存档服务：读档/坏档锁定/事务式 `TryMutate`/`TrySave`/`TryCopyState`/`Shutdown` + **M1-C-1 只读 `RawTextPresence`、`TryForceReset`、`PreResetSnapshotKey`/`PreResetSnapshotPrefix`、R5 门禁方法** | M1-B-3 已通过审查+验收（`fe04d4f`）；**M1-C-1 初版 `5e102d0` + 修订 `4774775` 小D报告完成并提交；待 ChatGPT 复审与创作者验收；未实机** | 约 1360 行；构造强制注入 `TestModeGate`（null 抛异常）；`TryForceReset` 仅 `Loaded`/`BadLocked`、写前 `TryAuthorize`（默认关闭/失效拒绝零后端调用）；三态确认+`Unknown` 重试；双段快照写入+读回逐字符校验；内存状态序列化失败拒绝；成功换发新令牌并关闭门禁；`TryEnableTestMode/DisableTestMode/IsTestModeEnabled`；仍未暴露公开 `LunState` 状态属性/字段 |
 
 ---
 
@@ -645,7 +660,7 @@ tests/
 
 ## 10. 未完成事项 & 下一步优先级
 
-### 10.1 M1-B 已完成记录与后续边界（M1-B-1/2/3 已通过 ChatGPT 审查与创作者验收但未实机；M1-C-1 已提交 `5e102d0` 待审查/验收、未部署、未实机；M1-C-2 尚未获授权）
+### 10.1 M1-B 已完成记录与后续边界（M1-B-1/2/3 已通过 ChatGPT 审查与创作者验收但未实机；M1-C-1 初版 `5e102d0` 第一轮审查暂不通过（R5/R6），修订 `4774775` 待复审/验收、未部署、未实机；M1-C-2 尚未获授权）
 
 M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2。具体范围与边界：
 
@@ -672,6 +687,7 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 > **2026-12-26（M1-C 准备，仅文档）**：小D已提交 [`docs/plans/m1-c-implementation-plan.md`](plans/m1-c-implementation-plan.md)（M1-C 实施前技术调查与详细实施方案，**仅文档、待 ChatGPT 审查与创作者批准；M1-C 尚未开始、未获编码/部署/实机批准**）。要点：F9 仅支持无参 `Action` 按钮/静态文字/最多 6 自定义分类、模组面板挂 Special 列、`RemoveDebugFunctions` 一并清面板；当前 M1-B 仅订阅 `OnGameLoadedNormal`/`OnNewGameStarted`，无夜切钩子/自动保存/重置入口；`TrySave` 仅写内存 `modData`；`OnHandlingNightlyServicesLate` 只在结束一天时 `EndNight()` 内、`BeginDay()` 的 `dayCounter++` 之前触发，随后正常分支 `SaveGame()`、game over 分支不保存（静态推断待实机，建议 M1-C 首批不启用自动保存、另列可选 M1-C-3）；方案含 F9 四类按钮、受控 `TryForceReset`、两击确认、备份/还原/SHA256 测试流程、分批 M1-C-1～M1-C-4 与验收、场景 T-C-01～T-C-23、8 项待创作者决定（D-C-1～D-C-8）。**未改任何 `.cs`/测试/工程配置/游戏文件，未编译/部署/启动游戏/接触存档。**（该记录中的建议已由同日 rev2 记录的三项创作者决定更新，见下；以 rev2 段为准）
 > **2026-12-26 同日 rev2（记录创作者三项决定并修订 M1-C 方案，仅文档）**：创作者正式确定：**D-C-1：B**——先对 `OnHandlingNightlyServicesLate` 做只读日志探查，暂不实现自动保存；探查结束后另行提交结果，由创作者决定是否加入自动保存。**D-C-2：B**——`Loaded` 和 `BadLocked` 两种状态均允许强制重置，重置目标为默认状态 JSON。**Dirty 状态下重新读取：B**——允许重新读取，但必须经过同一按钮限时连续两次点击确认，明确放弃未保存修改。方案 rev2 已更新 `docs/plans/m1-c-implementation-plan.md`：新增 M1-C-3 只读探查设计（§3.8：只记触发时间/日期/服务状态/Dirty/生命周期，不调用 `TrySave`、不写 `modData`、不改原版保存流程、无自动保存；探查结束交独立报告，由创作者决定；**仅设计获准，不批准现在订阅钩子/编码**）；`TryForceReset` 修订（§3.3：`Loaded`/`BadLocked` 均可、默认 JSON 目标、重置前强制快照且快照记录失败即拒绝重置、日志含 UTC 时间/原状态/存档身份/原文/结果、成功后换发新令牌、`Dirty=false` 内存提交语义、失败不变量）；Dirty 重读（§3.4：仅读内存 `modData` 不读磁盘；`Dirty=false` 直接读取；`Dirty=true` 首次仅确认并警告放弃未保存修改，限时内同按钮二次点击且令牌/存档对象/runID 复核通过才执行；超时/其他按钮/令牌失效/换档/新游戏/重新加载/Shutdown 取消且不改状态/Dirty/存储）；风险 R-16–R-22、分批 M1-C-1~M1-C-4、离线 S-70–S-105、实机 T-C-01～T-C-34、待定 D-C-3～D-C-8 均已同步。**本轮纯文档：未改 `.cs`/测试/工程配置/游戏文件；未编译/测试/部署/启动游戏/接触存档；M1-C 尚未开始、未获编码/部署/实机批准；未订阅夜切钩子、未实现自动保存**；待 ChatGPT 审查与创作者批准。
 > **2026-12-26 同日 rev3（按对 rev2 的审查意见 R1–R4 修订 M1-C 方案，仅文档）**：R1 修复 `BadLocked` 原始 JSON 未必可用问题——`Has/Get` 抛异常导致 `BadLocked` 须先只读重试读取当前状态键，成功确认键不存在或成功取得原值（含成功读到 `null`）才继续快照/重置，重试仍失败拒绝并保持 `BadLocked`/`RawText`/`RawTextPresence`/`LoadError`/`Dirty`/令牌不变、不写状态键；快照 payload 区分键不存在/值 null/具体字符串三态；R2（小D技术建议，非创作者决定）`Loaded+Dirty=true` 重置前双段快照（存储原文段 + 内存状态序列化 JSON，分段标记；序列化失败拒绝）；R3 修正 S-105：`OnGameLoadedNormal()` 无参，分别测试无存档对象、`Shutdown` 后、F9 重读入口无有效令牌拒绝；R4 同步 §0、§2.4/§2.8–§2.10、§3.3/§3.7、§4、§5.1（S-70–S-89、S-90–S-97、S-100–S-105）、§5.3（T-C-23～T-C-28 等）、§6.2、风险 R-23–R-26 与文档状态；三项创作者决定原样不变。**本轮纯文档：未改 `.cs`/测试/工程配置/游戏文件；未编译/测试/部署/启动游戏/接触存档；M1-C 尚未开始、未获编码/部署/实机批准；未订阅夜切钩子、未实现自动保存**；待 ChatGPT 审查与创作者批准。
+> **2026-12-26 M1-C-1 实施、第一轮审查暂不通过与 R5/R6 修订**：创作者 2026-12-26 批准 M1-C-1 编码并裁定 D-C-3～D-C-8、正式采纳 R2。初版提交 `5e102d0`（新增 `Core/PanelActionConfirm.cs`、`RawTextPresence`/`TryForceReset`、M1 四分类面板、`Main` 测试写入委托、第 23–25 组 200 条；离线 1120 PASS / 0 FAIL）。ChatGPT 第一轮审查结论“暂不通过”：**R5** 破坏性 F9 操作缺真正测试模式门禁（默认拒绝；实际写入路径再次检查；`Main.TryWriteRawForTest` 独立检查；不得任意原始字符串写入；拒绝不调用后端 `Set`；新增离线测试；说明避免正式存档误启用与使用流程）；**R6** 方案文档状态未统一。修订提交 `4774775`：新增 `Core/TestModeGate.cs`（默认关闭、仅内存不持久化、显式启用、绑定当前 store/runID/slotId/令牌引用与代次、固定载荷唯一、自动失效）；`LunStateService` 构造注入门禁并新增 `TryEnableTestMode/DisableTestMode/IsTestModeEnabled`、`TryForceReset` 写前门禁复核（拒绝零后端调用，未改既有状态/R1/R2 语义）；`DebugPanel` 测试分类新增启用/关闭测试模式（共 21 按钮）并在强制重置/坏档注入武装前与执行前检查门禁；`Main.TryWriteRawForTest` 独立复核门禁+固定载荷；`PanelActionConfirm` 新增 `EnableTestMode`；测试链接 `TestModeGate.cs`、`ServiceContext` 注入门禁、37 处夹具显式启用（未改断言）、新增第 26 组 41 条（总 **1161 PASS / 0 FAIL**、两工程 0 警告 0 错误）；方案/交接/CHANGELOG 统一 rev4。未改 `LunRules.cs`/`LunState.cs`/`LunStateCodec.cs`/`SaveSessionGuard.cs`/`PlotExpansion.csproj`/`manifest.xml`/游戏文件/存档；未部署、未启动游戏、未订阅夜切钩子、未实现自动保存。**状态：小D报告完成并提交（修订）；第一轮审查暂不通过，修订待 ChatGPT 复审；创作者验收未；实机验证否；M1-C-2 尚未获部署/实机授权；M1-C-3 仅设计获准、执行须另行批准。**
 
 > **2026-12-25 晚（M1-B-1/2/3 实施 + M1-B-3 三轮审查修订）**：M1-B-1（`1cfa80d`，离线 687）、M1-B-2（`15056b7`，离线 789）已由创作者验收。M1-B-3 初版 `7611fc7`（`LunStateService` + `Main.cs` 接线，离线 899）经审查发现公开 `State` 属性可绕过事务式修改；修订 1 `d1a63bd` 删除该属性，正式状态仅私有字段，只读经 `TryCopyState` 独立副本、修改必须经 `TryMutate`，新增第 20 组 S-40–S-42 10 条（总 909）；二次修订 `74598d3` 修复 `TryMutate` 直接 `state = working` 的引用泄漏，改为校验通过后以已校验 JSON 重建独立提交对象再赋给正式状态，新增第 21 组 S-50–S-53 5 条（总 914）；三次修订 `fe04d4f` 增加 `TryMutate` 提交前会话/状态复核（active、原令牌有效、store 引用与 runID 不变、Loaded 非坏档、正式状态对象引用未被替换），拒绝委托内 `OnNewGameStarted`/`OnGameLoadedNormal`/`Shutdown`/嵌套 `TryMutate` 覆盖当前有效状态，新增第 22 组 S-60–S-65 6 条（总 920 PASS / 0 FAIL）。**2026-12-26：M1-B-3 最新 `fe04d4f` 通过 ChatGPT 代码审查并由创作者正式验收通过；M1-B 整体已完成代码实现、审查和创作者验收，尚未游戏实机验证；M1-C 尚未开始。未改业务规则/钩子设计/自动保存；未部署、未启动游戏、未接触存档；真实存档、生命周期钩子与磁盘持久化仍未实机验证（M1-C）。**
 >
@@ -682,8 +698,8 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 | 优先级 | 事项 | 状态 / 门禁 | 依据 / 下一步 |
 |---|---|---|---|
 | 已完成 | **M1-B：状态持久化、JSON 编解码、坏档保护、会话防串档骨架** | **已完成编码、ChatGPT 代码审查与创作者验收**（M1-B-1 `1cfa80d`、M1-B-2 `15056b7`、M1-B-3 最新 `fe04d4f`，2026-12-26 验收；离线 920 PASS / 0 FAIL，编译 0 警告 0 错误）；**尚未游戏实机验证** | `Core/LunStateCodec.cs`、`Core/SaveSessionGuard.cs`、`LunStateService.cs`、`Main.cs` 接线、`tests/reports/m1-b-1/`、`m1-b-2/`、`m1-b-3/`；`docs/PROJECT-HANDOFF.md` §5、§6 |
-| 已完成（待审查/验收） | **M1-C-1：F9 M1 四分类面板、受控 `TryForceReset` + 只读 `RawTextPresence`、纯确认状态机/入口令牌、`Dirty` 重读确认、`Main` 接线与受控测试写入委托** | **小D报告完成并提交**（代码 `5e102d0`；MOD 与测试工程 0 警告 0 错误；离线 1120 PASS / FAIL 0：原 920 保留 + 新增 200；报告 `tests/reports/m1-c/`）；**ChatGPT 代码审查：未（待审查）；创作者验收：未；游戏实机：否（未部署、未接触存档）** | `src/PlotExpansion/Core/PanelActionConfirm.cs`、`LunStateService.cs`、`DebugPanel.cs`、`Main.cs`、`tests/PlotExpansion.Tests/Program.cs`、`tests/reports/m1-c/`；`docs/PROJECT-HANDOFF.md` §5/§11；`docs/plans/m1-c-implementation-plan.md` rev4 |
-| **P0（下一步）** | **M1-C：M1-C-1 已提交待 ChatGPT 审查与创作者验收；M1-C-2 部署/`mod-scan`/独立测试存档实机验证（T-C-01～T-C-31）、更新 `tests/test-log.md`、M1 整体验收** | **M1-C-1：小D报告完成并提交（`5e102d0`），待审查/验收；M1-C-2 尚未开始、未获部署/实机授权**；M1-C-3 只读探查仅设计获准、执行须另行批准；M1-C-4 未开始 | `docs/plans/m1-c-implementation-plan.md` rev4（已记录 D-C-3～D-C-8 与 R2 正式采纳）；`docs/PROJECT-HANDOFF.md` §5/§7/§10.1；**完成 M1-C-1 后立即停止，不得自行进入 M1-C-2、部署、启动游戏或接触存档** |
+| 已完成（待复审/验收） | **M1-C-1：F9 M1 四分类 21 按钮面板（含测试模式门禁）、受控 `TryForceReset` + 只读 `RawTextPresence`、`Core/TestModeGate.cs` 默认关闭门禁与固定载荷、纯确认状态机/入口令牌、`Dirty` 重读确认、`Main` 接线与受控测试写入委托** | **第一轮审查暂不通过（R5/R6）已修订并提交 `4774775`**（MOD 与测试工程 0 警告 0 错误；离线 1161 PASS / FAIL 0：原 1120 保留 + 新增第 26 组 41；报告 `tests/reports/m1-c/`）；**ChatGPT 复审：未；创作者验收：未；游戏实机：否（未部署、未接触存档）** | `src/PlotExpansion/Core/TestModeGate.cs`、`Core/PanelActionConfirm.cs`、`LunStateService.cs`、`DebugPanel.cs`、`Main.cs`、`tests/PlotExpansion.Tests/Program.cs`、`tests/reports/m1-c/`；`docs/PROJECT-HANDOFF.md` §5/§11；`docs/plans/m1-c-implementation-plan.md` rev4 |
+| **P0（下一步）** | **M1-C：M1-C-1 修订 `4774775` 待 ChatGPT 复审与创作者验收；M1-C-2 部署/`mod-scan`/独立测试存档实机验证（T-C-01～T-C-31）、更新 `tests/test-log.md`、M1 整体验收** | **M1-C-1：小D报告完成并提交（修订 `4774775`），待复审/验收；M1-C-2 尚未开始、未获部署/实机授权**；M1-C-3 只读探查仅设计获准、执行须另行批准；M1-C-4 未开始 | `docs/plans/m1-c-implementation-plan.md` rev4（已记录 D-C-1～D-C-8、R2 正式采纳、R5/R6 修订）；`docs/PROJECT-HANDOFF.md` §5/§7/§10.1；**完成 M1-C-1 后立即停止，不得自行进入 M1-C-2、部署、启动游戏或接触存档** |
 | P2 | 修正 `LunRules.cs` 的 `item_*` 常量为真实裸 ID `black_injector` / `pink_alt_injector` 并补测试 | 未获准、未开始（文档已标 T-14） | “M4 前必须修正”（`docs/PROJECT-HANDOFF.md` §8 #5）；下一次 `.cs` 改动前需确认 |
 | P2 | D-61 规则层修订（结算正向增加每周最多 +2，并保留第三来源有效增加优先语义） | 未获准、未开始 | `docs/PROJECT-HANDOFF.md` §8 #12；与 M1-B 分开还是合并需确认 |
 | P2 | 2026-12-25 购买 / 检测 / 低药效 / 毒性死亡规则进入代码 | 未开始（属 M4 / M11） | 规格 Q-14–Q-16、F-17 / F-17A / F-17B / F-33、T-14–T-16；`lowPotencyFeedbackPending` 字段按 M1-B 纳入模型/编解码（仅数据），购买触发与下次来访反馈/清理属 M4 |
@@ -698,16 +714,16 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 
 | # | 风险 / 坑 | 当前情况 | 建议 / 应对 |
 |---|---|---|---|
-| 1 | **存档隔离与防串档**：换档 / 读档后旧会话延迟回调可能写入新档 | 设计已定（令牌 = 代次 + `runID` + `PlayerStore` 引用）；`SaveSessionGuard`（M1-B-2，已验收）与 `LunStateService`/`Main.cs`（M1-B-3，三次修订 `fe04d4f`，已审查+验收 2026-12-26）已实现并有离线断言；M1-C-1（`5e102d0`，待审查/验收）新增 F9 面板入口统一令牌校验、`Dirty` 重读确认绑定令牌/store/runID/slot/代次、`TryForceReset` 成功换发新令牌；**未实机验证** | 等待 M1-C-1 审查/验收；M1-C-2（另行授权）在新游戏/换档/旧令牌场景实机验证 |
-| 2 | **坏档保护**：读档失败若误覆盖会永久丢数据 | 规则已定（锁定、保留原文、禁止写、二次确认重置并记录原文）；`LunStateService`（M1-B-3 `fe04d4f` 解析失败锁定、拒绝修改/保存；M1-C-1 `5e102d0` 新增只读 `RawTextPresence` 与受控 `TryForceReset`：仅 `Loaded`/`BadLocked`、`Unknown` 只读重试三态确认失败即拒绝、双段快照写入+读回校验、内存序列化失败拒绝、成功换发新令牌、失败不变量；离线 S-70–S-89） | 等待 M1-C-1 ChatGPT 审查与创作者验收；M1-C-2 在测试副档写入坏 JSON 验证 F9 显示/拒绝/强制重置（`Has/Get` 异常/成功读到 null 的分支仅离线覆盖） |
+| 1 | **存档隔离与防串档**：换档 / 读档后旧会话延迟回调可能写入新档 | 设计已定（令牌 = 代次 + `runID` + `PlayerStore` 引用）；`SaveSessionGuard`（M1-B-2，已验收）与 `LunStateService`/`Main.cs`（M1-B-3，三次修订 `fe04d4f`，已审查+验收 2026-12-26）已实现并有离线断言；M1-C-1（初版 `5e102d0` + 修订 `4774775`，第一轮审查暂不通过已修订，待复审/验收）新增 F9 面板入口统一令牌校验、`Dirty` 重读确认绑定令牌/store/runID/slot/代次、`TryForceReset` 成功换发新令牌、R5 测试模式门禁绑定当前会话并自动失效；**未实机验证** | 等待 ChatGPT 复审与创作者验收；M1-C-2（另行授权）在新游戏/换档/旧令牌场景实机验证 |
+| 2 | **坏档保护**：读档失败若误覆盖会永久丢数据 | 规则已定（锁定、保留原文、禁止写、二次确认重置并记录原文）；`LunStateService`（M1-B-3 `fe04d4f` 解析失败锁定、拒绝修改/保存；M1-C-1 `5e102d0`/`4774775` 新增只读 `RawTextPresence` 与受控 `TryForceReset`：仅 `Loaded`/`BadLocked`、**R5 默认关闭门禁写前复核**、`Unknown` 只读重试三态确认失败即拒绝、双段快照写入+读回校验、内存序列化失败拒绝、成功换发新令牌并关闭门禁、失败不变量；离线 S-70–S-89 + S-110–S-121） | 等待 ChatGPT 复审与创作者验收；M1-C-2 在测试副档写入坏 JSON 验证 F9 显示/拒绝/强制重置（需先显式启用测试模式；`Has/Get` 异常/成功读到 null 的分支仅离线覆盖） |
 | 3 | **旧 / 新存档兼容**：新增字段缺省与版本升级 | `schema = 1`；旧档缺 `lastExposureTickDay` / `pendingAddictionReduction` / `reductionItemIds` / `lowPotencyFeedbackPending` 按默认 `0 / 0 / [] / false`；M1-B-1 严格解析/默认值已实现并有离线覆盖；**无实机旧档样本验证** | M1-C 用独立测试存档验证旧档读取与默认补齐 |
 | 4 | **游戏生命周期钩子未实测**：`OnGameLoadedNormal` / `OnNewGameStarted` / `OnHandlingNightlyServicesLate` 的时机、次数、与主菜单 / 读档的先后 | 接口存在性已核对；实机行为未验证；`OnHandlingNightlyServicesLate` 能否安全用于自动保存未确认 | M1-C 逐项打日志实测；**若不能可靠验证自动保存，先只保留 F9 手动保存**；`OnDisable` 不写档 |
 | 5 | **物品 ID 与化学检测 API 陷阱**：旧 `item_*` 写法、多重含义 API、显示标签可伪造、精确“=0”无公开 API | 已核实：真实 ID 为裸 ID；`GetPurity(item)` 读真实纯度；`GetCurrentChemicalConditionId` 可被改标签；`IsNarcotic(item)` 实为欣快度 ≥750 判定、不是标签检查；`IsToxic` = ≥750、`IsLethal` = ≥1000（禁用）；`GetEuphoriaLevel==0` / `IsToxic==false` 都不能证明“实际为 0”（T-15）。**现有 `LunRules.cs` 常量仍写 `item_*`** | M4 前修正常量；M4 用 `IsGameItemType("NARCOTIC")` 核对标签/类型；精确 0 读取方式等小D / T-15 确认；实机核对真实成交成品 |
 | 6 | **来访状态生命周期**：`CommitPendingAddiction` 不主动清空 `Visit`；若调用方忘记清空，`purchaseAddiction` / `contrabandAddiction` / `overturnAddiction` / `reductionItemIds` 会残留，影响下一次结算 | 规则与代码契约已明确；尚无游戏调用方 | M2 / M4 接入时：每次来访新建 `VisitSnapshot`，结束统一置空；仅实际成交才调用增减；越级 0 不得记录越权来源；测试覆盖跨来访残留 |
-| 7 | **离线测试 ≠ 真实游戏**：M1-C-1 最新离线 1120 条覆盖规则、JSON 编解码、会话守卫、状态服务、强制重置、确认状态机与内存重读语义；但 `DebugPanel` 依赖游戏 `ModHelper` 无法离线实例化，F9 真实面板交互、真实钩子、物品实例与存档恢复未覆盖 | 仅离线通过（`tests/reports/m1-c/`）；游戏内部署仍是 M0 版 DLL；M1-C-1 未部署、未实机 | M1-C-2（须另行授权）独立测试档部署并实机验证、更新 `test-log.md`；不得把离线通过写成实机通过 |
+| 7 | **离线测试 ≠ 真实游戏**：M1-C-1 修订最新离线 **1161 条**覆盖规则、JSON 编解码、会话守卫、状态服务、强制重置、测试模式门禁、确认状态机与内存重读语义；但 `DebugPanel`/`Main` 依赖游戏 `ModHelper` 无法离线实例化，F9 真实面板交互（含启用/关闭测试模式、默认拒绝与自动关闭）、`Main.TryWriteRawForTest` 独立复核、真实钩子、物品实例与存档恢复未覆盖 | 仅离线通过（`tests/reports/m1-c/`）；游戏内部署仍是 M0 版 DLL；M1-C-1 未部署、未实机 | M1-C-2（须另行授权）独立测试档部署并实机验证、更新 `test-log.md`；不得把离线通过写成实机通过 |
 | 8 | **每日 tick 时序与水位**：需要 `dayCounter` 已是新一天且 ≥1；重复回调 / 读档重入 / 跨日 | 规则已离线实现（401 条通过）；日切调用路径未接入、未实测 | M1-C 实机观察同日多次回调、跨天、读档重入时水位与 exposure；M2 调度器保证“周五先 tick 后判定” |
 | 9 | **文档状态不一致**：M1-A 验收相关状态行已在本轮统一（README / 规格 / `project-plan` / 计划文末 / `src/PlotExpansion/README.md`）；`decisions.md` O 列表与规格 Q 答复仍重叠 | 主要状态行已一致；O 列表待创作者确认清理（第 9 节冲突第 4 条） | 不擅自删旧决定；以 `0b6ad2c`、rev2 报告、规格 §5.1、D-61 为准 |
-| 20 | **M1-C-1 的离线测试手段与现有断言更新**：S-06 原称“无公开重置入口”，M1-C-1 经批准新增唯一受控 `TryForceReset` 后更新为“唯一 reset/force 公开入口为 `TryForceReset` 且签名精确、无其他重置类入口”；S-73 防御分支与 S-89 内存序列化失败分支由测试程序反射注入；确认状态机/入口 helper 为离线纯类覆盖，面板真实按钮未离线实例化 | 已在 `tests/reports/m1-c/report.md` 与 §3.6.5 如实标注；除 S-06 外原 919 条未改 | 供 ChatGPT 审查重点核对是否接受 S-06 适配与反射测试；若不接受需明确替代方案并同步测试/报告，不得删除防御检查或弱化断言 |
+| 20 | **R5/R6 审查修订新增的测试与断言适配**：S-06 原称“无公开重置入口”，M1-C-1 经批准新增唯一受控 `TryForceReset` 后更新为“唯一 reset/force 公开入口为 `TryForceReset` 且签名精确、无其他重置类入口”；R5 后 S-70–S-89 共 37 处在夹具准备阶段显式启用测试模式（未改断言）；S-73 防御分支与 S-89 内存序列化失败分支由测试程序反射注入；确认状态机/门禁/入口 helper 为离线纯类覆盖，面板真实按钮与 `Main.TryWriteRawForTest` 未离线实例化 | 已在 `tests/reports/m1-c/report.md` 与 §3.6.5 如实标注；除 S-06 外原 919 条未改；新增第 26 组 41 条 | 供 ChatGPT 复审核对 R5 门禁默认关闭/固定载荷/写入前复核与夹具显式启用是否可接受；不得删除防御检查或弱化断言 |
 | 10 | **构建 / 环境约束**：游戏运行中无法覆盖已部署 DLL；依赖本机 `local.props` 的 `GameDir`；SDK 在用户目录 | M0 已验证 `-p:SkipModInstall=true` 可只编译不部署、`-p:Deterministic=true` 可复现；`local.props` 已忽略 | 部署前确保游戏关闭；不强杀；不提交 `local.props` / DLL / `bin/` / `obj/`；离线测试不依赖游戏进程 |
 | 11 | **Git / 推送**：仓库为公开；直连 github 可能超时；使用 SSH over 443 | 已配置 `ssh.github.com:443` 与专用 key；此前推送正常 | 继续普通 commit + push；不 force push、不提交凭据或本机路径；每次提交附实际 `.cs`、测试原始输出与报告 |
 | 12 | **2026-12-25 规则与 D-61 未进代码** | 仅设计文档同步；`LunRules.cs` 为旧 +3 模型；无购买流程（M4） | M4 按规格 Q-14–Q-16、T-14–T-16 实现；D-61 需另行获准修订规则层并补测试；T-16 未确认项先等创作者答复 |
@@ -717,13 +733,13 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 | 16 | **角色设定与 v0.1 实现范围差异**：设计文档列 7 个晋升机会，v0.1 代码只 6 个（⑦ 禁用） | Q-04 已明确；`LunState` 用 `OpportunityCount = 6` 且 `patrolOpp7 = "disabled"` | 不要在新窗口里把 ⑦ 加进 v0.1；保持 6 机会与既定报级 / 容错规则 |
 | 17 | **失败教训：不要把“文档同步”写成“已实现 / 已验证”** | `CHANGELOG` / `PROJECT-HANDOFF` 反复强调四个状态口径；D-61 与购买/检测规则目前仅文档，M1-A rev2 离线通过不等于实机通过 | 新窗口汇报时继续区分小D自测、ChatGPT 审查、创作者验收、实机验证；未实机就写未实机 |
 | 18 | **未确认构想被当成需求实现**：内部清查当天额外减少 1 顾客的经营惩罚、购房前后 1–2 周灰线节奏、MOD 叙事目标 | 仅对话构想 / 设计原则，未确认、未入规格、未实现；顾客生成机制与减员安全性尚未核实 | 记录在第 8 节并明确标记未确认；不得直接据此改代码、改数值或改规格；待创作者确认并写入规格后再实施 |
-| 19 | **前序批次已通过审查/验收但未实机；M1-C-1 连审查/验收都尚未发生** | M1-A rev2、M1-B-1/2/3 均已通过 ChatGPT 审查与创作者验收，但仍未实机（部署仍是 M0 版 DLL）；M1-C-1（`5e102d0`）仅小D报告完成并提交（离线 1120 PASS / 0 FAIL，编译 0 警告 0 错误），**ChatGPT 审查=未、创作者验收=未、实机=否** | 等待 ChatGPT 独立代码审查与创作者验收；不得自行部署或启动游戏；M1-C-2 须另行授权 |
+| 19 | **前序批次已通过审查/验收但未实机；M1-C-1 第一轮审查暂不通过、修订待复审与验收** | M1-A rev2、M1-B-1/2/3 均已通过 ChatGPT 审查与创作者验收，但仍未实机（部署仍是 M0 版 DLL）；M1-C-1 初版 `5e102d0` 第一轮 ChatGPT 审查暂不通过（R5/R6），修订 `4774775` 仅小D报告完成并提交（离线 1161 PASS / 0 FAIL，编译 0 警告 0 错误），**ChatGPT 复审=未、创作者验收=未、实机=否** | 等待 ChatGPT 复审与创作者验收；不得自行部署或启动游戏；M1-C-2 须另行授权 |
 
 ---
 
 ## 12. 需要我拍板的问题
 
-1. **M1-C-1 已提交待审查验收，下一步 M1-C-2 待授权**：M1-B-1/2/3 均已通过 ChatGPT 审查与创作者验收（`fe04d4f` 2026-12-26），但**尚未游戏实机验证**。创作者 2026-12-26 批准 M1-C-1 编码并裁定 D-C-3～D-C-8、正式采纳 R2；M1-C-1（`5e102d0`）小D报告完成并提交（编译 0 警告 0 错误、离线 1120 PASS / FAIL 0），**待 ChatGPT 代码审查与创作者验收**；未部署、未实机。**M1-C-2 部署/实机与 M1-C-3 只读探查执行须另行批准**；M2 及后续未开始、禁止提前开发；真实存档、生命周期钩子与磁盘持久化尚未实机验证。
+1. **M1-C-1 第一轮审查暂不通过已修订（`4774775`），待 ChatGPT 复审与创作者验收；下一步 M1-C-2 待授权**：M1-B-1/2/3 均已通过 ChatGPT 审查与创作者验收（`fe04d4f` 2026-12-26），但**尚未游戏实机验证**。创作者 2026-12-26 批准 M1-C-1 编码并裁定 D-C-3～D-C-8、正式采纳 R2；M1-C-1 初版 `5e102d0` 第一轮审查指出 R5（测试模式门禁）/R6（文档状态），小D已修订并提交 `4774775`（编译 0 警告 0 错误、离线 1161 PASS / FAIL 0），**待 ChatGPT 复审与创作者验收**；未部署、未实机。**M1-C-2 部署/实机与 M1-C-3 只读探查执行须另行批准**；M2 及后续未开始、禁止提前开发；真实存档、生命周期钩子与磁盘持久化尚未实机验证。
 2. **T-16 五项待确认**（规格 §6.2 T-16）：
    1. 梦尘 / 芬太片“真实纯度不达购买要求”的具体门槛数值（示例 45% 通过、0% 拒绝；**当前未确认，未擅自设为 45%**）；
    2. `bottled_water_premium`（瓶装泉水）是否也移出购买池；
@@ -748,7 +764,8 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 - 标签体系：本文用三种方括号标签（不确定 / 冲突 / 仅对话，未落盘）标注信息可靠性；“不确定”用于仓库 / 对话都没有答案、只能标未知的事项（如 `Newtonsoft.Json` 具体版本、T-15 精确 API、T-16 未决数值、R-01–R-07、ChatGPT 审查原文/复核意见逐字原文）；“冲突”用于同一事项在仓库不同位置或对话与仓库之间存在两种对不上的说法（第 9 节 4 条）；“仅对话，未落盘”用于第 8 节列出的本机 / 会话侧信息与未确认构想。
 - 标注数量（正文条目，不含本统计段）：不确定 7 处；冲突 4 处；仅对话，未落盘 10 处（含 3 项未确认构想/叙事原则）。`lowPotencyFeedbackPending` 原列为冲突第 4 条，2026-12-25 已按正式规格澄清并移入第 9.2 节（非冲突）。
 - 验证方式：`git fetch && git pull --ff-only origin main`、`git ls-files`、`git log`、全文读取上述源码与文档、`cmp` 根目录规格副本、核对 `tests/reports/m1-a-rev2/test-output.txt` 末尾统计。2026-12-25 本次补全由创作者提供 M1-A rev2 正式验收结论（ChatGPT 独立代码审查通过、创作者验收通过），已写入 `docs/PROJECT-HANDOFF.md` 与本文件；仓库内无独立审查原文。
-- 本次**未**改动任何 `.cs`、测试程序、工程配置或 `manifest.xml`；**未**编译、运行测试、部署、启动游戏、接触存档。本次仅修改文档。
+- （历史记录，2026-12-25 一致性收尾轮次）本次**未**改动任何 `.cs`、测试程序、工程配置或 `manifest.xml`；**未**编译、运行测试、部署、启动游戏、接触存档。仅修改文档。
+- **2026-12-26 M1-C-1 实施与 R5/R6 修订轮次**：修改 `src/PlotExpansion/Core/TestModeGate.cs`（新）、`Core/PanelActionConfirm.cs`、`LunStateService.cs`、`DebugPanel.cs`、`Main.cs`、`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj`、`Program.cs`，更新 `tests/reports/m1-c/{report.md,build-mod.txt,build-tests.txt,test-output.txt}`；**编译两工程 0 警告 0 错误；离线测试 1161 PASS / 0 FAIL、退出码 0**（`dotnet run --project tests/PlotExpansion.Tests -c Release --no-build`）；**未部署、未启动游戏、未接触真实存档、未订阅夜切钩子、未实现自动保存**。文档同步：方案 rev4、`PROJECT-HANDOFF.md`、本文件、`CHANGELOG.md`。
 
 ---
 
@@ -758,7 +775,7 @@ M1-B 是**状态持久化、JSON 编解码和会话防串档骨架**，不是 M2
 2. 阅读 `docs/PROJECT-HANDOFF.md`（项目权威交接：创作者确认的设计、规则、阶段与验收状态）。
 3. 阅读 M1-B 正式实现规格（`docs/specs/len-v0.1-implementation-spec.md` §5.1、§10–§11 与 `docs/plans/m1-implementation-plan.md` 的 M1-B 范围）。
 4. 检查当前 Git 分支、HEAD commit 与工作区状态（`git status`、`git log -1`）。
-5. 确认 **M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均已通过 ChatGPT 代码审查与创作者验收**，但均**尚未游戏实机验证**；**代码基线为 M1-C-1 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`）**，其小D报告完成并提交（MOD 与测试工程 0 警告 0 错误、离线 1120 PASS / 0 FAIL、报告 `tests/reports/m1-c/`），**尚未通过 ChatGPT 代码审查，尚未经创作者验收，未部署、未实机**。
+5. 确认 **M1-A rev2（`0b6ad2c`）与 M1-B-1/2/3（`1cfa80d`、`15056b7`、`fe04d4f`）均已通过 ChatGPT 代码审查与创作者验收**，但均**尚未游戏实机验证**；**当前代码基线为 M1-C-1 R5/R6 修订 `4774775724aff32208444e90741e0cc4b456c8b6`（`4774775`）**，初版 `5e102d0` 第一轮审查暂不通过，修订后小D报告完成并提交（MOD 与测试工程 0 警告 0 错误、离线 1161 PASS / 0 FAIL、报告 `tests/reports/m1-c/`），**尚未通过 ChatGPT 复审、尚未经创作者验收，未部署、未实机**。
 6. 确认 **D-61 是创作者确认的设计规则但尚未进入 C# 代码**，也没有针对 D-61 的离线测试；`LunRules.cs` 仍为旧 +3 / `item_*` 口径；不要当作已实现或已验证。
-7. 确认 **M1-C-1 仅覆盖 F9 面板/受控强制重置/`RawTextPresence`/确认状态机/`Dirty` 重读确认与离线测试**；**M1-C-2（部署/`mod-scan`/独立测试存档实机）尚未获授权，M1-C-3 只读探查仅设计获准，M2 及后续未开始、禁止提前开发**；**真实存档读写、生命周期钩子与磁盘持久化均尚未实机验证**。
-8. 先读取 **M1-C 方案 rev4** 与 `docs/PROJECT-HANDOFF.md` §5/§10/§11，向创作者/ChatGPT 汇报当前状态；等待 ChatGPT 对 M1-C-1 的代码审查结论与创作者验收。**若审查提出问题，按意见修订并重新提交、再次同步交接文档；未获另行授权前不进入 M1-C-2、不部署、不启动游戏、不接触真实存档、不订阅夜切钩子、不实现自动保存，也不直接从 M2 开始。**
+7. 确认 **M1-C-1 仅覆盖 F9 四分类 21 按钮面板/受控强制重置/默认关闭测试模式门禁（R5）/`RawTextPresence`/确认状态机/`Dirty` 重读确认与离线测试**；**M1-C-2（部署/`mod-scan`/独立测试存档实机）尚未获授权，M1-C-3 只读探查仅设计获准、执行须另行批准，M2 及后续未开始、禁止提前开发**；**真实存档读写、生命周期钩子、磁盘持久化与 F9 真实面板交互（含测试模式启用/关闭）均尚未实机验证**。
+8. 先读取 **M1-C 方案 rev4** 与 `docs/PROJECT-HANDOFF.md` §5/§10/§11，向创作者/ChatGPT 汇报当前状态；**第一轮审查 R5/R6 已修订并提交 `4774775`，等待 ChatGPT 复审结论与创作者验收**。**若复审提出问题，按意见修订并重新提交、再次同步交接文档；未获另行授权前不进入 M1-C-2、不部署、不启动游戏、不接触真实存档、不订阅夜切钩子、不实现自动保存，也不直接从 M2 开始。**

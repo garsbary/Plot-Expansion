@@ -7,6 +7,22 @@
 
 ---
 
+## [0.1.0 · M1 · code + docs · m1-c-1-review-r5-r6] · 2026-12-26 · M1-C-1 第一轮审查修订：R5 默认关闭测试模式门禁与固定载荷、R6 方案统一 rev4（代码+文档；修订提交 `4774775`；待 ChatGPT 复审与创作者验收；未部署、未实机）
+
+- **审查与基线**：初版 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`，离线 1120 PASS / 0 FAIL）经 ChatGPT 第一轮代码审查结论“**暂不通过**”，要求在 M1-C-1 范围内修订 **R5**（破坏性 F9 操作缺真正测试模式门禁）与 **R6**（M1-C 方案/交接文档版本与状态相互矛盾）。修订提交 `4774775724aff32208444e90741e0cc4b456c8b6`（`4774775`，`fix(M1-C-1): gate destructive F9 writes behind opt-in test mode and fixed payload`）。前序代码基线 `fe04d4f`（M1-B-3 已审查+验收，未实机）。未改 `TryForceReset` 既定状态语义、R1/R2 快照格式与已验收的 M1-B 规则。
+- **R5 新增/修改（代码）**：
+  - 新增 `src/PlotExpansion/Core/TestModeGate.cs`（纯 C#，无游戏依赖）：默认关闭、仅内存不持久化，`Main.OnEnable` 每次新建；`ApprovedBadPayload="{\"schema\":1,\"favor\":-1}"` 为唯一批准固定非法载荷，`IsApprovedPayload` 逐字符 Ordinal 相等（null/空串/空白/其他 JSON/改序/增删字符均拒绝）；`TryEnable(store, runId, slotId, token, out error)` 绑定当前 `PlayerStore` 引用、runID、slotId、令牌引用与代次；`TryAuthorize` 任一不一致自动 `Disable()` 并拒绝；`TryAuthorizeTestWrite` 先门禁后固定载荷；`Disable()` 幂等；拒绝原因常量 `ReasonDisabled`/`ReasonInvalidTarget`/`ReasonSessionChanged`/`ReasonPayloadRejected`。防误启用方案：无法可靠区分正式存档与测试副本，故默认关闭、人工显式两击启用（仅测试副本流程），会话变化/重新读取/新游戏/重置成功换发令牌/停用/Shutdown 自动关闭。
+  - `src/PlotExpansion/LunStateService.cs`：构造新增必填 `TestModeGate`（null 抛 `ArgumentNullException`，fail-closed）；新增 `TryEnableTestMode/DisableTestMode/IsTestModeEnabled`；`OnGameLoadedNormal`/`OnNewGameStarted`/`TryForceReset` 成功后（`guard.BeginSession` 后）/`Shutdown` 自动关闭门禁并记日志；`TryForceReset` 在 `TryPrepareWriteAccess` 后、任何读写前 `testModeGate.TryAuthorize` 复核，默认关闭或失效返回 `error="测试模式门禁拒绝：..."`、**零后端调用**（`Has/Get/Set` 均 0）、字段/令牌不变。
+  - `src/PlotExpansion/Core/PanelActionConfirm.cs`：`F9ConfirmAction` 新增 `EnableTestMode = 4`。
+  - `src/PlotExpansion/DebugPanel.cs`：测试分类新增“启用测试模式（仅测试副本，默认关闭；两次点击确认）”“关闭测试模式（立即生效）”（共 21 按钮）；`ForceReset`/`InjectBadAndReread` 在武装前与第二次点击执行前检查 `service.IsTestModeEnabled(token)`，默认拒绝；`EnableTestMode` 两击确认调用 `TryEnableTestMode`；`DisableTestMode` 直接关闭并取消确认；状态打印增加 `IsTestModeEnabled` 行；坏档注入仅使用 `TestModeGate.ApprovedBadPayload` 常量，无任意原始字符串输入。
+  - `src/PlotExpansion/Main.cs`：新增 `testModeGate`，`EnsureStateService` 每次新建 `TestModeGate` 传入服务，`OnDisable` 清空；`TryWriteRawForTest` 独立复核门禁：服务/门禁存在且 `IsActive` → `PlayerStore.HasInstance` → 后端非 null → `store`/`token` 非 null → `TryAuthorizeTestWrite(store, runId, slotId, token, raw, out gateError)` → `Status==Loaded` → 才写常量 `ApprovedBadPayload`；任一拒绝不调用 `Set`。
+- **测试与构建（小D自测）**：`tests/PlotExpansion.Tests/PlotExpansion.Tests.csproj` 新增 `Core/TestModeGate.cs` 链接；`Program.cs` 的 `ServiceContext` 注入 `TestModeGate`，既有 S-70–S-89 共 37 处夹具显式启用门禁（**未改断言**；除 S-06 外原 919 条未改），新增第 26 组 `TestTestModeGate`（S-110–S-121，**41 条**：默认关闭拒绝、显式启用允许、状态/令牌/会话变化不满足拒绝并自动关闭、固定载荷唯一性、服务启用/重置/重读/新游戏/Shutdown 自动关闭、拒绝零后端 `Set`、构造 null 门禁 fail-closed）；离线测试 **1161 PASS / FAIL 0**（原 1120 保留 + 新增 41）、退出码 0；MOD 工程与测试工程编译 **0 警告 0 错误**（原始输出 `tests/reports/m1-c/{report.md,build-mod.txt,build-tests.txt,test-output.txt}`；`test-output.txt` 1376 行）。
+- **R6 文档统一（rev4）**：`docs/plans/m1-c-implementation-plan.md` 统一为 **rev4**，清理“rev3/待决定/R2 未采纳/待审查/19 按钮/仅计划”等旧口径（历史记录段保留原样）；同步 `docs/PROJECT-HANDOFF.md`、`docs/HANDOFF-小D.md`（含新增 §3.6.1a `TestModeGate` 说明、§3.6.2 门禁方法、§3.6.3 21 按钮、§3.6.4 `TryWriteRawForTest` 独立复核、§3.6.5 1161 条证据、§10.1 修订记录）与本 `CHANGELOG.md`（文档同步提交 SHA 见 Git 历史）。
+- **明确未改**：`LunRules.cs`、`LunState.cs`、`LunStateCodec.cs`、`SaveSessionGuard.cs`、`PlotExpansion.csproj`、`manifest.xml`（版本仍 `0.1.0`）、游戏文件、真实存档；D-61 与购买/检测规则仍未进入代码；M2 未开始。
+- **状态口径（四态区分）**：小D报告完成并提交（修订）=**是**；ChatGPT 第一轮审查（初版 `5e102d0`）=**暂不通过**，修订 `4774775` 复审=**未**；创作者验收=**未**（2026-12-26 批准 M1-C-1 编码不等于验收）；游戏实机验证=**否**（未部署、未启动游戏、未接触真实存档、未订阅夜切钩子、未实现自动保存）。**M1-C-2 部署/实机尚未获授权；M1-C-3 只读探查仅设计获准、执行须另行批准；本轮完成后立即停止，等待第二轮审查。**
+
+---
+
 ## [0.1.0 · M1 · code + docs · m1-c-1] · 2026-12-26 · M1-C-1 实施：F9 M1 调试面板、受控强制重置、只读 RawTextPresence、确认状态机与 Dirty 重读确认（代码+离线测试已提交；待 ChatGPT 审查与创作者验收；未部署、未实机）
 
 - **授权与决定记录**：创作者 2026-12-26 明确批准 **M1-C-1 开始编码**（仅覆盖 M1-C-1，完成后立即停止）；同日裁定 **D-C-3** 确认窗口统一 15 秒、**D-C-4** 实机测试前关闭自动保存并暂停 Steam 云同步、**D-C-5** 创作者亲自操作实机（ChatGPT 提供逐步清单，小D负责代码与报告）、**D-C-6** 规则自检只检查当前已验收代码中的规则（不含 D-61）、**D-C-7** 坏档注入只提供一个固定非法数据载荷按钮、**D-C-8** 版本号保持 `0.1.0`；**R2 双段内存状态快照正式采纳**（存储原始 JSON 与当前内存状态 JSON 分段记录；内存状态序列化失败必须拒绝重置）。`docs/plans/m1-c-implementation-plan.md` 更新为 **rev4** 原样记录。

@@ -5,8 +5,8 @@ namespace PlotExpansion
 {
     /// <summary>
     /// Plot Expansion 模组入口。
-    /// M1-B：保留 F9 调试面板（仍为 M0 三按钮，M1-C 才扩展），并接入状态服务：
-    /// 仅订阅 OnGameLoadedNormal / OnNewGameStarted 两个生命周期钩子；OnDisable 先停用服务并退订；
+    /// M1-C-1：F9 调试面板为 M1 版（状态 / 修改 / 存档 / 测试四类，接入状态服务）；先创建状态服务再注册面板；
+    /// 仅订阅 OnGameLoadedNormal / OnNewGameStarted 两个生命周期钩子；OnDisable 先 Shutdown、再退订、最后卸载面板；
     /// 不订阅夜切钩子、不启用自动保存、不实现顾客/对话/剧情。
     /// </summary>
     public sealed class Main : IMod
@@ -32,30 +32,31 @@ namespace PlotExpansion
             Manifest = manifest;
             Log = new ModLog(manifest);
 
-            Log.Log("Init：Plot Expansion v" + manifest.ModVersion + "（M1-B：状态编解码与会话守卫，尚待实机验证）");
-            Log.Log("Init：本阶段不含顾客/对话/剧情，不启用自动保存；存档与游戏生命周期将在进入存档后由钩子处理。");
+            Log.Log("Init：Plot Expansion v" + manifest.ModVersion + "（M1-C 调试面板与受控强制重置；M1-C-1 已实现，尚未验收、尚未实机验证）");
+            Log.Log("Init：本阶段不含顾客/对话/剧情，不订阅夜切钩子、不启用自动保存；写入仅到当前存档对象内存 modData，磁盘落盘由游戏保存流程负责。");
         }
 
-        /// <summary>启用模组：注册 F9 面板与按钮（此时仍在主菜单），创建状态服务并订阅两个生命周期钩子。</summary>
+        /// <summary>启用模组：先创建状态服务，再创建并注册 F9 调试面板（失败则其内部不注册任何按钮），最后订阅两个生命周期钩子。</summary>
         public void OnEnable()
         {
             Log.Log("OnEnable：加载成功，游戏版本=" + ModHelper.GetGameVersion());
 
+            EnsureStateService();
+
             if (debugPanel == null)
             {
-                debugPanel = new DebugPanel(ModId, Log);
+                debugPanel = new DebugPanel(ModId, Log, stateService, TryWriteRawForTest);
                 bool panelRegistered = debugPanel.Register();
                 if (panelRegistered)
                 {
-                    Log.Log("OnEnable：F9 调试面板已注册（Special → Plot Expansion · M0）。");
+                    Log.Log("OnEnable：F9 调试面板已注册（Special → Plot Expansion · M1）。");
                 }
                 else
                 {
-                    Log.Warning("OnEnable：F9 调试面板注册返回 false（没有可用的开发工具或分类无效），模组其余功能不受影响。");
+                    Log.Warning("OnEnable：F9 调试面板注册返回 false（没有可用的开发工具或分类无效），未注册任何按钮；模组其余功能不受影响。");
                 }
             }
 
-            EnsureStateService();
             SubscribeLifecycleHooks();
         }
 
@@ -84,7 +85,7 @@ namespace PlotExpansion
                 debugPanel = null;
             }
 
-            Log.Log("OnDisable：已退订生命周期钩子并清空内存状态；未写入存档（OnDisable 不自动保存）。");
+            Log.Log("OnDisable：顺序为 Shutdown（令牌失效、内存清空、未写入存档）→ 退订 OnGameLoadedNormal / OnNewGameStarted（不订阅夜切钩子）→ 卸载 F9 面板；未写入存档（OnDisable 不自动保存）。");
         }
 
         private void EnsureStateService()
@@ -175,6 +176,40 @@ namespace PlotExpansion
             catch (Exception ex)
             {
                 Log.Error("OnNewGameStarted 处理器异常（已捕获，不写档）：" + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// 仅供 F9 测试分类“注入坏档并重新读取”使用的受控测试写入委托：先确认当前存在存档对象
+        /// （PlayerStore.HasInstance，避免懒创建），再经同一 ModHelperSaveBackend 写固定非法测试载荷到当前存档对象内存 modData；
+        /// 不修改服务内存状态、不写磁盘；随后由 F9 立即调用服务正式 OnGameLoadedNormal() 走读取/锁定路径。
+        /// 不接受任意命名空间/键参数，不向其他调用方暴露。
+        /// </summary>
+        private bool TryWriteRawForTest(string raw, out string error)
+        {
+            error = null;
+            try
+            {
+                if (!PlayerStore.HasInstance)
+                {
+                    error = "当前没有存档对象（PlayerStore 实例不存在）";
+                    return false;
+                }
+
+                if (saveBackend == null)
+                {
+                    error = "存档后端不可用（服务尚未创建）";
+                    return false;
+                }
+
+                saveBackend.Set(LunStateService.ModDataNamespace, LunStateService.StateKey, raw);
+                Log.Warning("F9 测试注入：已向当前存档对象内存 modData 写入固定非法坏档载荷（仅限测试存档副本；仅写内存、未落盘），随后将重新读取进入坏档锁定路径。");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = "测试写入异常：" + ex.Message;
+                return false;
             }
         }
 

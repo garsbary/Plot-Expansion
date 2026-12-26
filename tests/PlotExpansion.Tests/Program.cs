@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
+using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using PlotExpansion.Core;
@@ -27,8 +28,8 @@ namespace PlotExpansion.Tests
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
-            Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1/2/3 离线单元测试（规则 + JSON 编解码 + 会话守卫 + 状态服务）");
-            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、LunStateService.cs");
+            Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1/2/3 + M1-C-1 离线单元测试（规则 + JSON 编解码 + 会话守卫 + 状态服务 + 强制重置 + 确认状态机 + 内存重读语义）");
+            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、Core/PanelActionConfirm.cs、LunStateService.cs");
             Console.WriteLine("测试工程：tests/PlotExpansion.Tests（net10.0，不依赖游戏运行，不读写存档；仅引游戏自带 Newtonsoft.Json.dll 到测试 bin）");
             Console.WriteLine("格式：[PASS/FAIL] 场景（输入） | 期望=... 实际=...");
             Console.WriteLine();
@@ -63,6 +64,9 @@ namespace PlotExpansion.Tests
             TestServiceStateEncapsulation();
             TestServiceMutateReferenceLeak();
             TestServiceMutateReentrancyAndLifecycleGuards();
+            TestServiceForceReset();
+            TestPanelActionConfirmState();
+            TestDirtyRereadMemorySemantics();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -2045,49 +2049,90 @@ namespace PlotExpansion.Tests
             public string LastSetKey;
             public string LastSetValue;
 
+            // M1-C-1 测试扩展：按 key 注入失败/读回覆盖/调用序列/写入历史（不改变既有默认行为与计数口径）。
+            public readonly List<string> Calls = new List<string>();
+            public readonly List<KeyValuePair<string, string>> SetHistory = new List<KeyValuePair<string, string>>();
+            public readonly HashSet<string> ThrowOnHasKeys = new HashSet<string>(StringComparer.Ordinal);
+            public readonly HashSet<string> ThrowOnGetKeys = new HashSet<string>(StringComparer.Ordinal);
+            public readonly HashSet<string> ThrowOnSetKeys = new HashSet<string>(StringComparer.Ordinal);
+            public readonly Dictionary<string, string> GetOverrides = new Dictionary<string, string>(StringComparer.Ordinal);
+
+            public static string Composite(string ns, string key)
+            {
+                return ns + ":" + key;
+            }
+
+            public void ResetCalls()
+            {
+                Calls.Clear();
+                SetHistory.Clear();
+                HasCalls = 0;
+                GetCalls = 0;
+                SetCalls = 0;
+            }
+
             public bool Has(string ns, string key)
             {
+                string composite = Composite(ns, key);
                 HasCalls++;
-                if (ThrowOnHas)
+                Calls.Add("Has:" + composite);
+                if (ThrowOnHas || ThrowOnHasKeys.Contains(composite))
                 {
                     throw new InvalidOperationException("fake Has failure");
                 }
 
-                return memory.ContainsKey(ns + ":" + key);
+                return memory.ContainsKey(composite);
             }
 
             public string Get(string ns, string key)
             {
+                string composite = Composite(ns, key);
                 GetCalls++;
-                if (ThrowOnGet)
+                Calls.Add("Get:" + composite);
+                if (ThrowOnGet || ThrowOnGetKeys.Contains(composite))
                 {
                     throw new InvalidOperationException("fake Get failure");
                 }
 
+                string overridden;
+                if (GetOverrides.TryGetValue(composite, out overridden))
+                {
+                    return overridden;
+                }
+
                 string value;
-                return memory.TryGetValue(ns + ":" + key, out value) ? value : null;
+                return memory.TryGetValue(composite, out value) ? value : null;
             }
 
             public void Set(string ns, string key, string value)
             {
+                string composite = Composite(ns, key);
                 SetCalls++;
+                Calls.Add("Set:" + composite);
                 LastSetNs = ns;
                 LastSetKey = key;
                 LastSetValue = value;
-                if (ThrowOnSet)
+                SetHistory.Add(new KeyValuePair<string, string>(composite, value));
+                if (ThrowOnSet || ThrowOnSetKeys.Contains(composite))
                 {
                     throw new InvalidOperationException("fake Set failure");
                 }
 
                 // 模拟 ModHelper.SetModData：value ?? ""，仅写当前存档对象内存字典，不触碰磁盘快照。
-                memory[ns + ":" + key] = value ?? string.Empty;
+                memory[composite] = value ?? string.Empty;
             }
 
             public void Seed(string ns, string key, string value)
             {
-                string composite = ns + ":" + key;
+                string composite = Composite(ns, key);
                 memory[composite] = value;
                 disk[composite] = value;
+            }
+
+            /// <summary>测试专用：只写入内存字典、不计入 Set 调用/历史（模拟外部对内存 modData 的改动，不碰磁盘快照）。</summary>
+            public void PokeMemory(string ns, string key, string value)
+            {
+                memory[Composite(ns, key)] = value;
             }
 
             public void CommitToDisk()
@@ -2101,24 +2146,24 @@ namespace PlotExpansion.Tests
 
             public bool MemoryHas(string ns, string key)
             {
-                return memory.ContainsKey(ns + ":" + key);
+                return memory.ContainsKey(Composite(ns, key));
             }
 
             public string MemoryGet(string ns, string key)
             {
                 string value;
-                return memory.TryGetValue(ns + ":" + key, out value) ? value : null;
+                return memory.TryGetValue(Composite(ns, key), out value) ? value : null;
             }
 
             public bool DiskHas(string ns, string key)
             {
-                return disk.ContainsKey(ns + ":" + key);
+                return disk.ContainsKey(Composite(ns, key));
             }
 
             public string DiskGet(string ns, string key)
             {
                 string value;
-                return disk.TryGetValue(ns + ":" + key, out value) ? value : null;
+                return disk.TryGetValue(Composite(ns, key), out value) ? value : null;
             }
 
             public int DiskCount
@@ -2260,10 +2305,13 @@ namespace PlotExpansion.Tests
             Check("S-05 Get 抛异常 → BadLocked、State=null、错误日志非空", "BadLocked|True|True", svcThrowGet.Status + "|" + (ReadServiceState(svcThrowGet) == null) + "|" + (ctxThrowGet.Errors.Count > 0));
             Check("S-05 Get 异常后 TrySave 拒绝、Set=0、原文仍为 {}", "False|0|{}", throwGetSave + "|" + ctxThrowGet.Backend.SetCalls + "|" + ctxThrowGet.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.StateKey));
 
-            // B-05 无任何公开重置/清除/强制覆盖入口（M1-C 才允许带二次确认的强制重置）
+            // B-05（M1-C-1 规格更新）：M1-B 时无任何重置入口；M1-C-1 经批准仅新增受控 TryForceReset。
+            // 本断言保留原有防护意图并适配新契约：公开方法中唯一允许的 reset/force 类入口必须是
+            // TryForceReset(SaveSessionToken, out string, out string)，不得存在其他 Reset/Clear/Force/Delete/Overwrite 入口。
             MethodInfo[] publicMethods = typeof(LunStateService).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly);
-            bool hasResetLike = false;
+            bool hasUnexpectedResetLike = false;
             string suspicious = "";
+            MethodInfo forceResetMethod = null;
             foreach (MethodInfo method in publicMethods)
             {
                 string name = method.Name;
@@ -2273,12 +2321,32 @@ namespace PlotExpansion.Tests
                     || name.IndexOf("Delete", StringComparison.OrdinalIgnoreCase) >= 0
                     || name.IndexOf("Overwrite", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    hasResetLike = true;
-                    suspicious += name + ",";
+                    if (string.Equals(name, "TryForceReset", StringComparison.Ordinal))
+                    {
+                        forceResetMethod = method;
+                    }
+                    else
+                    {
+                        hasUnexpectedResetLike = true;
+                        suspicious += name + ",";
+                    }
                 }
             }
 
-            Check("S-06 无公开 Reset/Clear/Force/Delete/Overwrite 入口", "False|", hasResetLike + "|" + suspicious);
+            ParameterInfo[] forceResetParams = forceResetMethod != null ? forceResetMethod.GetParameters() : new ParameterInfo[0];
+            bool forceResetSignatureOk = forceResetMethod != null
+                && forceResetMethod.ReturnType == typeof(bool)
+                && forceResetParams.Length == 3
+                && forceResetParams[0].ParameterType == typeof(SaveSessionToken)
+                && forceResetParams[1].IsOut
+                && forceResetParams[1].ParameterType == typeof(string).MakeByRefType()
+                && forceResetParams[2].IsOut
+                && forceResetParams[2].ParameterType == typeof(string).MakeByRefType()
+                && forceResetParams[1].Name == "replacedRawText"
+                && forceResetParams[2].Name == "error";
+            Check("S-06 唯一 reset/force 类公开入口为受控 TryForceReset(SaveSessionToken, out string, out string)，无其他 Reset/Clear/Force/Delete/Overwrite 入口",
+                "False|True|",
+                hasUnexpectedResetLike + "|" + forceResetSignatureOk + "|" + suspicious);
 
             // C-12 未进档 / 主菜单：所有入口安全返回，backend 零调用
             ServiceContext ctxNoStore = new ServiceContext();
@@ -2937,6 +3005,1523 @@ namespace PlotExpansion.Tests
             Check("S-65 正常 TryMutate 复核通过并成功提交（favor=42、Dirty=true、Set=0、无错误）",
                 "True|42|True|0|True",
                 okE + "|" + stateE.Favor + "|" + svcE.IsDirty + "|" + ctxE.Backend.SetCalls + "|" + (errE == null));
+        }
+
+        // ───────────────────────── M1-C-1：受控强制重置、确认状态机、Dirty 重新读取内存语义 ─────────────────────────
+
+        private static ServiceContext NewContext(string runId, int slotId)
+        {
+            ServiceContext ctx = new ServiceContext();
+            ctx.Store = new GuardFakeStore { RunId = runId, SlotId = slotId };
+            return ctx;
+        }
+
+        private static string SerializeOrNull(LunState state)
+        {
+            string json;
+            string error;
+            return LunStateCodec.TrySerialize(state, out json, out error) ? json : null;
+        }
+
+        private static string DefaultStateJson()
+        {
+            return SerializeOrNull(new LunState());
+        }
+
+        private static string PayloadField(string payload, string label)
+        {
+            if (payload == null)
+            {
+                return null;
+            }
+
+            string[] lines = payload.Split('\n');
+            string prefix = label + "=";
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    return lines[i].Substring(prefix.Length);
+                }
+            }
+
+            return null;
+        }
+
+        private static string DecodeBase64Utf8(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            return Encoding.UTF8.GetString(Convert.FromBase64String(text));
+        }
+
+        private static string SnapshotFrom(ServiceContext ctx)
+        {
+            return ctx.Backend.MemoryGet(LunStateService.ModDataNamespace, LunStateService.PreResetSnapshotKey);
+        }
+
+        private static string CallsText(ServiceContext ctx)
+        {
+            return string.Join("|", ctx.Backend.Calls);
+        }
+
+        private static string CompositeKey(string key)
+        {
+            return LunStateService.ModDataNamespace + ":" + key;
+        }
+
+        private static bool ContainsAnyPhrase(string text, string[] phrases)
+        {
+            if (text == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < phrases.Length; i++)
+            {
+                if (text.Contains(phrases[i]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static readonly string[] ForbiddenDiskReadPhrases =
+        {
+            "从磁盘读取",
+            "磁盘读取",
+            "从磁盘重新加载",
+            "重新读取磁盘存档",
+            "重载存档文件",
+            "已重载磁盘"
+        };
+
+        private static void TestServiceForceReset()
+        {
+            Section("23. 状态服务：受控强制重置 TryForceReset（S-70–S-89：三态确认/Unknown 重试/双段快照/读回校验/换发令牌）");
+
+            string ns = LunStateService.ModDataNamespace;
+            string stateKey = LunStateService.StateKey;
+            string snapshotKey = LunStateService.PreResetSnapshotKey;
+            string defaultJson = DefaultStateJson();
+            Check("S-70 构造常量：命名空间/状态键/快照键/快照前缀", "plot_expansion_lun|lun_state_v1|lun_state_v1_pre_reset_snapshot|M1C_PRE_RESET_SNAPSHOT_V1",
+                ns + "|" + stateKey + "|" + snapshotKey + "|" + LunStateService.PreResetSnapshotPrefix);
+            Check("S-70 默认状态 JSON 可序列化且非空", true, !string.IsNullOrEmpty(defaultJson));
+
+            // S-70：Loaded（ValueString、Dirty=false）强制重置成功路径
+            {
+                LunState seed = new LunState { Favor = 30, Addiction = 3, Exposure = 7.5, Line = LunLines.White, Phase = LunPhases.Post };
+                string seedJson = SerializeOrNull(seed);
+                ServiceContext ctx = NewContext("run-70", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken oldToken = svc.CurrentToken;
+                Check("S-70 重置前：Loaded、ValueString、RawText=seedJson、Dirty=false", "Loaded|ValueString|True|False",
+                    svc.Status + "|" + svc.RawTextPresence + "|" + (svc.RawText == seedJson) + "|" + svc.IsDirty);
+
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(oldToken, out replacedRaw, out error);
+
+                Check("S-70 返回 true 且 error=null", "True|True", ok + "|" + (error == null));
+                Check("S-70 replacedRawText=原 RawText", true, string.Equals(replacedRaw, seedJson, StringComparison.Ordinal));
+                Check("S-70 重置后 Status=Loaded、Dirty=false、LoadError=null", "Loaded|False|True",
+                    svc.Status + "|" + svc.IsDirty + "|" + (svc.LoadError == null));
+                Check("S-70 重置后 RawText=默认状态 JSON、RawTextPresence=ValueString", "True|ValueString",
+                    string.Equals(svc.RawText, defaultJson, StringComparison.Ordinal) + "|" + svc.RawTextPresence);
+                Check("S-70 旧令牌失效、新令牌有效且代次更高", "False|True|True|True",
+                    svc.IsTokenCurrent(oldToken) + "|" + (svc.CurrentToken != null) + "|" + svc.IsTokenCurrent(svc.CurrentToken) + "|" + (svc.CurrentToken != null && svc.CurrentToken.Generation > oldToken.Generation));
+
+                LunState copyOld;
+                string copyOldErr;
+                bool oldCopyOk = svc.TryCopyState(oldToken, out copyOld, out copyOldErr);
+                LunState copyNew;
+                string copyNewErr;
+                bool newCopyOk = svc.TryCopyState(svc.CurrentToken, out copyNew, out copyNewErr);
+                Check("S-70 旧令牌 TryCopyState 拒绝、新令牌 TryCopyState 成功且为默认状态", "False|True|0|0.0|1",
+                    oldCopyOk + "|" + newCopyOk + "|" + (newCopyOk ? copyNew.Favor : -1) + "|" + (newCopyOk ? Fmt(copyNew.Exposure) : "?") + "|" + (newCopyOk ? copyNew.Schema : -1));
+
+                string payload = SnapshotFrom(ctx);
+                Check("S-70 快照 payload 以固定前缀开头", true, payload != null && payload.StartsWith(LunStateService.PreResetSnapshotPrefix + "\n", StringComparison.Ordinal));
+                Check("S-70 快照存储原文段：storagePresence=value_string、长度、Base64 解码逐字符等于原 RawText", "value_string|True|True",
+                    PayloadField(payload, "storagePresence") + "|" + (PayloadField(payload, "storageRawLength") == seedJson.Length.ToString()) + "|" + (DecodeBase64Utf8(PayloadField(payload, "storageRawBase64")) == seedJson));
+                Check("S-70 快照内存状态段：memoryStatePresence=present、解码等于当前状态序列化 JSON", "present|True|True",
+                    PayloadField(payload, "memoryStatePresence") + "|" + (DecodeBase64Utf8(PayloadField(payload, "memoryStateBase64")) == seedJson) + "|" + (PayloadField(payload, "memoryStateLength") == seedJson.Length.ToString()));
+                DateTime capturedUtc;
+                bool utcOk = DateTime.TryParse(PayloadField(payload, "capturedUtc"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out capturedUtc) && capturedUtc.Kind == DateTimeKind.Utc;
+                Check("S-70 快照元数据：capturedUtc(UTC)/statusBefore=Loaded/dirtyBefore=false/slotId=1/runId=run-70/tokenGeneration", "True|Loaded|false|1|run-70|" + oldToken.Generation,
+                    utcOk + "|" + PayloadField(payload, "statusBefore") + "|" + PayloadField(payload, "dirtyBefore") + "|" + PayloadField(payload, "slotId") + "|" + PayloadField(payload, "runId") + "|" + PayloadField(payload, "tokenGeneration"));
+
+                Check("S-70 调用顺序：Set(快照)→Get(快照)→Set(状态键)；场景内 Set=2/Get=1/Has=0", "Set:" + ns + ":" + snapshotKey + "|Get:" + ns + ":" + snapshotKey + "|Set:" + ns + ":" + stateKey,
+                    CallsText(ctx));
+                Check("S-70 SetCalls=2、GetCalls=1、HasCalls=0", "2|1|0", ctx.Backend.SetCalls + "|" + ctx.Backend.GetCalls + "|" + ctx.Backend.HasCalls);
+                Check("S-70 SetHistory[0]=快照键 payload、SetHistory[1]=状态键默认 JSON", "True|True",
+                    (ctx.Backend.SetHistory.Count == 2 && ctx.Backend.SetHistory[0].Key == ns + ":" + snapshotKey && ctx.Backend.SetHistory[0].Value == payload)
+                    + "|" + (ctx.Backend.SetHistory.Count == 2 && ctx.Backend.SetHistory[1].Key == ns + ":" + stateKey && ctx.Backend.SetHistory[1].Value == defaultJson));
+                Check("S-70 磁盘快照未变（仍为 seedJson）、磁盘无快照键", "True|False",
+                    string.Equals(ctx.Backend.DiskGet(ns, stateKey), seedJson, StringComparison.Ordinal) + "|" + ctx.Backend.DiskHas(ns, snapshotKey));
+
+                string logs = ctx.AllLogs();
+                Check("S-70 日志含两段标签/原全文/长度/内存 modData/未验证磁盘持久化口径", "True|True|True|True|True",
+                    logs.Contains("[存储原文段]") + "|" + logs.Contains("[内存状态段]") + "|" + logs.Contains(seedJson) + "|" + logs.Contains("长度=" + seedJson.Length) + "|" + (logs.Contains("内存 modData") && logs.Contains("未验证磁盘持久化")));
+                Check("S-70 日志不含“已落盘修复/已重置磁盘存档”等误导表述", "False|False",
+                    logs.Contains("已落盘修复") + "|" + logs.Contains("已重置磁盘存档"));
+            }
+
+            // S-71：BadLocked（非法 JSON、ValueString）
+            {
+                string badJson = "{\"schema\":1,\"favor\":-1}";
+                ServiceContext ctx = NewContext("run-71", 2);
+                ctx.Backend.Seed(ns, stateKey, badJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken oldToken = svc.CurrentToken;
+                Check("S-71 初始为 BadLocked/ValueString/原 LoadError 非空", "BadLocked|ValueString|True|True",
+                    svc.Status + "|" + svc.RawTextPresence + "|" + string.Equals(svc.RawText, badJson, StringComparison.Ordinal) + "|" + (!string.IsNullOrEmpty(svc.LoadError)));
+
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(oldToken, out replacedRaw, out error);
+
+                Check("S-71 返回 true、replacedRawText=坏原文", "True|True|True",
+                    ok + "|" + (error == null) + "|" + string.Equals(replacedRaw, badJson, StringComparison.Ordinal));
+                string payload = SnapshotFrom(ctx);
+                Check("S-71 快照：storagePresence=value_string、解码=坏原文", "value_string|True",
+                    PayloadField(payload, "storagePresence") + "|" + (DecodeBase64Utf8(PayloadField(payload, "storageRawBase64")) == badJson));
+                Check("S-71 快照：memoryStatePresence=not_applicable、长度 0、Base64 空", "not_applicable|0|True",
+                    PayloadField(payload, "memoryStatePresence") + "|" + PayloadField(payload, "memoryStateLength") + "|" + (PayloadField(payload, "memoryStateBase64") == ""));
+                Check("S-71 快照元数据 statusBefore=BadLocked、dirtyBefore=false", "BadLocked|false",
+                    PayloadField(payload, "statusBefore") + "|" + PayloadField(payload, "dirtyBefore"));
+
+                Check("S-71 重置后：BadLocked→Loaded、LoadError=null、RawText=默认、ValueString、Dirty=false", "Loaded|True|True|ValueString|False",
+                    svc.Status + "|" + (svc.LoadError == null) + "|" + (svc.RawText == defaultJson) + "|" + svc.RawTextPresence + "|" + svc.IsDirty);
+                Check("S-71 旧令牌失效、新令牌有效且代次更高", "False|True|True",
+                    svc.IsTokenCurrent(oldToken) + "|" + (svc.CurrentToken != null) + "|" + (svc.CurrentToken != null && svc.CurrentToken.Generation > oldToken.Generation && svc.IsTokenCurrent(svc.CurrentToken)));
+
+                LunState copy;
+                string copyErr;
+                bool copyOk = svc.TryCopyState(svc.CurrentToken, out copy, out copyErr);
+                string mutateErr;
+                bool mutateOk = svc.TryMutate(svc.CurrentToken, s => s.Favor = 45, out mutateErr);
+                string saveErr;
+                bool saveOk = svc.TrySave(svc.CurrentToken, out saveErr);
+                Check("S-71 新令牌可正常副本/修改/保存（保存后 Set=3）", "True|True|True|3",
+                    copyOk + "|" + mutateOk + "|" + saveOk + "|" + ctx.Backend.SetCalls);
+
+                string logs = ctx.AllLogs();
+                Check("S-71 日志含坏原文、memoryStatePresence=not_applicable 与成功口径", "True|True|True",
+                    logs.Contains(badJson) + "|" + logs.Contains("memoryStatePresence=not_applicable") + "|" + logs.Contains("强制重置完成"));
+            }
+
+            // S-72：Loaded 且 Dirty=true，双段快照内容不同、放弃未保存修改
+            {
+                LunState seed = new LunState { Favor = 10 };
+                string seedJson = SerializeOrNull(seed);
+                ServiceContext ctx = NewContext("run-72", 3);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token0 = svc.CurrentToken;
+                string mutateErr;
+                bool mutated = svc.TryMutate(token0, s => { s.Favor = 77; s.Exposure = 3.5; }, out mutateErr);
+                Check("S-72 准备：TryMutate 成功、Dirty=true、RawText 仍为存储原文", "True|True|True",
+                    mutated + "|" + svc.IsDirty + "|" + string.Equals(svc.RawText, seedJson, StringComparison.Ordinal));
+
+                LunState dirtyCopy;
+                string copyErr;
+                svc.TryCopyState(token0, out dirtyCopy, out copyErr);
+                string expectedDirtyJson = SerializeOrNull(dirtyCopy);
+
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(token0, out replacedRaw, out error);
+                string payload = SnapshotFrom(ctx);
+
+                Check("S-72 返回 true、replacedRawText=seedJson（非脏状态）", "True|True|True",
+                    ok + "|" + (error == null) + "|" + string.Equals(replacedRaw, seedJson, StringComparison.Ordinal));
+                Check("S-72 快照存储原文段=seedJson（不含未保存修改）", "value_string|True",
+                    PayloadField(payload, "storagePresence") + "|" + (DecodeBase64Utf8(PayloadField(payload, "storageRawBase64")) == seedJson));
+                Check("S-72 快照内存状态段=含未保存修改的当前状态 JSON（与存储段不同）", "present|True|True|True",
+                    PayloadField(payload, "memoryStatePresence") + "|" + (DecodeBase64Utf8(PayloadField(payload, "memoryStateBase64")) == expectedDirtyJson)
+                    + "|" + (DecodeBase64Utf8(PayloadField(payload, "memoryStateBase64")) != seedJson)
+                    + "|" + (PayloadField(payload, "storageRawBase64") != PayloadField(payload, "memoryStateBase64")));
+                Check("S-72 快照元数据 statusBefore=Loaded、dirtyBefore=true", "Loaded|true",
+                    PayloadField(payload, "statusBefore") + "|" + PayloadField(payload, "dirtyBefore"));
+                Check("S-72 两段标签分明（日志同时含 [存储原文段] 与 [内存状态段] 且提示放弃未保存修改）", "True|True|True",
+                    ctx.AllLogs().Contains("[存储原文段]") + "|" + ctx.AllLogs().Contains("[内存状态段]") + "|" + ctx.AllLogs().Contains("放弃未保存修改"));
+
+                LunState after;
+                string afterErr;
+                bool afterOk = svc.TryCopyState(svc.CurrentToken, out after, out afterErr);
+                Check("S-72 重置后：未保存修改丢弃（默认状态）、Dirty=false、RawText=默认、ValueString、新令牌有效", "True|0|0.0|False|True|ValueString",
+                    afterOk + "|" + (afterOk ? after.Favor : -1) + "|" + (afterOk ? Fmt(after.Exposure) : "?") + "|" + svc.IsDirty + "|" + (svc.RawText == defaultJson) + "|" + svc.RawTextPresence);
+                Check("S-72 旧令牌失效、新令牌有效、Set=2", "False|True|2",
+                    svc.IsTokenCurrent(token0) + "|" + svc.IsTokenCurrent(svc.CurrentToken) + "|" + ctx.Backend.SetCalls);
+            }
+
+            // S-73：NotLoaded（未读档/未建立会话）拒绝；另用反射覆盖 status=NotLoaded 的防御分支
+            {
+                ServiceContext ctx = NewContext("run-73", 1);
+                LunStateService svc = ctx.CreateService();
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(null, out replacedRaw, out error);
+                Check("S-73 未读档/无令牌：返回 false、原因非空含令牌", "False|True|True",
+                    ok + "|" + (error != null && error.Contains("令牌")) + "|" + (replacedRaw == null));
+                Check("S-73 未读档：Set/Get/Has 全 0、状态保持 NotLoaded、RawText=null、Presence=Unknown、令牌 null", "0|0|0|NotLoaded|True|Unknown|True",
+                    ctx.Backend.SetCalls + "|" + ctx.Backend.GetCalls + "|" + ctx.Backend.HasCalls + "|" + svc.Status + "|" + (svc.RawText == null) + "|" + svc.RawTextPresence + "|" + (svc.CurrentToken == null));
+
+                string seedJson = SerializeOrNull(new LunState { Favor = 5 });
+                ServiceContext ctx2 = NewContext("run-73b", 1);
+                ctx2.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc2 = ctx2.CreateService();
+                svc2.OnGameLoadedNormal();
+                SaveSessionToken token = svc2.CurrentToken;
+                FieldInfo statusField = typeof(LunStateService).GetField("status", BindingFlags.NonPublic | BindingFlags.Instance);
+                statusField.SetValue(svc2, LunStateLoadStatus.NotLoaded);
+                ctx2.Backend.ResetCalls();
+                string replaced2;
+                string error2;
+                bool ok2 = svc2.TryForceReset(token, out replaced2, out error2);
+                Check("S-73 (防御分支) 令牌有效但 Status=NotLoaded：返回 false、错误含“状态尚未加载”", "False|True|True",
+                    ok2 + "|" + (error2 != null && error2.Contains("状态尚未加载")) + "|" + (replaced2 == null));
+                Check("S-73 防御分支：无快照/状态写入、无读取、令牌未被换发", "0|0|0|True",
+                    ctx2.Backend.SetCalls + "|" + ctx2.Backend.GetCalls + "|" + ctx2.Backend.HasCalls + "|" + ReferenceEquals(svc2.CurrentToken, token));
+            }
+
+            // S-74：Shutdown 后（服务已停用）拒绝
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 9 });
+                ServiceContext ctx = NewContext("run-74", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken oldToken = svc.CurrentToken;
+                svc.Shutdown();
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(oldToken, out replacedRaw, out error);
+                Check("S-74 Shutdown 后：返回 false、错误含“服务已停用”", "False|True|True",
+                    ok + "|" + (error != null && error.Contains("服务已停用")) + "|" + (replacedRaw == null));
+                Check("S-74 无任何读写/写入、状态保持 NotLoaded、state=null、CurrentToken=null", "0|0|0|NotLoaded|True|True",
+                    ctx.Backend.SetCalls + "|" + ctx.Backend.GetCalls + "|" + ctx.Backend.HasCalls + "|" + svc.Status + "|" + (ReadServiceState(svc) == null) + "|" + (svc.CurrentToken == null));
+                string error2;
+                bool ok2 = svc.TryForceReset(null, out replacedRaw, out error2);
+                Check("S-74 重复调用仍拒绝且无异常（Set=0、IsActive=false）", "False|0|False",
+                    ok2 + "|" + ctx.Backend.SetCalls + "|" + svc.IsActive);
+            }
+
+            // S-75：过期/跨会话旧令牌、旧 store 引用、旧 runID、错误代次调用强制重置均拒绝
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 12 });
+                ServiceContext ctx = NewContext("run-75", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token1 = svc.CurrentToken;
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token2 = svc.CurrentToken;
+                Check("S-75 准备：两次读档令牌换代、token1 已过期", "True|True|True",
+                    (token2 != null && token2.Generation > token1.Generation) + "|" + (!svc.IsTokenCurrent(token1)) + "|" + svc.IsTokenCurrent(token2));
+
+                ctx.Backend.ResetCalls();
+                SaveSessionToken forgedOldStore = new SaveSessionToken(token2.Generation, token2.RunId, token2.SlotId, new GuardFakeStore { RunId = "run-75", SlotId = 1 });
+                SaveSessionToken forgedOldRun = new SaveSessionToken(token2.Generation, "run-old", token2.SlotId, token2.Store);
+                SaveSessionToken forgedOldGen = new SaveSessionToken(token2.Generation - 1, token2.RunId, token2.SlotId, token2.Store);
+                SaveSessionToken[] badTokens = { token1, forgedOldStore, forgedOldRun, forgedOldGen };
+                string[] labels = { "过期令牌", "旧store引用", "旧runID", "错误代次" };
+                bool allRejected = true;
+                bool allTokenErrors = true;
+                for (int i = 0; i < badTokens.Length; i++)
+                {
+                    string replaced;
+                    string error;
+                    bool ok = svc.TryForceReset(badTokens[i], out replaced, out error);
+                    if (ok)
+                    {
+                        allRejected = false;
+                    }
+
+                    if (error == null || !error.Contains("会话令牌无效"))
+                    {
+                        allTokenErrors = false;
+                    }
+                }
+
+                Check("S-75 四种非法令牌全部拒绝（false）且错误含“会话令牌无效”", "True|True", allRejected + "|" + allTokenErrors);
+                Check("S-75 失败路径无任何读写/写入（Set=0/Get=0/Has=0）", "0|0|0", ctx.Backend.SetCalls + "|" + ctx.Backend.GetCalls + "|" + ctx.Backend.HasCalls);
+                LunState stateAfter;
+                string copyErr;
+                bool copyOk = svc.TryCopyState(token2, out stateAfter, out copyErr);
+                Check("S-75 当前会话状态/原文/锁定/令牌均未受影响", "True|Loaded|12|True|ValueString|False|False|True",
+                    copyOk + "|" + svc.Status + "|" + (copyOk ? stateAfter.Favor : -1) + "|" + string.Equals(svc.RawText, seedJson, StringComparison.Ordinal) + "|" + svc.RawTextPresence + "|" + svc.IsDirty + "|" + (svc.LoadError != null) + "|" + (ReferenceEquals(svc.CurrentToken, token2) && svc.IsTokenCurrent(token2)));
+            }
+
+            // S-76：空 runID 过渡（当前令牌可执行；runID 生成后旧空令牌刷新失效拒绝，刷新后的 CurrentToken 可成功）
+            {
+                ServiceContext ctx1 = NewContext("", 0);
+                LunStateService svc1 = ctx1.CreateService();
+                svc1.OnNewGameStarted("new-game");
+                SaveSessionToken tokenEmpty = svc1.CurrentToken;
+                Check("S-76 准备：新游戏空 runID 会话（Loaded、令牌 RunId 为空）", "True|Loaded|True",
+                    (tokenEmpty != null) + "|" + svc1.Status + "|" + (tokenEmpty != null && tokenEmpty.RunId.Length == 0));
+                ctx1.Backend.ResetCalls();
+                string replaced1;
+                string error1;
+                bool ok1 = svc1.TryForceReset(tokenEmpty, out replaced1, out error1);
+                string payload1 = SnapshotFrom(ctx1);
+                Check("S-76 runID 仍为空：当前令牌可成功重置（快照 absent/内存 present、Set=2）", "True|True|absent|present|2",
+                    ok1 + "|" + (error1 == null) + "|" + PayloadField(payload1, "storagePresence") + "|" + PayloadField(payload1, "memoryStatePresence") + "|" + ctx1.Backend.SetCalls);
+                Check("S-76 空 runID 重置成功：Status=Loaded、RawText=默认、ValueString、Dirty=false、新令牌有效（RunId 仍空）", "Loaded|True|ValueString|False|True|True",
+                    svc1.Status + "|" + (svc1.RawText == defaultJson) + "|" + svc1.RawTextPresence + "|" + svc1.IsDirty + "|" + svc1.IsTokenCurrent(svc1.CurrentToken) + "|" + (svc1.CurrentToken.RunId.Length == 0));
+
+                ServiceContext ctx2 = NewContext("", 0);
+                LunStateService svc2 = ctx2.CreateService();
+                svc2.OnNewGameStarted("new-game-2");
+                SaveSessionToken tokenOldEmpty = svc2.CurrentToken;
+                ctx2.Store.RunId = "run-generated";
+                ctx2.Backend.ResetCalls();
+                string replaced2;
+                string error2;
+                bool ok2 = svc2.TryForceReset(tokenOldEmpty, out replaced2, out error2);
+                Check("S-76 runID 生成后旧空令牌：入口刷新后被拒（false、含会话令牌无效）", "False|True|True",
+                    ok2 + "|" + (error2 != null && error2.Contains("会话令牌无效")) + "|" + (replaced2 == null));
+                Check("S-76 旧空令牌被拒路径无读写/写入（Set=0/Get=0/Has=0）", "0|0|0", ctx2.Backend.SetCalls + "|" + ctx2.Backend.GetCalls + "|" + ctx2.Backend.HasCalls);
+                Check("S-76 刷新后的 CurrentToken：RunId=run-generated、代次更高、旧令牌失效", "run-generated|True|False|True",
+                    svc2.CurrentToken.RunId + "|" + (svc2.CurrentToken.Generation > tokenOldEmpty.Generation) + "|" + svc2.IsTokenCurrent(tokenOldEmpty) + "|" + svc2.IsTokenCurrent(svc2.CurrentToken));
+                string replaced3;
+                string error3;
+                bool ok3 = svc2.TryForceReset(svc2.CurrentToken, out replaced3, out error3);
+                Check("S-76 刷新后的 CurrentToken 重试成功（Set=2、Status=Loaded）", "True|True|2|Loaded",
+                    ok3 + "|" + (error3 == null) + "|" + ctx2.Backend.SetCalls + "|" + svc2.Status);
+            }
+
+            // S-77：快照成功才允许写状态键（顺序与读回校验）
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 5 });
+                ServiceContext ctx = NewContext("run-77", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token = svc.CurrentToken;
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(token, out replacedRaw, out error);
+
+                Check("S-77 返回成功且 replacedRawText=seedJson", "True|True|True", ok + "|" + (error == null) + "|" + (replacedRaw == seedJson));
+                Check("S-77 调用序列严格为 Set(快照)→Get(快照)→Set(状态键)", "Set:" + ns + ":" + snapshotKey + "|Get:" + ns + ":" + snapshotKey + "|Set:" + ns + ":" + stateKey, CallsText(ctx));
+                string payload = SnapshotFrom(ctx);
+                Check("S-77 SetHistory：先快照 payload 后默认 JSON；读回值逐字符等于 payload", "True|True|True",
+                    (ctx.Backend.SetHistory.Count == 2 && ctx.Backend.SetHistory[0].Key == ns + ":" + snapshotKey && ctx.Backend.SetHistory[0].Value == payload) + "|"
+                    + (ctx.Backend.SetHistory.Count == 2 && ctx.Backend.SetHistory[1].Key == ns + ":" + stateKey && ctx.Backend.SetHistory[1].Value == defaultJson) + "|"
+                    + (payload != null && payload.StartsWith(LunStateService.PreResetSnapshotPrefix + "\n", StringComparison.Ordinal)));
+                Check("S-77 状态/原文正确", "Loaded|True|ValueString|False",
+                    svc.Status + "|" + (svc.RawText == defaultJson) + "|" + svc.RawTextPresence + "|" + svc.IsDirty);
+            }
+
+            // S-78：快照写入失败（Loaded / BadLocked Unknown / BadLocked ValueString）
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 6 });
+                ServiceContext ctx = NewContext("run-78", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token = svc.CurrentToken;
+                ctx.Backend.ResetCalls();
+                ctx.Backend.ThrowOnSetKeys.Add(ns + ":" + snapshotKey);
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(token, out replacedRaw, out error);
+                Check("S-78 Loaded：快照写入抛异常→false、错误含“快照记录失败”", "False|True|True",
+                    ok + "|" + (error != null && error.Contains("快照记录失败")) + "|" + (replacedRaw == null));
+                Check("S-78 Loaded：状态键未写（仅 1 次失败的快照 Set）；内存状态键仍为 seedJson", "1|True|0|True",
+                    ctx.Backend.SetCalls + "|" + (CallsText(ctx) == "Set:" + ns + ":" + snapshotKey) + "|" + 0 + "|" + (ctx.Backend.MemoryGet(ns, stateKey) == seedJson));
+                LunState stateAfter;
+                string copyErr;
+                bool copyOk = svc.TryCopyState(token, out stateAfter, out copyErr);
+                Check("S-78 Loaded：state/Status/RawText/ValueString/Dirty/LoadError/令牌全部保持", "True|Loaded|True|ValueString|False|True|True",
+                    copyOk + "|" + svc.Status + "|" + (svc.RawText == seedJson) + "|" + svc.RawTextPresence + "|" + svc.IsDirty + "|" + (svc.LoadError == null) + "|" + (ReferenceEquals(svc.CurrentToken, token) && svc.IsTokenCurrent(token)));
+                Check("S-78 Loaded：失败日志含“快照记录失败”", true, ctx.AllLogs().Contains("快照记录失败"));
+
+                string illegal = "{\"schema\":1,\"favor\":-1}";
+                ServiceContext ctxU = NewContext("run-78u", 2);
+                ctxU.Backend.Seed(ns, stateKey, illegal);
+                ctxU.Backend.ThrowOnHas = true;
+                LunStateService svcU = ctxU.CreateService();
+                svcU.OnGameLoadedNormal();
+                string loadErrU = svcU.LoadError;
+                ctxU.Backend.ThrowOnHas = false;
+                SaveSessionToken tokenU = svcU.CurrentToken;
+                ctxU.Backend.ResetCalls();
+                ctxU.Backend.ThrowOnSetKeys.Add(ns + ":" + snapshotKey);
+                string replacedU;
+                string errorU;
+                bool okU = svcU.TryForceReset(tokenU, out replacedU, out errorU);
+                Check("S-78 BadLocked Unknown：重试读取成功但快照写入失败→false、含“快照记录失败”", "False|True|True",
+                    okU + "|" + (errorU != null && errorU.Contains("快照记录失败")) + "|" + (replacedU == null));
+                Check("S-78 BadLocked Unknown：重试只读发生（Has=1/Get=1）、仅失败快照 Set、无状态键写入", "1|1|1|True",
+                    ctxU.Backend.HasCalls + "|" + ctxU.Backend.GetCalls + "|" + ctxU.Backend.SetCalls + "|" + (CallsText(ctxU) == "Has:" + ns + ":" + stateKey + "|Get:" + ns + ":" + stateKey + "|Set:" + ns + ":" + snapshotKey));
+                Check("S-78 BadLocked Unknown：仍 BadLocked、RawText=null、Presence=Unknown、LoadError/Dirty/令牌不变", "BadLocked|True|Unknown|True|False|True|True",
+                    svcU.Status + "|" + (svcU.RawText == null) + "|" + svcU.RawTextPresence + "|" + (svcU.LoadError == loadErrU) + "|" + svcU.IsDirty + "|" + (ReferenceEquals(svcU.CurrentToken, tokenU) && svcU.IsTokenCurrent(tokenU)) + "|" + (ctxU.Backend.MemoryGet(ns, stateKey) == illegal));
+
+                ServiceContext ctxV = NewContext("run-78v", 3);
+                ctxV.Backend.Seed(ns, stateKey, illegal);
+                LunStateService svcV = ctxV.CreateService();
+                svcV.OnGameLoadedNormal();
+                string loadErrV = svcV.LoadError;
+                SaveSessionToken tokenV = svcV.CurrentToken;
+                ctxV.Backend.ResetCalls();
+                ctxV.Backend.ThrowOnSetKeys.Add(ns + ":" + snapshotKey);
+                string replacedV;
+                string errorV;
+                bool okV = svcV.TryForceReset(tokenV, out replacedV, out errorV);
+                Check("S-78 BadLocked ValueString：快照写入失败→false、含“快照记录失败”、无状态键写入", "False|True|1|True|True",
+                    okV + "|" + (errorV != null && errorV.Contains("快照记录失败")) + "|" + ctxV.Backend.SetCalls + "|" + (ctxV.Backend.MemoryGet(ns, stateKey) == illegal) + "|" + (CallsText(ctxV) == "Set:" + ns + ":" + snapshotKey));
+                Check("S-78 BadLocked ValueString：仍 BadLocked、RawText=坏原文、ValueString、LoadError/Dirty/令牌不变", "BadLocked|True|ValueString|True|False|True|True",
+                    svcV.Status + "|" + (svcV.RawText == illegal) + "|" + svcV.RawTextPresence + "|" + (svcV.LoadError == loadErrV) + "|" + svcV.IsDirty + "|" + (ReferenceEquals(svcV.CurrentToken, tokenV) && svcV.IsTokenCurrent(tokenV)) + "|" + (replacedV == null));
+            }
+
+            // S-79：快照读回失败（Get 抛异常 / 读回不一致）
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 7 });
+                ServiceContext ctx = NewContext("run-79a", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token = svc.CurrentToken;
+                ctx.Backend.ResetCalls();
+                ctx.Backend.ThrowOnGetKeys.Add(ns + ":" + snapshotKey);
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(token, out replacedRaw, out error);
+                Check("S-79a 读回抛异常→false、错误含“快照记录失败”与“读回异常”", "False|True|True|True",
+                    ok + "|" + (error != null && error.Contains("快照记录失败")) + "|" + (error != null && error.Contains("读回异常")) + "|" + (replacedRaw == null));
+                Check("S-79a 只发生快照 Set、未写状态键（Set=1、状态键仍 seedJson）", "1|True|True",
+                    ctx.Backend.SetCalls + "|" + (CallsText(ctx) == "Set:" + ns + ":" + snapshotKey + "|Get:" + ns + ":" + snapshotKey) + "|" + (ctx.Backend.MemoryGet(ns, stateKey) == seedJson));
+                Check("S-79a 状态/原文信息/ValueString/Dirty/令牌不变", "Loaded|True|ValueString|False|True|True",
+                    svc.Status + "|" + (svc.RawText == seedJson) + "|" + svc.RawTextPresence + "|" + svc.IsDirty + "|" + (svc.LoadError == null) + "|" + (ReferenceEquals(svc.CurrentToken, token) && svc.IsTokenCurrent(token)));
+                Check("S-79a 失败日志记录", true, ctx.AllLogs().Contains("读回异常"));
+
+                ServiceContext ctx2 = NewContext("run-79b", 2);
+                ctx2.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc2 = ctx2.CreateService();
+                svc2.OnGameLoadedNormal();
+                SaveSessionToken token2 = svc2.CurrentToken;
+                ctx2.Backend.ResetCalls();
+                ctx2.Backend.GetOverrides[ns + ":" + snapshotKey] = "tampered-payload";
+                string replaced2;
+                string error2;
+                bool ok2 = svc2.TryForceReset(token2, out replaced2, out error2);
+                Check("S-79b 读回不一致→false、错误含“快照记录失败”与“不一致”", "False|True|True|True",
+                    ok2 + "|" + (error2 != null && error2.Contains("快照记录失败")) + "|" + (error2 != null && error2.Contains("不一致")) + "|" + (replaced2 == null));
+                Check("S-79b 未写状态键（Set=1、状态键仍 seedJson）", "1|True",
+                    ctx2.Backend.SetCalls + "|" + (ctx2.Backend.MemoryGet(ns, stateKey) == seedJson));
+                Check("S-79b 状态/原文信息/ValueString/Dirty/令牌不变", "Loaded|True|ValueString|False|True|True",
+                    svc2.Status + "|" + (svc2.RawText == seedJson) + "|" + svc2.RawTextPresence + "|" + svc2.IsDirty + "|" + (svc2.LoadError == null) + "|" + (ReferenceEquals(svc2.CurrentToken, token2) && svc2.IsTokenCurrent(token2)));
+            }
+
+            // S-80：快照成功后状态键写入失败（Loaded / BadLocked）
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 9 });
+                ServiceContext ctx = NewContext("run-80", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token = svc.CurrentToken;
+                ctx.Backend.ResetCalls();
+                ctx.Backend.ThrowOnSetKeys.Add(ns + ":" + stateKey);
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(token, out replacedRaw, out error);
+                Check("S-80 Loaded：状态键写入抛异常→false、错误含“未确认写入”", "False|True|True",
+                    ok + "|" + (error != null && error.Contains("未确认写入")) + "|" + (replacedRaw == null));
+                Check("S-80 Loaded：序列 Set(快照)→Get(快照)→Set(状态键)（Set=2）", "Set:" + ns + ":" + snapshotKey + "|Get:" + ns + ":" + snapshotKey + "|Set:" + ns + ":" + stateKey + "|2",
+                    CallsText(ctx) + "|" + ctx.Backend.SetCalls);
+                Check("S-80 Loaded：快照已写入保留作证据、内存状态键仍 seedJson", "True|True|True",
+                    ctx.Backend.MemoryHas(ns, snapshotKey) + "|" + (SnapshotFrom(ctx) != null && SnapshotFrom(ctx).StartsWith(LunStateService.PreResetSnapshotPrefix + "\n", StringComparison.Ordinal)) + "|" + (ctx.Backend.MemoryGet(ns, stateKey) == seedJson));
+                LunState stateAfter;
+                string copyErr;
+                bool copyOk = svc.TryCopyState(token, out stateAfter, out copyErr);
+                Check("S-80 Loaded：state/Status/RawText/ValueString/Dirty/LoadError/令牌全部保持", "True|Loaded|True|ValueString|False|True|True|9",
+                    copyOk + "|" + svc.Status + "|" + (svc.RawText == seedJson) + "|" + svc.RawTextPresence + "|" + svc.IsDirty + "|" + (svc.LoadError == null) + "|" + (ReferenceEquals(svc.CurrentToken, token) && svc.IsTokenCurrent(token)) + "|" + (copyOk ? stateAfter.Favor : -1));
+                Check("S-80 Loaded：失败日志记录", true, ctx.AllLogs().Contains("未确认写入"));
+
+                string badJson = "{\"schema\":1,\"favor\":-1}";
+                ServiceContext ctxB = NewContext("run-80b", 2);
+                ctxB.Backend.Seed(ns, stateKey, badJson);
+                LunStateService svcB = ctxB.CreateService();
+                svcB.OnGameLoadedNormal();
+                string loadErrB = svcB.LoadError;
+                SaveSessionToken tokenB = svcB.CurrentToken;
+                ctxB.Backend.ResetCalls();
+                ctxB.Backend.ThrowOnSetKeys.Add(ns + ":" + stateKey);
+                string replacedB;
+                string errorB;
+                bool okB = svcB.TryForceReset(tokenB, out replacedB, out errorB);
+                Check("S-80 BadLocked：状态键写入抛异常→false、含“未确认写入”、Set=2", "False|True|True|2",
+                    okB + "|" + (errorB != null && errorB.Contains("未确认写入")) + "|" + (replacedB == null) + "|" + ctxB.Backend.SetCalls);
+                Check("S-80 BadLocked：仍 BadLocked、RawText=坏原文、ValueString、LoadError/Dirty/令牌不变、快照保留", "BadLocked|True|ValueString|True|False|True|True",
+                    svcB.Status + "|" + (svcB.RawText == badJson) + "|" + svcB.RawTextPresence + "|" + (svcB.LoadError == loadErrB) + "|" + svcB.IsDirty + "|" + (ReferenceEquals(svcB.CurrentToken, tokenB) && svcB.IsTokenCurrent(tokenB)) + "|" + (SnapshotFrom(ctxB) != null && ctxB.Backend.MemoryGet(ns, stateKey) == badJson));
+                Check("S-80 BadLocked：快照内存段 not_applicable、存储段保留坏原文", "not_applicable|value_string|True",
+                    PayloadField(SnapshotFrom(ctxB), "memoryStatePresence") + "|" + PayloadField(SnapshotFrom(ctxB), "storagePresence") + "|" + (DecodeBase64Utf8(PayloadField(SnapshotFrom(ctxB), "storageRawBase64")) == badJson));
+            }
+
+            // S-81：Loaded 且 RawTextPresence=KeyAbsent（无键读档）
+            {
+                ServiceContext ctx = NewContext("run-81", 1);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                Check("S-81 准备：无键读档→Loaded、RawText=null、Presence=KeyAbsent、Dirty=false", "Loaded|True|KeyAbsent|False",
+                    svc.Status + "|" + (svc.RawText == null) + "|" + svc.RawTextPresence + "|" + svc.IsDirty);
+                SaveSessionToken oldToken = svc.CurrentToken;
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(oldToken, out replacedRaw, out error);
+                string payload = SnapshotFrom(ctx);
+                Check("S-81 返回 true、replacedRawText=null", "True|True|True", ok + "|" + (error == null) + "|" + (replacedRaw == null));
+                Check("S-81 快照 storagePresence=absent（长度 0、Base64 空，不为 value_null）", "absent|0|True|False",
+                    PayloadField(payload, "storagePresence") + "|" + PayloadField(payload, "storageRawLength") + "|" + (PayloadField(payload, "storageRawBase64") == "") + "|" + (PayloadField(payload, "storagePresence") == "value_null"));
+                Check("S-81 快照 memoryStatePresence=present 且解码=默认状态 JSON", "present|True",
+                    PayloadField(payload, "memoryStatePresence") + "|" + (DecodeBase64Utf8(PayloadField(payload, "memoryStateBase64")) == defaultJson));
+                Check("S-81 状态键写入默认 JSON 1 次、无额外读写（Set=2/Get=1/Has=0）", "2|1|0|True",
+                    ctx.Backend.SetCalls + "|" + ctx.Backend.GetCalls + "|" + ctx.Backend.HasCalls + "|" + (ctx.Backend.SetHistory.Count == 2 && ctx.Backend.SetHistory[1].Key == ns + ":" + stateKey && ctx.Backend.SetHistory[1].Value == defaultJson));
+                Check("S-81 重置后：Loaded、RawText=默认、ValueString、Dirty=false、新令牌有效、旧令牌已失效", "Loaded|True|ValueString|False|True|False",
+                    svc.Status + "|" + (svc.RawText == defaultJson) + "|" + svc.RawTextPresence + "|" + svc.IsDirty + "|" + svc.IsTokenCurrent(svc.CurrentToken) + "|" + svc.IsTokenCurrent(oldToken));
+                Check("S-81 日志明确“已确认状态键不存在”与 storagePresence=absent", "True|True",
+                    ctx.AllLogs().Contains("已确认状态键不存在") + "|" + ctx.AllLogs().Contains("storagePresence=absent"));
+            }
+
+            // S-82：默认目标符合 LunStateCodec 规范且为独立提交对象
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 21, Addiction = 2 });
+                ServiceContext ctx = NewContext("run-82", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token0 = svc.CurrentToken;
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(token0, out replacedRaw, out error);
+
+                LunState parsed;
+                string parseErr;
+                bool parsedOk = LunStateCodec.TryDeserialize(svc.RawText, out parsed, out parseErr) && parsed != null;
+                Check("S-82 重置成功且默认 JSON 可经 LunStateCodec.TryDeserialize 成功", "True|True", ok + "|" + parsedOk);
+                string scalarSummary = parsedOk
+                    ? parsed.Schema + "|" + parsed.Phase + "|" + (parsed.Line.Length == 0 ? "unset" : parsed.Line) + "|" + parsed.Favor + "|" + parsed.Addiction + "|" + Fmt(parsed.Exposure)
+                        + "|" + parsed.FrozenUntilDay + "|" + parsed.LastExposureTickDay + "|" + parsed.Rank + "|" + parsed.LastVisitDay
+                        + "|" + parsed.PendingAddictionDelta + "|" + parsed.PendingAddictionReduction + "|" + parsed.ThanksPending + "|" + parsed.LowPotencyFeedbackPending
+                        + "|" + parsed.InspectionReplaceArmed + "|" + parsed.EvidenceRemoveDay + "|" + parsed.ContrabandTotal + "|" + parsed.PatrolOpp7 + "|" + parsed.DeathPending + "|" + parsed.LunDead
+                    : "parse-failed";
+                Check("S-82 默认字段等于 new LunState()（schema=1/pre/未定线/全 0/false/patrolOpp7=disabled）",
+                    "1|pre|unset|0|0|0.0|0|0|0|0|0|0|False|False|False|0|0|disabled|False|False", scalarSummary);
+                bool oppsDefault = parsedOk && parsed.Opps != null && parsed.Opps.Length == 6;
+                if (oppsDefault)
+                {
+                    for (int i = 0; i < parsed.Opps.Length; i++)
+                    {
+                        Opportunity opp = parsed.Opps[i];
+                        if (opp == null || opp.State != OpportunityStates.Locked || opp.Day != 0)
+                        {
+                            oppsDefault = false;
+                        }
+                    }
+                }
+                Check("S-82 opps：6 项全为 locked/day=0；pendingReport/visit/inspection/routineReview/reviewFlags 均 null；stashDeliveries 空", "True|True|True|True|True|True|True|True",
+                    oppsDefault + "|" + (parsedOk && parsed.PendingReport == null) + "|" + (parsedOk && parsed.Visit == null) + "|" + (parsedOk && parsed.Inspection == null) + "|" + (parsedOk && parsed.RoutineReview == null) + "|" + (parsedOk && parsed.ReviewFlags == null) + "|" + (parsedOk && parsed.StashDeliveries != null && parsed.StashDeliveries.Count == 0) + "|" + (parsedOk && SerializeOrNull(parsed) == svc.RawText));
+
+                LunState copy1;
+                string copy1Err;
+                bool copy1Ok = svc.TryCopyState(svc.CurrentToken, out copy1, out copy1Err);
+                copy1.Favor = 99;
+                copy1.Exposure = 30.0;
+                copy1.Opps[0].State = OpportunityStates.Done;
+                copy1.Opps[0].Day = 7;
+                LunState copy2;
+                string copy2Err;
+                bool copy2Ok = svc.TryCopyState(svc.CurrentToken, out copy2, out copy2Err);
+                Check("S-82 正式状态与副本隔离：改副本后正式仍默认（Favor=0/Exposure=0/opp0=locked/0），副本为不同实例", "True|True|True|0|0.0|locked|0|True",
+                    copy1Ok + "|" + copy2Ok + "|" + (!ReferenceEquals(copy1, copy2)) + "|" + (copy2Ok ? copy2.Favor : -1) + "|" + (copy2Ok ? Fmt(copy2.Exposure) : "?") + "|" + (copy2Ok ? copy2.Opps[0].State : "?") + "|" + (copy2Ok ? copy2.Opps[0].Day : -1) + "|" + (copy2Ok && SerializeOrNull(copy2) == svc.RawText));
+            }
+
+            // S-83：成功后的令牌语义；失败路径不换令牌
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 3 });
+                ServiceContext ctx = NewContext("run-83", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token0 = svc.CurrentToken;
+                string replacedRaw;
+                string error;
+                svc.TryForceReset(token0, out replacedRaw, out error);
+                SaveSessionToken token1 = svc.CurrentToken;
+                Check("S-83 成功后：旧令牌 IsTokenCurrent=false；新令牌非空、非同一引用、代次更高、IsTokenCurrent=true", "False|True|True|True|True",
+                    svc.IsTokenCurrent(token0) + "|" + (token1 != null) + "|" + (token1 != null && !ReferenceEquals(token1, token0)) + "|" + (token1 != null && token1.Generation > token0.Generation) + "|" + svc.IsTokenCurrent(token1));
+
+                int setsAfterReset = ctx.Backend.SetCalls;
+                LunState copyOld;
+                string copyOldErr;
+                string mutateOldErr;
+                string saveOldErr;
+                bool copyOldOk = svc.TryCopyState(token0, out copyOld, out copyOldErr);
+                bool mutateOldOk = svc.TryMutate(token0, s => s.Favor = 66, out mutateOldErr);
+                bool saveOldOk = svc.TrySave(token0, out saveOldErr);
+                Check("S-83 旧令牌 TryCopyState/TryMutate/TrySave 全拒且无新增写入", "False|False|False|" + setsAfterReset,
+                    copyOldOk + "|" + mutateOldOk + "|" + saveOldOk + "|" + ctx.Backend.SetCalls);
+
+                LunState copyNew;
+                string copyNewErr;
+                string mutateNewErr;
+                string saveNewErr;
+                bool copyNewOk = svc.TryCopyState(token1, out copyNew, out copyNewErr);
+                bool mutateNewOk = svc.TryMutate(token1, s => s.Favor = 21, out mutateNewErr);
+                bool saveNewOk = svc.TrySave(token1, out saveNewErr);
+                Check("S-83 新令牌可正常 TryCopyState/TryMutate/TrySave（Set=重置 2+保存 1=3）", "True|True|True|3|False",
+                    copyNewOk + "|" + mutateNewOk + "|" + saveNewOk + "|" + ctx.Backend.SetCalls + "|" + svc.IsTokenCurrent(token0));
+
+                ServiceContext ctxFail = NewContext("run-83f", 2);
+                ctxFail.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svcFail = ctxFail.CreateService();
+                svcFail.OnGameLoadedNormal();
+                SaveSessionToken tokenF = svcFail.CurrentToken;
+                ctxFail.Backend.ThrowOnSetKeys.Add(ns + ":" + snapshotKey);
+                string replacedF;
+                string errorF;
+                bool okF = svcFail.TryForceReset(tokenF, out replacedF, out errorF);
+                Check("S-83 失败路径（快照写入失败）不换令牌：CurrentToken 仍为原引用且有效", "False|True|True|True",
+                    okF + "|" + ReferenceEquals(svcFail.CurrentToken, tokenF) + "|" + svcFail.IsTokenCurrent(tokenF) + "|" + (svcFail.CurrentToken.Generation == tokenF.Generation));
+            }
+
+            // S-84：成功后 Dirty 提交语义、保存与再次重置（双段快照）
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 10 });
+                ServiceContext ctx = NewContext("run-84", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token0 = svc.CurrentToken;
+                string replaced0;
+                string error0;
+                bool ok0 = svc.TryForceReset(token0, out replaced0, out error0);
+                SaveSessionToken token1 = svc.CurrentToken;
+                Check("S-84 首次重置成功：Dirty=false、RawText=默认、ValueString", "True|False|True|ValueString",
+                    ok0 + "|" + svc.IsDirty + "|" + (svc.RawText == defaultJson) + "|" + svc.RawTextPresence);
+
+                ctx.Backend.ResetCalls();
+                string saveErr;
+                bool saveOk = svc.TrySave(token1, out saveErr);
+                Check("S-84 新令牌 TrySave 成功：Set=1、RawText 仍默认、Dirty=false、令牌未换", "True|1|True|False|True",
+                    saveOk + "|" + ctx.Backend.SetCalls + "|" + (svc.RawText == defaultJson) + "|" + svc.IsDirty + "|" + ReferenceEquals(svc.CurrentToken, token1));
+
+                string mutateErr;
+                bool mutateOk = svc.TryMutate(token1, s => { s.Favor = 55; s.Exposure = 2.5; }, out mutateErr);
+                Check("S-84 TryMutate 后 Dirty=true、RawText 仍默认（未保存）", "True|True|True",
+                    mutateOk + "|" + svc.IsDirty + "|" + (svc.RawText == defaultJson));
+
+                LunState dirtyCopy;
+                string copyErr;
+                svc.TryCopyState(token1, out dirtyCopy, out copyErr);
+                string expectedSecondMemoryJson = SerializeOrNull(dirtyCopy);
+
+                ctx.Backend.ResetCalls();
+                string replaced1;
+                string error1;
+                bool ok1 = svc.TryForceReset(token1, out replaced1, out error1);
+                string payload = SnapshotFrom(ctx);
+                Check("S-84 再次重置成功：replacedRawText=上次默认 JSON、Set=2", "True|True|True|True|2",
+                    ok1 + "|" + (error1 == null) + "|" + string.Equals(replaced1, defaultJson, StringComparison.Ordinal) + "|" + (ctx.Backend.SetHistory.Count == 2) + "|" + ctx.Backend.SetCalls);
+                Check("S-84 再次重置快照：存储段=上次默认 JSON（value_string）、内存段=含新修改的当前状态 JSON（present、两段不同）", "value_string|True|present|True|True",
+                    PayloadField(payload, "storagePresence") + "|" + (DecodeBase64Utf8(PayloadField(payload, "storageRawBase64")) == defaultJson)
+                    + "|" + PayloadField(payload, "memoryStatePresence") + "|" + (DecodeBase64Utf8(PayloadField(payload, "memoryStateBase64")) == expectedSecondMemoryJson)
+                    + "|" + (DecodeBase64Utf8(PayloadField(payload, "memoryStateBase64")) != defaultJson));
+                Check("S-84 再次重置元数据：statusBefore=Loaded、dirtyBefore=true", "Loaded|true",
+                    PayloadField(payload, "statusBefore") + "|" + PayloadField(payload, "dirtyBefore"));
+                Check("S-84 再次重置后：Dirty=false、RawText=默认、ValueString；旧令牌失效、新令牌有效且代次更高", "False|True|ValueString|False|False|True",
+                    svc.IsDirty + "|" + (svc.RawText == defaultJson) + "|" + svc.RawTextPresence + "|" + svc.IsTokenCurrent(token1) + "|" + ReferenceEquals(svc.CurrentToken, token1) + "|" + (svc.CurrentToken.Generation > token1.Generation && svc.IsTokenCurrent(svc.CurrentToken)));
+            }
+
+            // S-85：命名空间/其他键隔离、不删键不写 null/空串；状态读取不读快照键
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 11 });
+                ServiceContext ctx = NewContext("run-85", 5);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                ctx.Backend.Seed(ns, "other_key", "other-value");
+                ctx.Backend.Seed("other_mod", stateKey, "other-mod-value");
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token = svc.CurrentToken;
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(token, out replacedRaw, out error);
+                string payload = SnapshotFrom(ctx);
+
+                Check("S-85 重置成功；其他同命名空间键与其他模组同名键内容不变", "True|True|other-value|other-mod-value|True|True",
+                    ok + "|" + (ctx.Backend.MemoryHas(ns, "other_key") && ctx.Backend.MemoryHas("other_mod", stateKey))
+                    + "|" + ctx.Backend.MemoryGet(ns, "other_key") + "|" + ctx.Backend.MemoryGet("other_mod", stateKey)
+                    + "|" + (ctx.Backend.MemoryHas(ns, stateKey) && ctx.Backend.MemoryHas(ns, snapshotKey))
+                    + "|" + (ctx.Backend.DiskGet(ns, "other_key") == "other-value" && ctx.Backend.DiskGet("other_mod", stateKey) == "other-mod-value"));
+                bool allInNamespace = ctx.Backend.SetHistory.Count == 2;
+                bool noNullOrEmpty = true;
+                for (int i = 0; i < ctx.Backend.SetHistory.Count; i++)
+                {
+                    if (!ctx.Backend.SetHistory[i].Key.StartsWith(ns + ":", StringComparison.Ordinal)
+                        || string.IsNullOrEmpty(ctx.Backend.SetHistory[i].Value))
+                    {
+                        allInNamespace = false;
+                    }
+
+                    if (ctx.Backend.SetHistory[i].Key.Contains(ns + ":" + snapshotKey) || ctx.Backend.SetHistory[i].Key.Contains(ns + ":" + stateKey))
+                    {
+                        // 正常范围内
+                    }
+                    else
+                    {
+                        allInNamespace = false;
+                    }
+                }
+
+                Check("S-85 仅写快照键+状态键各 1 次、均在本命名空间、均非 null/空串、无删键/写其他键", "True|True",
+                    allInNamespace + "|" + noNullOrEmpty);
+
+                string payloadBefore = payload;
+                ctx.Backend.ResetCalls();
+                svc.OnGameLoadedNormal();
+                Check("S-85 再次读档只读 StateKey（不因快照键误判坏档、不影响 RawTextPresence、快照不被读取/改写）", "Loaded|True|ValueString|False|Has:" + ns + ":" + stateKey + "|Get:" + ns + ":" + stateKey + "|True",
+                    svc.Status + "|" + (svc.RawText == defaultJson) + "|" + svc.RawTextPresence + "|" + svc.IsDirty + "|" + CallsText(ctx) + "|" + (SnapshotFrom(ctx) == payloadBefore));
+            }
+
+            // S-86：BadLocked Unknown（Has/Get 抛异常）重试读取成功三态（a 非法串 / b 键不存在 / c 读到 null / d 读到空串）
+            {
+                string illegal = "{\"schema\":1,\"favor\":-1}";
+
+                // a：Has 抛异常 → 重试 Has=true、Get 返回非法字符串
+                ServiceContext ctxA = NewContext("run-86a", 1);
+                ctxA.Backend.Seed(ns, stateKey, illegal);
+                ctxA.Backend.ThrowOnHas = true;
+                LunStateService svcA = ctxA.CreateService();
+                svcA.OnGameLoadedNormal();
+                ctxA.Backend.ThrowOnHas = false;
+                SaveSessionToken tokenA = svcA.CurrentToken;
+                Check("S-86a 重试前：仍 BadLocked、RawText=null、Presence=Unknown、原 LoadError 非空", "BadLocked|True|Unknown|True",
+                    svcA.Status + "|" + (svcA.RawText == null) + "|" + svcA.RawTextPresence + "|" + (!string.IsNullOrEmpty(svcA.LoadError)));
+                ctxA.Backend.ResetCalls();
+                string replacedA;
+                string errorA;
+                bool okA = svcA.TryForceReset(tokenA, out replacedA, out errorA);
+                string payloadA = SnapshotFrom(ctxA);
+                Check("S-86a 重试确认 value_string 后重置成功：replacedRaw=非法串、快照存储段 value_string 解码一致、内存段 not_applicable", "True|True|value_string|True|not_applicable",
+                    okA + "|" + string.Equals(replacedA, illegal, StringComparison.Ordinal) + "|" + PayloadField(payloadA, "storagePresence") + "|" + (DecodeBase64Utf8(PayloadField(payloadA, "storageRawBase64")) == illegal) + "|" + PayloadField(payloadA, "memoryStatePresence"));
+                Check("S-86a 重试只读确认→快照→状态键 各 1 次（Has=1/Get=2/Set=2）", "Has:" + ns + ":" + stateKey + "|Get:" + ns + ":" + stateKey + "|Set:" + ns + ":" + snapshotKey + "|Get:" + ns + ":" + snapshotKey + "|Set:" + ns + ":" + stateKey + "|1|2|2",
+                    CallsText(ctxA) + "|" + ctxA.Backend.HasCalls + "|" + ctxA.Backend.GetCalls + "|" + ctxA.Backend.SetCalls);
+                Check("S-86a 重置后：Loaded、RawText=默认、ValueString、Dirty=false、LoadError=null、新令牌有效、旧令牌失效", "Loaded|True|ValueString|False|True|True|False",
+                    svcA.Status + "|" + (svcA.RawText == defaultJson) + "|" + svcA.RawTextPresence + "|" + svcA.IsDirty + "|" + (svcA.LoadError == null) + "|" + svcA.IsTokenCurrent(svcA.CurrentToken) + "|" + svcA.IsTokenCurrent(tokenA));
+                Check("S-86a 日志记录重试确认结果（value_string 与原文）", true, ctxA.AllLogs().Contains("storagePresence=value_string") && ctxA.AllLogs().Contains(illegal));
+
+                // b：Has 抛异常 → 重试 Has=false（键不存在）
+                ServiceContext ctxB = NewContext("run-86b", 2);
+                ctxB.Backend.ThrowOnHas = true;
+                LunStateService svcB = ctxB.CreateService();
+                svcB.OnGameLoadedNormal();
+                ctxB.Backend.ThrowOnHas = false;
+                SaveSessionToken tokenB = svcB.CurrentToken;
+                ctxB.Backend.ResetCalls();
+                string replacedB;
+                string errorB;
+                bool okB = svcB.TryForceReset(tokenB, out replacedB, out errorB);
+                string payloadB = SnapshotFrom(ctxB);
+                Check("S-86b 重试确认键不存在：重置成功、replacedRaw=null、存储段 absent（长度 0）、内存段 not_applicable（BadLocked 起点、长度 0）", "True|True|absent|0|not_applicable|0",
+                    okB + "|" + (errorB == null && replacedB == null) + "|" + PayloadField(payloadB, "storagePresence") + "|" + PayloadField(payloadB, "storageRawLength") + "|" + PayloadField(payloadB, "memoryStatePresence") + "|" + PayloadField(payloadB, "memoryStateLength"));
+                Check("S-86b 仅快照+状态键各写 1 次（Set=2/Get=1/Has=1）且状态正确", "2|1|1|Loaded|True|ValueString|False",
+                    ctxB.Backend.SetCalls + "|" + ctxB.Backend.GetCalls + "|" + ctxB.Backend.HasCalls + "|" + svcB.Status + "|" + (svcB.RawText == defaultJson) + "|" + svcB.RawTextPresence + "|" + svcB.IsDirty);
+
+                // c：Get 抛异常 → 重试 Has=true、Get 返回 null（ValueNull）
+                ServiceContext ctxC = NewContext("run-86c", 3);
+                ctxC.Backend.Seed(ns, stateKey, null);
+                ctxC.Backend.ThrowOnGet = true;
+                LunStateService svcC = ctxC.CreateService();
+                svcC.OnGameLoadedNormal();
+                Check("S-86c 重试前：内存键存在（值为 null），BadLocked/Unknown", "BadLocked|True|Unknown|True",
+                    svcC.Status + "|" + (svcC.RawText == null) + "|" + svcC.RawTextPresence + "|" + ctxC.Backend.MemoryHas(ns, stateKey));
+                ctxC.Backend.ThrowOnGet = false;
+                SaveSessionToken tokenC = svcC.CurrentToken;
+                ctxC.Backend.ResetCalls();
+                string replacedC;
+                string errorC;
+                bool okC = svcC.TryForceReset(tokenC, out replacedC, out errorC);
+                string payloadC = SnapshotFrom(ctxC);
+                Check("S-86c 重试成功读到 null→storagePresence=value_null（长度 0/Base64 空、区别于 absent）、replacedRaw=null、重置成功", "True|value_null|0|True|True|True",
+                    okC + "|" + PayloadField(payloadC, "storagePresence") + "|" + PayloadField(payloadC, "storageRawLength") + "|" + (PayloadField(payloadC, "storageRawBase64") == "") + "|" + (replacedC == null) + "|" + (PayloadField(payloadC, "memoryStatePresence") == "not_applicable"));
+                Check("S-86c 仅快照+状态键各写 1 次（Set=2/Get=2/Has=1）且状态正确", "2|2|1|Loaded|True|ValueString|False",
+                    ctxC.Backend.SetCalls + "|" + ctxC.Backend.GetCalls + "|" + ctxC.Backend.HasCalls + "|" + svcC.Status + "|" + (svcC.RawText == defaultJson) + "|" + svcC.RawTextPresence + "|" + svcC.IsDirty);
+
+                // d：Get 抛异常 → 重试 Has=true、Get 返回空串 ""（ValueString，区别于 null/absent）
+                ServiceContext ctxD = NewContext("run-86d", 4);
+                ctxD.Backend.Seed(ns, stateKey, "");
+                ctxD.Backend.ThrowOnGet = true;
+                LunStateService svcD = ctxD.CreateService();
+                svcD.OnGameLoadedNormal();
+                ctxD.Backend.ThrowOnGet = false;
+                SaveSessionToken tokenD = svcD.CurrentToken;
+                ctxD.Backend.ResetCalls();
+                string replacedD;
+                string errorD;
+                bool okD = svcD.TryForceReset(tokenD, out replacedD, out errorD);
+                string payloadD = SnapshotFrom(ctxD);
+                Check("S-86d 空串：storagePresence=value_string（长度 0/Base64 空，区别于 null/absent）、replacedRaw=\"\"（非 null）、重置成功", "True|value_string|0|True|True|True|True",
+                    okD + "|" + PayloadField(payloadD, "storagePresence") + "|" + PayloadField(payloadD, "storageRawLength") + "|" + (PayloadField(payloadD, "storageRawBase64") == "") + "|" + (replacedD == "" && replacedD != null) + "|" + (PayloadField(payloadD, "memoryStatePresence") == "not_applicable") + "|" + (errorD == null));
+                Check("S-86d 仅快照+状态键各写 1 次（Set=2/Get=2/Has=1）且状态正确", "2|2|1|Loaded|True|ValueString|False",
+                    ctxD.Backend.SetCalls + "|" + ctxD.Backend.GetCalls + "|" + ctxD.Backend.HasCalls + "|" + svcD.Status + "|" + (svcD.RawText == defaultJson) + "|" + svcD.RawTextPresence + "|" + svcD.IsDirty);
+            }
+
+            // S-87：BadLocked Unknown 重试仍失败（A/B/C 三种）
+            {
+                // A：Has 抛异常后重试 Has 仍抛异常
+                ServiceContext ctxA = NewContext("run-87a", 1);
+                ctxA.Backend.ThrowOnHas = true;
+                LunStateService svcA = ctxA.CreateService();
+                svcA.OnGameLoadedNormal();
+                string loadErrA = svcA.LoadError;
+                SaveSessionToken tokenA = svcA.CurrentToken;
+                ctxA.Backend.ResetCalls();
+                string replacedA;
+                string errorA;
+                bool okA = svcA.TryForceReset(tokenA, out replacedA, out errorA);
+                Check("S-87A 重试 Has 仍抛异常：false、错误含“原始存档内容未能确认”", "False|True|True",
+                    okA + "|" + (errorA != null && errorA.Contains("原始存档内容未能确认")) + "|" + (replacedA == null));
+                Check("S-87A Set=0、Has 重试 1 次、Get=0、仍 BadLocked/Unknown/Raw=null、LoadError/Dirty/令牌不变", "0|1|0|BadLocked|Unknown|True|True|False|True|True",
+                    ctxA.Backend.SetCalls + "|" + ctxA.Backend.HasCalls + "|" + ctxA.Backend.GetCalls + "|" + svcA.Status + "|" + svcA.RawTextPresence + "|" + (svcA.RawText == null) + "|" + (svcA.LoadError == loadErrA) + "|" + svcA.IsDirty + "|" + (ReferenceEquals(svcA.CurrentToken, tokenA) && svcA.IsTokenCurrent(tokenA)) + "|" + (ReadServiceState(svcA) == null));
+                Check("S-87A 日志记录重试失败与拒绝结果", "True|True",
+                    ctxA.AllLogs().Contains("原始存档内容未能确认") + "|" + ctxA.AllLogs().Contains("强制重置失败"));
+
+                // B：Get 抛异常（读档时）后重试 Has=true、Get 仍抛异常
+                ServiceContext ctxB = NewContext("run-87b", 2);
+                ctxB.Backend.Seed(ns, stateKey, "{\"schema\":1,\"favor\":-1}");
+                ctxB.Backend.ThrowOnGet = true;
+                LunStateService svcB = ctxB.CreateService();
+                svcB.OnGameLoadedNormal();
+                string loadErrB = svcB.LoadError;
+                SaveSessionToken tokenB = svcB.CurrentToken;
+                ctxB.Backend.ResetCalls();
+                string replacedB;
+                string errorB;
+                bool okB = svcB.TryForceReset(tokenB, out replacedB, out errorB);
+                Check("S-87B 重试 Get 仍抛异常：false、错误含“原始存档内容未能确认”、Set=0、Has=1/Get=1", "False|True|True|0|1|1",
+                    okB + "|" + (errorB != null && errorB.Contains("原始存档内容未能确认")) + "|" + (replacedB == null) + "|" + ctxB.Backend.SetCalls + "|" + ctxB.Backend.HasCalls + "|" + ctxB.Backend.GetCalls);
+                Check("S-87B 仍 BadLocked/Unknown/Raw=null、LoadError/Dirty/令牌不变、无 State 可读", "BadLocked|Unknown|True|True|False|True|True",
+                    svcB.Status + "|" + svcB.RawTextPresence + "|" + (svcB.RawText == null) + "|" + (svcB.LoadError == loadErrB) + "|" + svcB.IsDirty + "|" + (ReferenceEquals(svcB.CurrentToken, tokenB) && svcB.IsTokenCurrent(tokenB)) + "|" + (ReadServiceState(svcB) == null));
+
+                // C：Has 抛异常（读档时）后重试 Has=true、Get 抛异常
+                ServiceContext ctxC = NewContext("run-87c", 3);
+                ctxC.Backend.Seed(ns, stateKey, "{\"schema\":1,\"favor\":-1}");
+                ctxC.Backend.ThrowOnHas = true;
+                LunStateService svcC = ctxC.CreateService();
+                svcC.OnGameLoadedNormal();
+                string loadErrC = svcC.LoadError;
+                ctxC.Backend.ThrowOnHas = false;
+                ctxC.Backend.ThrowOnGet = true;
+                SaveSessionToken tokenC = svcC.CurrentToken;
+                ctxC.Backend.ResetCalls();
+                string replacedC;
+                string errorC;
+                bool okC = svcC.TryForceReset(tokenC, out replacedC, out errorC);
+                Check("S-87C 重试 Has=true 后 Get 抛异常：false、错误含“原始存档内容未能确认”、Set=0、Has=1/Get=1", "False|True|True|0|1|1",
+                    okC + "|" + (errorC != null && errorC.Contains("原始存档内容未能确认")) + "|" + (replacedC == null) + "|" + ctxC.Backend.SetCalls + "|" + ctxC.Backend.HasCalls + "|" + ctxC.Backend.GetCalls);
+                Check("S-87C 仍 BadLocked/Unknown/Raw=null、LoadError/Dirty/令牌不变、无 State 可读", "BadLocked|Unknown|True|True|False|True|True",
+                    svcC.Status + "|" + svcC.RawTextPresence + "|" + (svcC.RawText == null) + "|" + (svcC.LoadError == loadErrC) + "|" + svcC.IsDirty + "|" + (ReferenceEquals(svcC.CurrentToken, tokenC) && svcC.IsTokenCurrent(tokenC)) + "|" + (ReadServiceState(svcC) == null));
+            }
+
+            // S-88：快照 payload 三态与双段结构（absent / value_null / value_string 非空 / value_string 空串；present / not_applicable）
+            {
+                string badJson = "{\"schema\":1,\"favor\":-1}";
+
+                // absent（无键 Loaded，内存默认）
+                ServiceContext ctxAbsent = NewContext("run-88a", 1);
+                LunStateService svcAbsent = ctxAbsent.CreateService();
+                svcAbsent.OnGameLoadedNormal();
+                ctxAbsent.Backend.ResetCalls();
+                string tmp;
+                string errTmp;
+                svcAbsent.TryForceReset(svcAbsent.CurrentToken, out tmp, out errTmp);
+                string pAbsent = SnapshotFrom(ctxAbsent);
+
+                // value_null（Get 返回 null 的 BadLocked，内存 not_applicable）
+                ServiceContext ctxNull = NewContext("run-88n", 2);
+                ctxNull.Backend.Seed(ns, stateKey, null);
+                LunStateService svcNull = ctxNull.CreateService();
+                svcNull.OnGameLoadedNormal();
+                ctxNull.Backend.ResetCalls();
+                bool okNull = svcNull.TryForceReset(svcNull.CurrentToken, out tmp, out errTmp);
+                string pNull = SnapshotFrom(ctxNull);
+
+                // value_string 非空（非法 JSON 的 BadLocked，内存 not_applicable）
+                ServiceContext ctxNonEmpty = NewContext("run-88s", 3);
+                ctxNonEmpty.Backend.Seed(ns, stateKey, badJson);
+                LunStateService svcNonEmpty = ctxNonEmpty.CreateService();
+                svcNonEmpty.OnGameLoadedNormal();
+                ctxNonEmpty.Backend.ResetCalls();
+                bool okNonEmpty = svcNonEmpty.TryForceReset(svcNonEmpty.CurrentToken, out tmp, out errTmp);
+                string pNonEmpty = SnapshotFrom(ctxNonEmpty);
+
+                // value_string 空串 ""（BadLocked，内存 not_applicable）
+                ServiceContext ctxEmpty = NewContext("run-88e", 4);
+                ctxEmpty.Backend.Seed(ns, stateKey, "");
+                LunStateService svcEmpty = ctxEmpty.CreateService();
+                svcEmpty.OnGameLoadedNormal();
+                ctxEmpty.Backend.ResetCalls();
+                bool okEmpty = svcEmpty.TryForceReset(svcEmpty.CurrentToken, out tmp, out errTmp);
+                string pEmpty = SnapshotFrom(ctxEmpty);
+
+                // Loaded Dirty=true（内存 present 且与存储段不同）
+                ServiceContext ctxDirty = NewContext("run-88d", 5);
+                string seedJson = SerializeOrNull(new LunState { Favor = 10 });
+                ctxDirty.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svcDirty = ctxDirty.CreateService();
+                svcDirty.OnGameLoadedNormal();
+                SaveSessionToken tokenDirty = svcDirty.CurrentToken;
+                svcDirty.TryMutate(tokenDirty, s => s.Favor = 88, out errTmp);
+                LunState dirtyCopy;
+                svcDirty.TryCopyState(tokenDirty, out dirtyCopy, out errTmp);
+                string dirtyJson = SerializeOrNull(dirtyCopy);
+                ctxDirty.Backend.ResetCalls();
+                bool okDirty = svcDirty.TryForceReset(tokenDirty, out tmp, out errTmp);
+                string pDirty = SnapshotFrom(ctxDirty);
+
+                Check("S-88 五次重置均成功且 payload 非空、首行均为固定前缀", "True|True|True|True|True|True",
+                    okNull + "|" + okNonEmpty + "|" + okEmpty + "|" + okDirty + "|" + (pDirty != null && pDirty.StartsWith(LunStateService.PreResetSnapshotPrefix + "\n", StringComparison.Ordinal)) + "|" + (pAbsent != null && pNull != null && pNonEmpty != null && pEmpty != null));
+                Check("S-88 存储三态精确互斥：absent/value_null/value_string/value_string(空串)", "absent|value_null|value_string|value_string",
+                    PayloadField(pAbsent, "storagePresence") + "|" + PayloadField(pNull, "storagePresence") + "|" + PayloadField(pNonEmpty, "storagePresence") + "|" + PayloadField(pEmpty, "storagePresence"));
+                Check("S-88 absent 与 value_null 长度 0/Base64 空但 presence 不同；空串为 value_string 长度 0/Base64 空（≠ null/absent）", "0|0|True|True|True|True|0||True",
+                    PayloadField(pAbsent, "storageRawLength") + "|" + PayloadField(pNull, "storageRawLength")
+                    + "|" + (PayloadField(pAbsent, "storageRawBase64") == "") + "|" + (PayloadField(pNull, "storageRawBase64") == "")
+                    + "|" + (PayloadField(pAbsent, "storagePresence") != PayloadField(pNull, "storagePresence"))
+                    + "|" + (PayloadField(pEmpty, "storagePresence") == "value_string" && PayloadField(pEmpty, "storagePresence") != PayloadField(pNull, "storagePresence"))
+                    + "|" + PayloadField(pEmpty, "storageRawLength") + "|" + PayloadField(pEmpty, "storageRawBase64")
+                    + "|" + (PayloadField(pEmpty, "storageRawBase64") == ""));
+                Check("S-88 value_string 非空：长度与 Base64 解码逐字符等于 badJson", true,
+                    PayloadField(pNonEmpty, "storageRawLength") == badJson.Length.ToString() && (DecodeBase64Utf8(PayloadField(pNonEmpty, "storageRawBase64")) == badJson));
+                Check("S-88 内存段：absent→present(默认 JSON)、value_null/non-empty/empty→not_applicable(长度0/Base64空)", "present|True|not_applicable|not_applicable|not_applicable|0|True",
+                    PayloadField(pAbsent, "memoryStatePresence") + "|" + (DecodeBase64Utf8(PayloadField(pAbsent, "memoryStateBase64")) == defaultJson)
+                    + "|" + PayloadField(pNull, "memoryStatePresence") + "|" + PayloadField(pNonEmpty, "memoryStatePresence") + "|" + PayloadField(pEmpty, "memoryStatePresence")
+                    + "|" + PayloadField(pNull, "memoryStateLength") + "|" + (PayloadField(pNull, "memoryStateBase64") == "" && PayloadField(pNonEmpty, "memoryStateBase64") == "" && PayloadField(pEmpty, "memoryStateBase64") == ""));
+                Check("S-88 Dirty 示例：存储段与内存段内容不同且分段分明（storage=seedJson、memory=dirtyJson）", "value_string|present|True|True|True",
+                    PayloadField(pDirty, "storagePresence") + "|" + PayloadField(pDirty, "memoryStatePresence")
+                    + "|" + (DecodeBase64Utf8(PayloadField(pDirty, "storageRawBase64")) == seedJson)
+                    + "|" + (DecodeBase64Utf8(PayloadField(pDirty, "memoryStateBase64")) == dirtyJson)
+                    + "|" + (PayloadField(pDirty, "storageRawBase64") != PayloadField(pDirty, "memoryStateBase64") && dirtyJson != seedJson));
+                DateTime dirtyUtc;
+                bool dirtyUtcOk = DateTime.TryParse(PayloadField(pDirty, "capturedUtc"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out dirtyUtc) && dirtyUtc.Kind == DateTimeKind.Utc;
+                Check("S-88 Dirty 元数据完整：capturedUtc(UTC)/statusBefore=Loaded/dirtyBefore=true/slotId=5/runId=run-88d/tokenGeneration", "True|Loaded|true|5|run-88d|" + tokenDirty.Generation,
+                    dirtyUtcOk + "|" + PayloadField(pDirty, "statusBefore") + "|" + PayloadField(pDirty, "dirtyBefore") + "|" + PayloadField(pDirty, "slotId") + "|" + PayloadField(pDirty, "runId") + "|" + PayloadField(pDirty, "tokenGeneration"));
+                Check("S-88 日志同时含两段标签（存储原文段/内存状态段）且不混写", "True|True",
+                    ctxDirty.AllLogs().Contains("[存储原文段]") + "|" + ctxDirty.AllLogs().Contains("[内存状态段]"));
+            }
+
+            // S-89：Loaded 且 Dirty=true 时当前内存状态序列化失败（测试专用反射注入不合法内存状态）→ 拒绝重置
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 5 });
+                ServiceContext ctx = NewContext("run-89", 6);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token = svc.CurrentToken;
+                string mutateErr;
+                bool mutated = svc.TryMutate(token, s => s.Favor = 66, out mutateErr);
+                FieldInfo stateField = typeof(LunStateService).GetField("state", BindingFlags.NonPublic | BindingFlags.Instance);
+                object injected = new LunState { Favor = 999 };
+                stateField.SetValue(svc, injected);
+
+                ctx.Backend.ResetCalls();
+                string replacedRaw;
+                string error;
+                bool ok = svc.TryForceReset(token, out replacedRaw, out error);
+
+                Check("S-89 准备：Dirty=true，反射注入后的内部 state 引用为注入对象", "True|True|True",
+                    mutated + "|" + svc.IsDirty + "|" + ReferenceEquals(stateField.GetValue(svc), injected));
+                Check("S-89 返回 false、错误含“当前内存状态序列化失败”、replacedRaw=null、无异常外抛", "False|True|True",
+                    ok + "|" + (error != null && error.Contains("当前内存状态序列化失败")) + "|" + (replacedRaw == null));
+                Check("S-89 在任何存储写入前拒绝：Set=0/Get=0/Has=0、无快照与状态键写入", "0|0|0|False|True",
+                    ctx.Backend.SetCalls + "|" + ctx.Backend.GetCalls + "|" + ctx.Backend.HasCalls + "|" + ctx.Backend.MemoryHas(ns, snapshotKey) + "|" + (ctx.Backend.MemoryGet(ns, stateKey) == seedJson));
+                Check("S-89 内部 state 仍为注入对象、Status=Loaded、RawText 不变、Presence=ValueString、Dirty=true、LoadError=null", "True|Loaded|True|ValueString|True|True",
+                    ReferenceEquals(stateField.GetValue(svc), injected) + "|" + svc.Status + "|" + (svc.RawText == seedJson) + "|" + svc.RawTextPresence + "|" + svc.IsDirty + "|" + (svc.LoadError == null));
+                Check("S-89 当前令牌保持原引用且仍有效、代次未变", "True|True|True",
+                    ReferenceEquals(svc.CurrentToken, token) + "|" + svc.IsTokenCurrent(token) + "|" + (svc.CurrentToken.Generation == token.Generation));
+                Check("S-89 日志记录失败结果（含“当前内存状态序列化失败”）", true, ctx.AllLogs().Contains("当前内存状态序列化失败"));
+            }
+        }
+
+        private static void TestPanelActionConfirmState()
+        {
+            Section("24. 确认状态机与入口令牌解析（S-90–S-97，窗口 15 秒，绑定令牌/store/runID/slot/代次）");
+
+            GuardFakeStore storeA = new GuardFakeStore { RunId = "run-panel", SlotId = 1 };
+            SaveSessionToken tokenA = new SaveSessionToken(5, "run-panel", 1, storeA);
+            DateTime t0 = new DateTime(2026, 12, 26, 4, 0, 0, DateTimeKind.Utc);
+
+            // S-90：未武装/非法武装/入口 helper
+            {
+                F9ConfirmState st = new F9ConfirmState();
+                SaveSessionToken confirmed;
+                string error;
+                bool confirmOk = st.TryConfirm(F9ConfirmAction.ForceReset, t0, tokenA, t => true, out confirmed, out error);
+                Check("S-90 未武装确认返回 false、无令牌输出、错误非空、保持未武装", "False|True|True|False",
+                    confirmOk + "|" + (confirmed == null) + "|" + (error != null && error.Length > 0) + "|" + st.IsArmed);
+
+                string armErr1;
+                bool noneArm = st.TryArm(F9ConfirmAction.None, tokenA, t0, out armErr1);
+                Check("S-90 对 None 动作 TryArm 返回 false、错误非空、保持未武装", "False|True|False|None",
+                    noneArm + "|" + (armErr1 != null && armErr1.Length > 0) + "|" + st.IsArmed + "|" + st.ArmedAction);
+
+                string armErr2;
+                bool nullArm = st.TryArm(F9ConfirmAction.ForceReset, null, t0, out armErr2);
+                Check("S-90 对 null 令牌 TryArm 返回 false、错误非空、保持未武装", "False|True|False",
+                    nullArm + "|" + (armErr2 != null && armErr2.Length > 0) + "|" + st.IsArmed);
+
+                SaveSessionToken t1;
+                string e1;
+                bool r1 = F9EntryToken.TryResolveEntryToken(false, tokenA, out t1, out e1);
+                Check("S-90 入口 helper：isActive=false → false、不输出令牌、原因含“当前无活动会话令牌”", "False|True|True|True",
+                    r1 + "|" + (t1 == null) + "|" + (e1 != null && e1.Contains("当前无活动会话令牌")) + "|" + (e1 != null && e1.Contains("请先进入存档")));
+
+                SaveSessionToken t2;
+                string e2;
+                bool r2 = F9EntryToken.TryResolveEntryToken(true, null, out t2, out e2);
+                Check("S-90 入口 helper：currentToken=null → false、不输出令牌、原因含“当前无活动会话令牌”", "False|True|True",
+                    r2 + "|" + (t2 == null) + "|" + (e2 != null && e2.Contains("当前无活动会话令牌")));
+
+                SaveSessionToken t3;
+                string e3;
+                bool r3 = F9EntryToken.TryResolveEntryToken(true, tokenA, out t3, out e3);
+                Check("S-90 入口 helper：活动且令牌非空 → true、输出同一引用、无错误", "True|True|True", r3 + "|" + ReferenceEquals(t3, tokenA) + "|" + (e3 == null));
+                Check("S-90 窗口常量：ConfirmWindowSeconds=15、ConfirmWindow=15 秒", "15|True", F9ConfirmState.ConfirmWindowSeconds + "|" + (F9ConfirmState.ConfirmWindow == TimeSpan.FromSeconds(15)));
+            }
+
+            // S-91：武装绑定字段
+            {
+                F9ConfirmState st = new F9ConfirmState();
+                string error;
+                bool ok = st.TryArm(F9ConfirmAction.ForceReset, tokenA, t0, out error);
+                Check("S-91 TryArm 成功、error=null、IsArmed=true", "True|True|True", ok + "|" + (error == null) + "|" + st.IsArmed);
+                Check("S-91 绑定字段：ArmedAction=ForceReset、ArmedToken 同一引用、ArmedRunId/ArmedSlotId/ArmedGeneration/ArmedStore/ArmedAtUtc", "ForceReset|True|run-panel|1|5|True|True",
+                    st.ArmedAction + "|" + ReferenceEquals(st.ArmedToken, tokenA) + "|" + st.ArmedRunId + "|" + st.ArmedSlotId + "|" + st.ArmedGeneration + "|" + ReferenceEquals(st.ArmedStore, storeA) + "|" + (st.ArmedAtUtc == t0));
+                Check("S-91 武装不改变外部令牌与 store 状态", "True|run-panel|1|5",
+                    (tokenA.RunId == "run-panel" && storeA.RunId == "run-panel") + "|" + tokenA.RunId + "|" + tokenA.SlotId + "|" + tokenA.Generation);
+            }
+
+            // S-92：已武装时再次 TryArm 不静默覆盖；窗口内确认成功并一次性解除
+            {
+                F9ConfirmState st = new F9ConfirmState();
+                string err;
+                st.TryArm(F9ConfirmAction.ForceReset, tokenA, t0, out err);
+                GuardFakeStore storeOther = new GuardFakeStore { RunId = "run-panel", SlotId = 1 };
+                SaveSessionToken tokenOther = new SaveSessionToken(6, "run-panel", 1, storeOther);
+                string reArmErr;
+                bool reArm = st.TryArm(F9ConfirmAction.ReRead, tokenOther, t0.AddSeconds(1), out reArmErr);
+                Check("S-92 已武装时再次 TryArm 返回 false、保持原武装（动作/令牌未被覆盖）", "False|True|True|True|True",
+                    reArm + "|" + (reArmErr != null && reArmErr.Length > 0) + "|" + st.IsArmed + "|" + (st.ArmedAction == F9ConfirmAction.ForceReset) + "|" + ReferenceEquals(st.ArmedToken, tokenA));
+
+                SaveSessionToken confirmed;
+                string confirmErr;
+                bool ok = st.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(10), tokenA, t => true, out confirmed, out confirmErr);
+                Check("S-92 t0+10s 窗口内确认成功：输出同一令牌引用、error=null、确认后 IsArmed=false", "True|True|True|False",
+                    ok + "|" + ReferenceEquals(confirmed, tokenA) + "|" + (confirmErr == null) + "|" + st.IsArmed);
+                SaveSessionToken confirmed2;
+                string confirmErr2;
+                bool ok2 = st.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(10), tokenA, t => true, out confirmed2, out confirmErr2);
+                Check("S-92 确认一次性消费：再次确认返回 false、无令牌输出、错误非空", "False|True|True",
+                    ok2 + "|" + (confirmed2 == null) + "|" + (confirmErr2 != null && confirmErr2.Length > 0));
+            }
+
+            // S-93：超时与边界（<= 15 秒有效）
+            {
+                F9ConfirmState st1 = new F9ConfirmState();
+                string err;
+                st1.TryArm(F9ConfirmAction.ReRead, tokenA, t0, out err);
+                SaveSessionToken c1;
+                string e1;
+                bool ok1 = st1.TryConfirm(F9ConfirmAction.ReRead, t0.AddSeconds(16), tokenA, t => true, out c1, out e1);
+                Check("S-93 t0+16s 超时：false、错误含“超时”、已解除武装、无令牌输出", "False|True|False|True",
+                    ok1 + "|" + (e1 != null && e1.Contains("超时")) + "|" + st1.IsArmed + "|" + (c1 == null));
+
+                F9ConfirmState st2 = new F9ConfirmState();
+                st2.TryArm(F9ConfirmAction.ReRead, tokenA, t0, out err);
+                SaveSessionToken c2;
+                string e2;
+                bool ok2 = st2.TryConfirm(F9ConfirmAction.ReRead, t0.AddSeconds(15), tokenA, t => true, out c2, out e2);
+                Check("S-93 边界 t0+15s（<= 窗口）：true、输出令牌、解除武装", "True|True|False|True",
+                    ok2 + "|" + ReferenceEquals(c2, tokenA) + "|" + st2.IsArmed + "|" + (e2 == null));
+
+                F9ConfirmState st3 = new F9ConfirmState();
+                st3.TryArm(F9ConfirmAction.ReRead, tokenA, t0, out err);
+                SaveSessionToken c3;
+                string e3;
+                bool ok3 = st3.TryConfirm(F9ConfirmAction.ReRead, t0.AddSeconds(15).AddTicks(1), tokenA, t => true, out c3, out e3);
+                Check("S-93 边界 t0+15s+1tick：false、错误含“超时”、解除武装", "False|True|False|True",
+                    ok3 + "|" + (e3 != null && e3.Contains("超时")) + "|" + st3.IsArmed + "|" + (c3 == null));
+
+                F9ConfirmState st4 = new F9ConfirmState();
+                st4.TryArm(F9ConfirmAction.ReRead, tokenA, t0, out err);
+                SaveSessionToken c4;
+                string e4;
+                bool ok4 = st4.TryConfirm(F9ConfirmAction.ReRead, t0.AddSeconds(-1), tokenA, t => true, out c4, out e4);
+                Check("S-93 时间倒退（t0-1s）：false、错误非空、解除武装、无令牌", "False|True|False|True",
+                    ok4 + "|" + (e4 != null && e4.Length > 0) + "|" + st4.IsArmed + "|" + (c4 == null));
+            }
+
+            // S-94：动作不匹配 / Cancel
+            {
+                F9ConfirmState st = new F9ConfirmState();
+                string err;
+                st.TryArm(F9ConfirmAction.ForceReset, tokenA, t0, out err);
+                SaveSessionToken c;
+                string e;
+                bool ok = st.TryConfirm(F9ConfirmAction.InjectBad, t0.AddSeconds(1), tokenA, t => true, out c, out e);
+                Check("S-94 动作不匹配：false、解除武装、无令牌输出、错误非空", "False|False|True|True",
+                    ok + "|" + st.IsArmed + "|" + (c == null) + "|" + (e != null && e.Length > 0));
+                SaveSessionToken c2;
+                string e2;
+                bool ok2 = st.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(1), tokenA, t => true, out c2, out e2);
+                Check("S-94 动作不匹配解除后，原动作确认也失败", "False|True", ok2 + "|" + (c2 == null));
+
+                F9ConfirmState st2 = new F9ConfirmState();
+                st2.TryArm(F9ConfirmAction.ForceReset, tokenA, t0, out err);
+                st2.Cancel();
+                Check("S-94 Cancel 后：IsArmed=false、ArmedAction=None、ArmedToken=null、ArmedGeneration=0、ArmedRunId 空、ArmedStore=null、ArmedAtUtc=default", "False|None|True|0|True|True|True",
+                    st2.IsArmed + "|" + st2.ArmedAction + "|" + (st2.ArmedToken == null) + "|" + st2.ArmedGeneration + "|" + (st2.ArmedRunId == string.Empty) + "|" + (st2.ArmedStore == null) + "|" + (st2.ArmedAtUtc == default(DateTime)));
+                SaveSessionToken c3;
+                string e3;
+                bool ok3 = st2.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(1), tokenA, t => true, out c3, out e3);
+                Check("S-94 Cancel 后确认：false、无令牌、错误非空", "False|True|True", ok3 + "|" + (c3 == null) + "|" + (e3 != null && e3.Length > 0));
+            }
+
+            // S-95：令牌失效 / 当前令牌字段不一致 / 当前令牌 null
+            {
+                F9ConfirmState st1 = new F9ConfirmState();
+                string err;
+                st1.TryArm(F9ConfirmAction.ForceReset, tokenA, t0, out err);
+                SaveSessionToken c1;
+                string e1;
+                bool ok1 = st1.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(1), tokenA, t => false, out c1, out e1);
+                Check("S-95 令牌有效性谓词为 false：拒绝、错误含“令牌已失效”、解除武装、无令牌输出", "False|True|False|True",
+                    ok1 + "|" + (e1 != null && e1.Contains("令牌已失效")) + "|" + st1.IsArmed + "|" + (c1 == null));
+
+                F9ConfirmState stN = new F9ConfirmState();
+                stN.TryArm(F9ConfirmAction.ForceReset, tokenA, t0, out err);
+                SaveSessionToken cN;
+                string eN;
+                bool okN = stN.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(1), tokenA, null, out cN, out eN);
+                Check("S-95 缺少令牌校验谓词（null）：拒绝、错误非空、解除武装、无令牌", "False|True|False|True",
+                    okN + "|" + (eN != null && eN.Length > 0) + "|" + stN.IsArmed + "|" + (cN == null));
+
+                GuardFakeStore storeB = new GuardFakeStore { RunId = "run-panel", SlotId = 1 };
+                SaveSessionToken genMismatch = new SaveSessionToken(6, "run-panel", 1, storeA);
+                SaveSessionToken runMismatch = new SaveSessionToken(5, "other-run", 1, storeA);
+                SaveSessionToken slotMismatch = new SaveSessionToken(5, "run-panel", 2, storeA);
+                SaveSessionToken storeMismatch = new SaveSessionToken(5, "run-panel", 1, storeB);
+                SaveSessionToken[] mismatches = { genMismatch, runMismatch, slotMismatch, storeMismatch };
+                bool[] mismatchRejected = new bool[4];
+                bool[] mismatchErrorOk = new bool[4];
+                for (int i = 0; i < mismatches.Length; i++)
+                {
+                    F9ConfirmState st = new F9ConfirmState();
+                    st.TryArm(F9ConfirmAction.ForceReset, tokenA, t0, out err);
+                    SaveSessionToken c;
+                    string e;
+                    bool ok = st.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(1), mismatches[i], t => true, out c, out e);
+                    mismatchRejected[i] = !ok && c == null && !st.IsArmed;
+                    mismatchErrorOk[i] = e != null && e.Contains("不一致");
+                }
+
+                Check("S-95 谓词为 true 但当前令牌代次/runID/slot/store 引用与武装记录不一致（4 种）：全部拒绝、解除武装、错误含“不一致”", "True|True|True|True|True|True|True|True",
+                    mismatchRejected[0] + "|" + mismatchRejected[1] + "|" + mismatchRejected[2] + "|" + mismatchRejected[3] + "|" + mismatchErrorOk[0] + "|" + mismatchErrorOk[1] + "|" + mismatchErrorOk[2] + "|" + mismatchErrorOk[3]);
+
+                F9ConfirmState stNull = new F9ConfirmState();
+                stNull.TryArm(F9ConfirmAction.ForceReset, tokenA, t0, out err);
+                SaveSessionToken cNull;
+                string eNull;
+                bool okNull = stNull.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(1), null, t => true, out cNull, out eNull);
+                Check("S-95 当前令牌为 null（谓词为 true）：拒绝、错误含“令牌”、解除武装、无令牌输出", "False|True|False|True",
+                    okNull + "|" + (eNull != null && eNull.Contains("令牌")) + "|" + stNull.IsArmed + "|" + (cNull == null));
+            }
+
+            // S-96：伪造旧 store/旧 runID/旧 slot 令牌的绑定字段记录与二次比较
+            {
+                GuardFakeStore storeForged = new GuardFakeStore { RunId = "run-x", SlotId = 4 };
+                SaveSessionToken tokenForged = new SaveSessionToken(9, "run-x", 4, storeForged);
+                F9ConfirmState st = new F9ConfirmState();
+                string err;
+                bool armOk = st.TryArm(F9ConfirmAction.ForceReset, tokenForged, t0, out err);
+                Check("S-96 以伪造令牌武装：绑定字段与令牌自身一致（RunId=run-x/SlotId=4/Generation=9/Store 同一引用）", "True|run-x|4|9|True",
+                    armOk + "|" + st.ArmedRunId + "|" + st.ArmedSlotId + "|" + st.ArmedGeneration + "|" + ReferenceEquals(st.ArmedStore, storeForged));
+                SaveSessionToken confirmed;
+                string confirmErr;
+                bool confirmOk = st.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(1), tokenForged, t => true, out confirmed, out confirmErr);
+                Check("S-96 当前令牌与伪造令牌字段完全一致且谓词通过：状态机确认成功（谓词为外部有效性判断）", "True|True", confirmOk + "|" + ReferenceEquals(confirmed, tokenForged));
+
+                F9ConfirmState st2 = new F9ConfirmState();
+                st2.TryArm(F9ConfirmAction.ForceReset, tokenA, t0, out err);
+                GuardFakeStore storeOther = new GuardFakeStore { RunId = "run-panel", SlotId = 1 };
+                SaveSessionToken sameFieldsOtherStore = new SaveSessionToken(5, "run-panel", 1, storeOther);
+                SaveSessionToken c2;
+                string e2;
+                bool ok2 = st2.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(1), sameFieldsOtherStore, t => true, out c2, out e2);
+                Check("S-96 即使谓词误为 true，当前令牌 Store 引用与武装记录不同仍必须拒绝", "False|True|True|False",
+                    ok2 + "|" + (e2 != null && e2.Contains("不一致")) + "|" + (c2 == null) + "|" + st2.IsArmed);
+            }
+
+            // S-97：成功/超时互斥、不缓存复用令牌、错误原因非空
+            {
+                F9ConfirmState stOk = new F9ConfirmState();
+                F9ConfirmState stTimeout = new F9ConfirmState();
+                string err;
+                stOk.TryArm(F9ConfirmAction.ForceReset, tokenA, t0, out err);
+                stTimeout.TryArm(F9ConfirmAction.ForceReset, tokenA, t0, out err);
+                SaveSessionToken cOk;
+                string eOk;
+                SaveSessionToken cTimeout;
+                string eTimeout;
+                bool okSuccess = stOk.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(15), tokenA, t => true, out cOk, out eOk);
+                bool okTimeout = stTimeout.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(15).AddTicks(1), tokenA, t => true, out cTimeout, out eTimeout);
+                Check("S-97 同一武装时间下：恰好 15s 成功、15s+1tick 超时失败（互斥）", "True|False|True|True",
+                    okSuccess + "|" + okTimeout + "|" + (cOk != null) + "|" + (cTimeout == null && eTimeout != null && eTimeout.Length > 0));
+                Check("S-97 成功后 ISArmed=false、不缓存旧绑定字段（ArmedToken=null/Generation=0），再次确认失败且错误非空", "False|True|0|False|True|True",
+                    stOk.IsArmed + "|" + (stOk.ArmedToken == null) + "|" + stOk.ArmedGeneration + "|" + stOk.TryConfirm(F9ConfirmAction.ForceReset, t0.AddSeconds(15), tokenA, t => true, out cTimeout, out eTimeout) + "|" + (cTimeout == null) + "|" + (eTimeout != null && eTimeout.Length > 0));
+            }
+        }
+
+        private static void TestDirtyRereadMemorySemantics()
+        {
+            Section("25. Dirty 重新读取内存语义（S-100–S-105：仅读当前内存 modData、不写存储、不换错令牌、无参 OnGameLoadedNormal）");
+
+            string ns = LunStateService.ModDataNamespace;
+            string stateKey = LunStateService.StateKey;
+
+            // S-100：Dirty=true 确认通过后调用 OnGameLoadedNormal()（模拟面板执行）→ 恢复内存 modData 的内容、丢弃未保存修改
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 10, Exposure = 1.0 });
+                ServiceContext ctx = NewContext("run-100", 3);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token1 = svc.CurrentToken;
+                string mutateErr;
+                bool mutated = svc.TryMutate(token1, s => { s.Favor = 88; s.Exposure = 4.5; }, out mutateErr);
+                Check("S-100 准备：Dirty=true、RawText 仍为已写入内存的 seedJson、旧令牌仍有效", "True|True|True|True",
+                    mutated + "|" + svc.IsDirty + "|" + (svc.RawText == seedJson) + "|" + svc.IsTokenCurrent(token1));
+                string diskBefore = ctx.Backend.DiskGet(ns, stateKey);
+                int diskCountBefore = ctx.Backend.DiskCount;
+                ctx.Backend.ResetCalls();
+                svc.OnGameLoadedNormal();
+                LunState restored;
+                string copyErr;
+                bool copyOk = svc.TryCopyState(svc.CurrentToken, out restored, out copyErr);
+                Check("S-100 重新读取后：状态恢复为内存 modData 的 JSON（favor=10/exposure=1.0，未保存修改丢弃）", "True|10|1.0",
+                    copyOk + "|" + (copyOk ? restored.Favor : -1) + "|" + (copyOk ? Fmt(restored.Exposure) : "?"));
+                Check("S-100 重新读取后：Dirty=false、RawText=seedJson、Status=Loaded、Presence=ValueString", "False|True|Loaded|ValueString",
+                    svc.IsDirty + "|" + (svc.RawText == seedJson) + "|" + svc.Status + "|" + svc.RawTextPresence);
+                Check("S-100 未写入存储（Set=0/Has=1/Get=1）", "0|1|1", ctx.Backend.SetCalls + "|" + ctx.Backend.HasCalls + "|" + ctx.Backend.GetCalls);
+                Check("S-100 旧令牌失效、新令牌有效且代次更高", "False|True|True",
+                    svc.IsTokenCurrent(token1) + "|" + (svc.CurrentToken != null) + "|" + (svc.CurrentToken != null && svc.CurrentToken.Generation > token1.Generation && svc.IsTokenCurrent(svc.CurrentToken)));
+                Check("S-100 磁盘快照未变（DiskGet 一致、DiskCount 一致）", "True|True",
+                    (ctx.Backend.DiskGet(ns, stateKey) == diskBefore) + "|" + (ctx.Backend.DiskCount == diskCountBefore));
+                Check("S-100 服务日志不含“从磁盘读取/磁盘读取/从磁盘重新加载”等禁用措辞", false, ContainsAnyPhrase(ctx.AllLogs(), ForbiddenDiskReadPhrases));
+            }
+
+            // S-101：Dirty=false 直接调用 OnGameLoadedNormal()（刚读档 / 刚 TrySave 两种）
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 20 });
+                ServiceContext ctx = NewContext("run-101a", 1);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token0 = svc.CurrentToken;
+                ctx.Backend.ResetCalls();
+                svc.OnGameLoadedNormal();
+                LunState copy;
+                string copyErr;
+                bool copyOk = svc.TryCopyState(svc.CurrentToken, out copy, out copyErr);
+                Check("S-101a 刚读档 Dirty=false 直接重读：状态/原文一致、Dirty=false、Set=0", "True|20|True|False|0",
+                    copyOk + "|" + (copyOk ? copy.Favor : -1) + "|" + (svc.RawText == seedJson) + "|" + svc.IsDirty + "|" + ctx.Backend.SetCalls);
+                Check("S-101a 旧令牌失效、新令牌有效且代次更高", "False|True|True",
+                    svc.IsTokenCurrent(token0) + "|" + (svc.CurrentToken != null && !ReferenceEquals(svc.CurrentToken, token0)) + "|" + (svc.CurrentToken != null && svc.CurrentToken.Generation > token0.Generation && svc.IsTokenCurrent(svc.CurrentToken)));
+
+                ServiceContext ctx2 = NewContext("run-101b", 2);
+                ctx2.Backend.Seed(ns, stateKey, SerializeOrNull(new LunState { Favor = 5 }));
+                LunStateService svc2 = ctx2.CreateService();
+                svc2.OnGameLoadedNormal();
+                SaveSessionToken token2a = svc2.CurrentToken;
+                string mutateErr;
+                string saveErr;
+                bool mutateOk = svc2.TryMutate(token2a, s => s.Favor = 44, out mutateErr);
+                bool saveOk = svc2.TrySave(token2a, out saveErr);
+                string savedRaw = svc2.RawText;
+                Check("S-101b 准备：TryMutate+TrySave 成功→Dirty=false、RawText=新 JSON（非 seed）", "True|True|False|True|True",
+                    mutateOk + "|" + saveOk + "|" + svc2.IsDirty + "|" + (savedRaw != null) + "|" + (savedRaw != seedJson));
+                ctx2.Backend.ResetCalls();
+                svc2.OnGameLoadedNormal();
+                LunState restored;
+                string copyErr2;
+                bool copyOk2 = svc2.TryCopyState(svc2.CurrentToken, out restored, out copyErr2);
+                Check("S-101b 刚保存 Dirty=false 直接重读：恢复为已保存值（favor=44）、RawText=savedRaw、ValueString、Dirty=false", "True|44|True|ValueString|False",
+                    copyOk2 + "|" + (copyOk2 ? restored.Favor : -1) + "|" + (svc2.RawText == savedRaw) + "|" + svc2.RawTextPresence + "|" + svc2.IsDirty);
+                Check("S-101b 重读无写入（Set=0/Has=1/Get=1）、旧令牌失效、新令牌有效", "0|1|1|False|True",
+                    ctx2.Backend.SetCalls + "|" + ctx2.Backend.HasCalls + "|" + ctx2.Backend.GetCalls + "|" + svc2.IsTokenCurrent(token2a) + "|" + (svc2.CurrentToken.Generation > token2a.Generation && svc2.IsTokenCurrent(svc2.CurrentToken)));
+            }
+
+            // S-102：内存 modData 无状态键（新游戏/无键读档后 Dirty=true）重新读取 → 恢复默认、RawText=null、KeyAbsent
+            {
+                ServiceContext ctx = NewContext("run-102", 2);
+                LunStateService svc = ctx.CreateService();
+                svc.OnNewGameStarted("new-game");
+                Check("S-102 准备：新游戏后 Loaded、RawText=null、RawTextPresence=Unknown（尚未确认键是否存在）", "Loaded|True|Unknown",
+                    svc.Status + "|" + (svc.RawText == null) + "|" + svc.RawTextPresence);
+                SaveSessionToken token1 = svc.CurrentToken;
+                string mutateErr;
+                bool mutated = svc.TryMutate(token1, s => s.Favor = 33, out mutateErr);
+                Check("S-102 修改后 Dirty=true、RawText 仍为 null", "True|True|True", mutated + "|" + svc.IsDirty + "|" + (svc.RawText == null));
+                ctx.Backend.ResetCalls();
+                svc.OnGameLoadedNormal();
+                LunState copy;
+                string copyErr;
+                bool copyOk = svc.TryCopyState(svc.CurrentToken, out copy, out copyErr);
+                Check("S-102 重新读取后：恢复默认状态（favor=0/exposure=0）、Loaded、RawText=null、Presence=KeyAbsent、Dirty=false", "True|0|0.0|Loaded|True|KeyAbsent|False",
+                    copyOk + "|" + (copyOk ? copy.Favor : -1) + "|" + (copyOk ? Fmt(copy.Exposure) : "?") + "|" + svc.Status + "|" + (svc.RawText == null) + "|" + svc.RawTextPresence + "|" + svc.IsDirty);
+                Check("S-102 无写入（Set=0/Has=1/Get=0）、旧令牌失效、新令牌有效", "0|1|0|False|True",
+                    ctx.Backend.SetCalls + "|" + ctx.Backend.HasCalls + "|" + ctx.Backend.GetCalls + "|" + svc.IsTokenCurrent(token1) + "|" + (svc.CurrentToken != null && svc.CurrentToken.Generation > token1.Generation && svc.IsTokenCurrent(svc.CurrentToken)));
+            }
+
+            // S-103：内存 modData 状态键为非法 JSON（外部写入）时重新读取 → BadLocked，保留非法原文、不写回、换令牌
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 10 });
+                ServiceContext ctx = NewContext("run-103", 4);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token1 = svc.CurrentToken;
+                string mutateErr;
+                bool mutated = svc.TryMutate(token1, s => s.Favor = 77, out mutateErr);
+                string illegal = "{\"schema\":1,\"favor\":-1}";
+                ctx.Backend.PokeMemory(ns, stateKey, illegal);
+                string diskBefore = ctx.Backend.DiskGet(ns, stateKey);
+                int diskCountBefore = ctx.Backend.DiskCount;
+                ctx.Backend.ResetCalls();
+                svc.OnGameLoadedNormal();
+                Check("S-103 重新读取后进入 BadLocked，RawText 逐字符保留非法文本、Presence=ValueString", "BadLocked|True|ValueString",
+                    svc.Status + "|" + string.Equals(svc.RawText, illegal, StringComparison.Ordinal) + "|" + svc.RawTextPresence);
+                Check("S-103 state 不可读（副本被拒）、Dirty=false、LoadError 非空", "True|False|True",
+                    (ReadServiceState(svc) == null) + "|" + svc.IsDirty + "|" + (!string.IsNullOrEmpty(svc.LoadError)));
+                Check("S-103 未写回修正（Set=0/Has=1/Get=1）、内存仍为非法文本、磁盘快照不变", "0|1|1|True|True|True",
+                    ctx.Backend.SetCalls + "|" + ctx.Backend.HasCalls + "|" + ctx.Backend.GetCalls + "|" + (ctx.Backend.MemoryGet(ns, stateKey) == illegal) + "|" + (ctx.Backend.DiskGet(ns, stateKey) == diskBefore) + "|" + (ctx.Backend.DiskCount == diskCountBefore));
+                Check("S-103 旧令牌失效、新令牌已签发且有效（代次更高）", "False|True|True",
+                    svc.IsTokenCurrent(token1) + "|" + (svc.CurrentToken != null) + "|" + (svc.CurrentToken != null && svc.CurrentToken.Generation > token1.Generation && svc.IsTokenCurrent(svc.CurrentToken)));
+            }
+
+            // S-104：存储侧证据——只读内存 modData、不写存储、日志无误导性磁盘读取措辞
+            {
+                string seedJson = SerializeOrNull(new LunState { Favor = 12 });
+                ServiceContext ctx = NewContext("run-104", 6);
+                ctx.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svc = ctx.CreateService();
+                svc.OnGameLoadedNormal();
+                SaveSessionToken token = svc.CurrentToken;
+                string mutateErr;
+                svc.TryMutate(token, s => s.Favor = 34, out mutateErr);
+                string diskBefore = ctx.Backend.DiskGet(ns, stateKey);
+                int diskCountBefore = ctx.Backend.DiskCount;
+                ctx.Backend.ResetCalls();
+                svc.OnGameLoadedNormal();
+                Check("S-104 重新读取全程 SetCalls=0、磁盘快照未变", "0|True|True",
+                    ctx.Backend.SetCalls + "|" + (ctx.Backend.DiskGet(ns, stateKey) == diskBefore) + "|" + (ctx.Backend.DiskCount == diskCountBefore));
+                Check("S-104 服务日志不含误导性“磁盘读取”措辞", false, ContainsAnyPhrase(ctx.AllLogs(), ForbiddenDiskReadPhrases));
+
+                ServiceContext ctx2 = NewContext("run-104b", 7);
+                LunStateService svc2 = ctx2.CreateService();
+                ctx2.Backend.ResetCalls();
+                svc2.OnGameLoadedNormal();
+                Check("S-104 无状态键读档：仅 Has=1、Get=0、Set=0", "1|0|0", ctx2.Backend.HasCalls + "|" + ctx2.Backend.GetCalls + "|" + ctx2.Backend.SetCalls);
+            }
+
+            // S-105（R3）：无存档对象调用 / Shutdown 后调用 / 无有效令牌入口与 null 令牌服务方法 —— 均使用无参 OnGameLoadedNormal
+            {
+                // a：无存档对象调用 OnGameLoadedNormal()
+                ServiceContext ctxA = NewContext("run-105a", 1);
+                ctxA.Store = null;
+                LunStateService svcA = ctxA.CreateService();
+                ctxA.Backend.ResetCalls();
+                svcA.OnGameLoadedNormal();
+                Check("S-105a 无存档对象：忽略并警告含“当前没有存档对象”，Has/Get/Set 全 0", "True|0|0|0",
+                    (ctxA.Warnings.Count > 0 && ctxA.Warnings[ctxA.Warnings.Count - 1].Contains("当前没有存档对象")) + "|" + ctxA.Backend.HasCalls + "|" + ctxA.Backend.GetCalls + "|" + ctxA.Backend.SetCalls);
+                Check("S-105a 无存档对象：CurrentToken=null、Status=NotLoaded、state=null、RawText=null、Presence=Unknown、Dirty=false；无错误日志", "True|NotLoaded|True|True|Unknown|False|0",
+                    (svcA.CurrentToken == null) + "|" + svcA.Status + "|" + (ReadServiceState(svcA) == null) + "|" + (svcA.RawText == null) + "|" + svcA.RawTextPresence + "|" + svcA.IsDirty + "|" + ctxA.Errors.Count);
+
+                // b：Shutdown 后调用 OnGameLoadedNormal()
+                ServiceContext ctxB = NewContext("run-105b", 2);
+                ctxB.Backend.Seed(ns, stateKey, SerializeOrNull(new LunState { Favor = 5 }));
+                LunStateService svcB = ctxB.CreateService();
+                svcB.OnGameLoadedNormal();
+                SaveSessionToken tokenB = svcB.CurrentToken;
+                svcB.Shutdown();
+                ctxB.Backend.ResetCalls();
+                svcB.OnGameLoadedNormal();
+                Check("S-105b Shutdown 后：忽略并警告含“服务已停用”、Has/Get/Set 全 0、无新会话", "True|0|0|0|True|False",
+                    (ctxB.Warnings.Count > 0 && ctxB.Warnings[ctxB.Warnings.Count - 1].Contains("服务已停用")) + "|" + ctxB.Backend.HasCalls + "|" + ctxB.Backend.GetCalls + "|" + ctxB.Backend.SetCalls + "|" + (svcB.CurrentToken == null) + "|" + svcB.IsActive);
+                Check("S-105b Shutdown 后：Status=NotLoaded、state=null、RawText=null、Presence=Unknown、Dirty=false、旧令牌仍无效、无错误日志", "NotLoaded|True|True|Unknown|False|False|0",
+                    svcB.Status + "|" + (ReadServiceState(svcB) == null) + "|" + (svcB.RawText == null) + "|" + svcB.RawTextPresence + "|" + svcB.IsDirty + "|" + svcB.IsTokenCurrent(tokenB) + "|" + ctxB.Errors.Count);
+
+                // c：F9 重读入口在无有效会话令牌时拒绝（入口 helper）+ 服务公开方法 null 令牌全拒
+                SaveSessionToken proxyToken = new SaveSessionToken(1, "run", 1, new GuardFakeStore { RunId = "run", SlotId = 1 });
+                SaveSessionToken entry1;
+                string entryErr1;
+                bool entryOk1 = F9EntryToken.TryResolveEntryToken(false, proxyToken, out entry1, out entryErr1);
+                SaveSessionToken entry2;
+                string entryErr2;
+                bool entryOk2 = F9EntryToken.TryResolveEntryToken(true, null, out entry2, out entryErr2);
+                Check("S-105c 重读入口 helper：服务未活动或无令牌均返回 false、不输出令牌、原因明确", "False|False|True|True|True|True",
+                    entryOk1 + "|" + entryOk2 + "|" + (entry1 == null) + "|" + (entry2 == null) + "|" + (entryErr1 != null && entryErr1.Contains("当前无活动会话令牌")) + "|" + (entryErr2 != null && entryErr2.Contains("当前无活动会话令牌")));
+
+                ServiceContext ctxC = NewContext("run-105c", 3);
+                string seedJson = SerializeOrNull(new LunState { Favor = 7 });
+                ctxC.Backend.Seed(ns, stateKey, seedJson);
+                LunStateService svcC = ctxC.CreateService();
+                svcC.OnGameLoadedNormal();
+                SaveSessionToken tokenC = svcC.CurrentToken;
+                ctxC.Backend.ResetCalls();
+                LunState copyNull;
+                string eCopy;
+                string eMutate;
+                string eSave;
+                string eReset;
+                string resetRaw;
+                bool copyOk = svcC.TryCopyState(null, out copyNull, out eCopy);
+                bool mutateOk = svcC.TryMutate(null, s => s.Favor = 1, out eMutate);
+                bool saveOk = svcC.TrySave(null, out eSave);
+                bool resetOk = svcC.TryForceReset(null, out resetRaw, out eReset);
+                Check("S-105c null 令牌调用 TryCopyState/TryMutate/TrySave/TryForceReset 全部 false、错误含“令牌”", "False|False|False|False|True|True|True|True",
+                    copyOk + "|" + mutateOk + "|" + saveOk + "|" + resetOk
+                    + "|" + (eCopy != null && eCopy.Contains("令牌")) + "|" + (eMutate != null && eMutate.Contains("令牌")) + "|" + (eSave != null && eSave.Contains("令牌")) + "|" + (eReset != null && eReset.Contains("令牌")));
+                LunState stateAfter;
+                string copyErr2;
+                bool readOk = svcC.TryCopyState(tokenC, out stateAfter, out copyErr2);
+                Check("S-105c null 令牌调用：无写入/无读取、状态/Dirty/令牌未变、空输出", "0|0|0|True|True|7|True|ValueString|False|True|True",
+                    ctxC.Backend.SetCalls + "|" + ctxC.Backend.GetCalls + "|" + ctxC.Backend.HasCalls
+                    + "|" + (copyNull == null) + "|" + (resetRaw == null) + "|" + (readOk ? stateAfter.Favor : -1)
+                    + "|" + (svcC.RawText == seedJson) + "|" + svcC.RawTextPresence + "|" + svcC.IsDirty
+                    + "|" + ReferenceEquals(svcC.CurrentToken, tokenC) + "|" + svcC.IsTokenCurrent(tokenC));
+            }
         }
 
         private static LunState ReadServiceState(LunStateService service)

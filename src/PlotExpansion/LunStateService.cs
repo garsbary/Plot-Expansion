@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using System.Text;
 using PlotExpansion.Core;
 
 namespace PlotExpansion
@@ -33,13 +35,35 @@ namespace PlotExpansion
     }
 
     /// <summary>
-    /// 伦警官线状态服务（M1-B-3，纯逻辑 + 注入访问器，可离线测试）：
+    /// 原始状态键内容确认状态（M1-C-1，只读标记）：
+    /// 用于区分“尚未成功读取（Unknown）/ 已确认键不存在（KeyAbsent）/ 键存在且成功读取为 null（ValueNull）/
+    /// 键存在且成功读取为具体字符串（ValueString，含空串）”，禁止仅凭 <see cref="LunStateService.RawText"/> 为 null 判断原文可用性。
+    /// </summary>
+    public enum LunRawTextPresence
+    {
+        /// <summary>尚未成功读取（Has/Get 抛异常、未执行读取、读档异常等）；RawText 为 null 但不代表键不存在或值为 null。</summary>
+        Unknown = 0,
+
+        /// <summary>已确认状态键不存在（Has=false）。</summary>
+        KeyAbsent = 1,
+
+        /// <summary>已确认状态键存在且成功读取为 null（非读取失败）。</summary>
+        ValueNull = 2,
+
+        /// <summary>已确认状态键存在且成功读取为具体字符串（含空串 ""）。</summary>
+        ValueString = 3
+    }
+
+    /// <summary>
+    /// 伦警官线状态服务（M1-C-1，纯逻辑 + 注入访问器，可离线测试）：
     /// 负责读档/新游戏会话建立、坏档锁定（保留原文、禁止保存/修改）、事务式修改（克隆→副本修改→完整校验→成功才替换）、
     /// 手动保存（写前校验令牌；只写当前存档对象内存 modData，待游戏保存流程落盘）、会话令牌校验与停用。
     /// 不直接引用 ModHelper/PlayerStore；所有公开入口不向外抛异常。
     /// 正式状态对象为私有字段，不通过任何公开属性/字段暴露；外部只能通过 TryCopyState 取得独立副本，
     /// 一切修改必须经 TryMutate（克隆→副本修改→完整校验→独立提交对象→提交前会话/状态复核→成功才替换）。
-    /// M1-B 不实现 F9 交互、不提供强制重置入口、不启用自动保存、不订阅夜切钩子。
+    /// M1-C-1 新增只读 RawTextPresence（四态原始存储内容确认）与受控 TryForceReset（仅 Loaded/BadLocked；
+    /// 重置前确认原始存储三态、写双段快照并读回校验、序列化当前内存状态、成功换发新令牌）；
+    /// 仍不启用自动保存、不订阅夜切钩子。
     /// </summary>
     public sealed class LunStateService
     {
@@ -48,6 +72,12 @@ namespace PlotExpansion
 
         /// <summary>状态 JSON 的存储键名。</summary>
         public const string StateKey = "lun_state_v1";
+
+        /// <summary>强制重置前双段快照的存储键名（M1-C-1；同命名空间，状态读取逻辑不读取该键）。</summary>
+        public const string PreResetSnapshotKey = "lun_state_v1_pre_reset_snapshot";
+
+        /// <summary>强制重置前快照 payload 的固定前缀（M1-C-1）。</summary>
+        public const string PreResetSnapshotPrefix = "M1C_PRE_RESET_SNAPSHOT_V1";
 
         private readonly ISaveBackend backend;
         private readonly Func<object> getStoreOrNull;
@@ -62,6 +92,7 @@ namespace PlotExpansion
         private LunStateLoadStatus status = LunStateLoadStatus.NotLoaded;
         private LunState state;
         private string rawText;
+        private LunRawTextPresence rawTextPresence = LunRawTextPresence.Unknown;
         private bool dirty;
         private string loadError;
 
@@ -122,6 +153,15 @@ namespace PlotExpansion
             get { return rawText; }
         }
 
+        /// <summary>
+        /// 原始状态键内容的确认状态（M1-C-1 只读标记，全路径维护；不持久化，重启/重新读档后按读档路径重建）。
+        /// RawText 为 null 时不得仅凭其判断“键不存在/值为 null”：以本属性区分 Unknown/KeyAbsent/ValueNull/ValueString。
+        /// </summary>
+        public LunRawTextPresence RawTextPresence
+        {
+            get { return rawTextPresence; }
+        }
+
         /// <summary>内存状态是否相对已写入/已加载状态有未保存修改（true 仅表示尚未交给游戏存档对象，不代表磁盘未落盘）。</summary>
         public bool IsDirty
         {
@@ -169,6 +209,7 @@ namespace PlotExpansion
                 status = LunStateLoadStatus.NotLoaded;
                 state = null;
                 rawText = null;
+                rawTextPresence = LunRawTextPresence.Unknown;
                 dirty = false;
                 loadError = null;
 
@@ -179,7 +220,8 @@ namespace PlotExpansion
                 }
                 catch (Exception ex)
                 {
-                    LockWithError("读取存档标记异常，已进入坏档锁定（禁止保存/修改）：" + ex.Message, rawText);
+                    // 键存在性与值均未知：RawText=null 且 RawTextPresence=Unknown。
+                    LockWithError("读取存档标记异常，已进入坏档锁定（禁止保存/修改）：" + ex.Message, null, LunRawTextPresence.Unknown);
                     return;
                 }
 
@@ -188,6 +230,7 @@ namespace PlotExpansion
                     state = new LunState();
                     status = LunStateLoadStatus.Loaded;
                     rawText = null;
+                    rawTextPresence = LunRawTextPresence.KeyAbsent;
                     dirty = false;
                     loadError = null;
                     Info("读档完成：未发现模组状态键，使用内存默认状态（不写回存档）；" + token);
@@ -201,12 +244,15 @@ namespace PlotExpansion
                 }
                 catch (Exception ex)
                 {
+                    // 键存在已知，但值读取失败未知：RawText=null 且 RawTextPresence=Unknown。
                     rawText = null;
-                    LockWithError("读取模组状态异常，已进入坏档锁定（禁止保存/修改）：" + ex.Message, null);
+                    rawTextPresence = LunRawTextPresence.Unknown;
+                    LockWithError("读取模组状态异常，已进入坏档锁定（禁止保存/修改）：" + ex.Message, null, LunRawTextPresence.Unknown);
                     return;
                 }
 
                 rawText = raw;
+                rawTextPresence = raw == null ? LunRawTextPresence.ValueNull : LunRawTextPresence.ValueString;
 
                 LunState parsed;
                 string error;
@@ -220,12 +266,13 @@ namespace PlotExpansion
                 }
                 else
                 {
-                    LockWithError("坏档锁定：模组状态 JSON 解析/校验失败，已保留原文并禁止修改/保存（" + (error ?? "未知错误") + "）", raw);
+                    LockWithError("坏档锁定：模组状态 JSON 解析/校验失败，已保留原文并禁止修改/保存（" + (error ?? "未知错误") + "）", raw, rawTextPresence);
                 }
             }
             catch (Exception ex)
             {
-                LockWithError("OnGameLoadedNormal 异常，已进入坏档锁定（禁止保存/修改）：" + ex.Message, rawText);
+                // 外层异常：保守落 Unknown/null（fail-closed），须重试读取确认后才允许重置。
+                LockWithError("OnGameLoadedNormal 异常，已进入坏档锁定（禁止保存/修改）：" + ex.Message, null, LunRawTextPresence.Unknown);
             }
         }
 
@@ -258,15 +305,17 @@ namespace PlotExpansion
                 state = new LunState();
                 status = LunStateLoadStatus.Loaded;
                 rawText = null;
+                rawTextPresence = LunRawTextPresence.Unknown;
                 dirty = false;
                 loadError = null;
-                Info("新游戏会话已建立：使用默认内存状态（不读取旧存档数据、不写存档）；" + token);
+                Info("新游戏会话已建立：使用默认内存状态（不读取旧存档数据、不写存档；原始状态键存在性未确认，标记 Unknown）；" + token);
             }
             catch (Exception ex)
             {
                 guard.Invalidate();
                 state = null;
                 rawText = null;
+                rawTextPresence = LunRawTextPresence.Unknown;
                 dirty = false;
                 status = LunStateLoadStatus.BadLocked;
                 loadError = "OnNewGameStarted 异常：" + ex.Message;
@@ -602,6 +651,7 @@ namespace PlotExpansion
                 }
 
                 rawText = json;
+                rawTextPresence = LunRawTextPresence.ValueString;
                 dirty = false;
                 error = null;
                 Info("已写入当前存档对象（内存 modData）：ns=" + ModDataNamespace + ", key=" + StateKey
@@ -611,6 +661,346 @@ namespace PlotExpansion
             catch (Exception ex)
             {
                 error = "TrySave 异常（未确认写入）：" + ex.Message;
+                Error(error);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 受控强制重置（M1-C-1，调试/测试用途）：按创作者决定 D-C-2=B，仅允许 <see cref="LunStateLoadStatus.Loaded"/>
+        /// 与 <see cref="LunStateLoadStatus.BadLocked"/>，重置目标为经 <see cref="LunStateCodec"/> 校验的默认状态 JSON。
+        /// 流程：入口前置（活跃/store/空 runID 刷新/令牌校验）→ 生成默认 JSON 并反序列化出独立提交对象 →
+        /// Loaded 时先用 <see cref="LunStateCodec.TrySerialize"/> 序列化当前内存状态（失败即拒绝；BadLocked 记 not_applicable）→
+        /// 原始存储内容三态确认（RawTextPresence=Unknown 时只读重试 Has/Get，失败即拒绝且不改任何字段）→
+        /// 写入双段快照键（存储原文段三态 + 内存状态段）并读回逐字符校验（失败即拒绝）→ 记录取证日志 →
+        /// 写前再次校验令牌 → 写入状态键默认 JSON → 成功才更新字段（Loaded/defaultJson/ValueString/Dirty=false/LoadError=null）
+        /// 并换发新会话令牌（旧令牌立即失效）。
+        /// 任何失败/异常：内部 state、Status、RawText、RawTextPresence、LoadError、Dirty 与当前令牌保持调用前值；不向外部抛异常。
+        /// 成功仅表示已写入当前存档对象内存 modData（快照另做读回校验），待游戏保存流程落盘（未验证磁盘持久化）。
+        /// </summary>
+        public bool TryForceReset(SaveSessionToken token, out string replacedRawText, out string error)
+        {
+            replacedRawText = null;
+            error = null;
+            try
+            {
+                object store;
+                string guardError;
+                if (!TryPrepareWriteAccess(token, out store, out guardError))
+                {
+                    error = guardError;
+                    Warn("拒绝强制重置：" + guardError);
+                    return false;
+                }
+
+                LunStateLoadStatus statusBefore = status;
+                string rawTextBefore = rawText;
+                LunRawTextPresence presenceBefore = rawTextPresence;
+                bool dirtyBefore = dirty;
+                string loadErrorBefore = loadError;
+
+                if (!IsPresenceConsistent(presenceBefore, rawTextBefore))
+                {
+                    return RejectReset("状态不变量异常：原始存储内容标记与原文不一致，已拒绝强制重置",
+                        statusBefore, rawTextBefore, presenceBefore, dirtyBefore, loadErrorBefore, token, out error);
+                }
+
+                if (statusBefore == LunStateLoadStatus.Loaded && state == null)
+                {
+                    return RejectReset("状态不变量异常：Loaded 时内存状态为空，已拒绝强制重置",
+                        statusBefore, rawTextBefore, presenceBefore, dirtyBefore, loadErrorBefore, token, out error);
+                }
+
+                if (statusBefore == LunStateLoadStatus.BadLocked && state != null)
+                {
+                    return RejectReset("状态不变量异常：BadLocked 时仍存在内存状态，已拒绝强制重置",
+                        statusBefore, rawTextBefore, presenceBefore, dirtyBefore, loadErrorBefore, token, out error);
+                }
+
+                if (statusBefore != LunStateLoadStatus.Loaded && statusBefore != LunStateLoadStatus.BadLocked)
+                {
+                    error = "状态尚未加载，无法强制重置";
+                    Warn("拒绝强制重置：" + error);
+                    return false;
+                }
+
+                DateTime nowUtc = DateTime.UtcNow;
+                string runIdAtStart;
+                int slotIdAtStart;
+                try
+                {
+                    runIdAtStart = NormalizeRunId(getRunId(store));
+                    slotIdAtStart = getSlotId(store);
+                }
+                catch (Exception ex)
+                {
+                    return RejectReset("读取当前存档身份异常，已拒绝强制重置：" + ex.Message,
+                        statusBefore, rawTextBefore, presenceBefore, dirtyBefore, loadErrorBefore, token, out error);
+                }
+
+                long generationAtStart = token.Generation;
+
+                // 默认目标：经 LunStateCodec 完整校验，并反序列化为独立提交对象（不暴露给外部）。
+                string defaultJson;
+                string defaultSerializeError;
+                if (!LunStateCodec.TrySerialize(new LunState(), out defaultJson, out defaultSerializeError))
+                {
+                    return RejectReset("默认状态 JSON 生成/校验失败，已拒绝强制重置：" + (defaultSerializeError ?? "未知错误"),
+                        statusBefore, rawTextBefore, presenceBefore, dirtyBefore, loadErrorBefore, token, out error);
+                }
+
+                LunState commit;
+                string defaultParseError;
+                if (!LunStateCodec.TryDeserialize(defaultJson, out commit, out defaultParseError) || commit == null)
+                {
+                    return RejectReset("默认状态 JSON 无法创建独立提交对象，已拒绝强制重置：" + (defaultParseError ?? "未知错误"),
+                        statusBefore, rawTextBefore, presenceBefore, dirtyBefore, loadErrorBefore, token, out error);
+                }
+
+                // 内存状态段（R2）：Loaded 时序列化当前内存状态（含未保存修改），失败立即拒绝（此前无任何存储写入）；
+                // BadLocked 时无内存状态，记 not_applicable。
+                string memoryStatePresence;
+                string memoryStateJson;
+                if (statusBefore == LunStateLoadStatus.Loaded)
+                {
+                    string memorySerializeError;
+                    if (!LunStateCodec.TrySerialize(state, out memoryStateJson, out memorySerializeError))
+                    {
+                        error = "当前内存状态序列化失败，无法记录重置前内存状态，已拒绝重置：" + (memorySerializeError ?? "未知错误");
+                        Error(error);
+                        Warn("强制重置失败：" + error + "；未写快照键/状态键，原Status=" + statusBefore
+                            + "，原RawTextPresence=" + presenceBefore + "，原Dirty=" + dirtyBefore + "，当前令牌未变（未换令牌）");
+                        return false;
+                    }
+
+                    memoryStatePresence = "present";
+                }
+                else
+                {
+                    memoryStatePresence = "not_applicable";
+                    memoryStateJson = null;
+                }
+
+                // 原始存储内容确认（R1）：已确认三态直接映射；Unknown 必须只读重试 Has/Get，失败即拒绝且不改任何字段。
+                string storagePresence;
+                string storageRaw;
+                if (presenceBefore == LunRawTextPresence.KeyAbsent)
+                {
+                    storagePresence = "absent";
+                    storageRaw = null;
+                }
+                else if (presenceBefore == LunRawTextPresence.ValueNull)
+                {
+                    storagePresence = "value_null";
+                    storageRaw = null;
+                }
+                else if (presenceBefore == LunRawTextPresence.ValueString)
+                {
+                    storagePresence = "value_string";
+                    storageRaw = rawTextBefore;
+                }
+                else
+                {
+                    bool hasAfterRetry;
+                    try
+                    {
+                        hasAfterRetry = backend.Has(ModDataNamespace, StateKey);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = "原始存档内容未能确认（读取状态键存在性异常），已拒绝重置：" + ex.Message;
+                        Error(error);
+                        Warn("强制重置失败：" + error + "；未写快照键/状态键，原Status=" + statusBefore
+                            + "，原RawTextPresence=" + presenceBefore + "，原RawText=null（未知），原LoadError=" + (loadErrorBefore ?? "<none>")
+                            + "，原Dirty=" + dirtyBefore + "，当前令牌未变（未换令牌）");
+                        return false;
+                    }
+
+                    if (!hasAfterRetry)
+                    {
+                        storagePresence = "absent";
+                        storageRaw = null;
+                    }
+                    else
+                    {
+                        string rawAfterRetry;
+                        try
+                        {
+                            rawAfterRetry = backend.Get(ModDataNamespace, StateKey);
+                        }
+                        catch (Exception ex)
+                        {
+                            error = "原始存档内容未能确认（读取状态键值异常），已拒绝重置：" + ex.Message;
+                            Error(error);
+                            Warn("强制重置失败：" + error + "；未写快照键/状态键，原Status=" + statusBefore
+                                + "，原RawTextPresence=" + presenceBefore + "，原RawText=null（未知），原LoadError=" + (loadErrorBefore ?? "<none>")
+                                + "，原Dirty=" + dirtyBefore + "，当前令牌未变（未换令牌）");
+                            return false;
+                        }
+
+                        if (rawAfterRetry == null)
+                        {
+                            storagePresence = "value_null";
+                            storageRaw = null;
+                        }
+                        else
+                        {
+                            storagePresence = "value_string";
+                            storageRaw = rawAfterRetry;
+                        }
+                    }
+                }
+
+                // 双段快照 payload：存储原文段（三态）+ 内存状态段（present/not_applicable）+ 元数据。
+                int storageLength = storageRaw != null ? storageRaw.Length : 0;
+                int memoryLength = memoryStateJson != null ? memoryStateJson.Length : 0;
+                string snapshotPayload = BuildPreResetSnapshot(
+                    nowUtc.ToString("o", CultureInfo.InvariantCulture),
+                    statusBefore == LunStateLoadStatus.Loaded ? "Loaded" : "BadLocked",
+                    dirtyBefore ? "true" : "false",
+                    slotIdAtStart,
+                    runIdAtStart,
+                    generationAtStart,
+                    storagePresence,
+                    storageLength,
+                    storageRaw,
+                    memoryStatePresence,
+                    memoryLength,
+                    memoryStateJson);
+
+                // 快照写入 + 读回逐字符校验（失败即拒绝；此前未写状态键）。
+                try
+                {
+                    backend.Set(ModDataNamespace, PreResetSnapshotKey, snapshotPayload);
+                }
+                catch (Exception ex)
+                {
+                    error = "重置前快照记录失败，已拒绝重置（快照写入异常）：" + ex.Message;
+                    Error(error);
+                    Warn("强制重置失败：" + error + "；未写状态键，原Status=" + statusBefore
+                        + "，原RawTextPresence=" + presenceBefore + "，原Dirty=" + dirtyBefore + "，当前令牌未变（未换令牌）");
+                    return false;
+                }
+
+                string snapshotReadBack;
+                try
+                {
+                    snapshotReadBack = backend.Get(ModDataNamespace, PreResetSnapshotKey);
+                }
+                catch (Exception ex)
+                {
+                    error = "重置前快照记录失败，已拒绝重置（快照读回异常）：" + ex.Message;
+                    Error(error);
+                    Warn("强制重置失败：" + error + "；未写状态键，原Status=" + statusBefore
+                        + "，原RawTextPresence=" + presenceBefore + "，原Dirty=" + dirtyBefore + "，当前令牌未变（未换令牌）");
+                    return false;
+                }
+
+                if (!string.Equals(snapshotReadBack, snapshotPayload, StringComparison.Ordinal))
+                {
+                    error = "重置前快照记录失败，已拒绝重置（快照读回校验不一致）";
+                    Error(error);
+                    Warn("强制重置失败：" + error + "；未写状态键，原Status=" + statusBefore
+                        + "，原RawTextPresence=" + presenceBefore + "，原Dirty=" + dirtyBefore + "，当前令牌未变（未换令牌）");
+                    return false;
+                }
+
+                // 取证日志：两段标签分明，分别记录原文/内存状态全文与长度（成功与后续失败时均保留此证据）。
+                string storageDescription;
+                if (storagePresence == "absent")
+                {
+                    storageDescription = "storagePresence=absent（已确认状态键不存在；长度 0）";
+                }
+                else if (storagePresence == "value_null")
+                {
+                    storageDescription = "storagePresence=value_null（键存在且成功读取为 null，非读取失败；长度 0）";
+                }
+                else
+                {
+                    storageDescription = "storagePresence=value_string（长度=" + storageLength + "；原文全文："
+                        + (storageRaw ?? string.Empty) + (storageLength == 0 ? "（空串）" : string.Empty) + "）";
+                }
+
+                string memoryDescription = memoryStatePresence == "present"
+                    ? "memoryStatePresence=present（长度=" + memoryLength + "；内存状态 JSON 全文：" + (memoryStateJson ?? string.Empty) + "）"
+                    : "memoryStatePresence=not_applicable（坏档锁定无内存状态；长度 0）";
+
+                Info("强制重置前取证：UTC=" + nowUtc.ToString("o", CultureInfo.InvariantCulture)
+                    + "，slotId=" + slotIdAtStart
+                    + "，runID=" + (runIdAtStart.Length == 0 ? "<empty>" : runIdAtStart)
+                    + "，令牌代次=" + generationAtStart
+                    + "，原Status=" + statusBefore
+                    + "，原Dirty=" + dirtyBefore
+                    + "，原LoadError=" + (loadErrorBefore ?? "<none>")
+                    + "；[存储原文段] " + storageDescription
+                    + "；[内存状态段] " + memoryDescription
+                    + "；快照键=" + PreResetSnapshotKey + "（写入+读回逐字符校验一致；仅写当前存档对象内存 modData，不代表落盘）");
+
+                // 写前再次校验令牌与当前存档身份（与 TrySave 语义一致）。
+                string runIdAfter;
+                int slotIdAfter;
+                try
+                {
+                    runIdAfter = NormalizeRunId(getRunId(store));
+                    slotIdAfter = getSlotId(store);
+                }
+                catch (Exception ex)
+                {
+                    error = "读取当前存档身份异常，已拒绝重置（未写状态键，快照保留作证据）：" + ex.Message;
+                    Error(error);
+                    Warn("强制重置失败：" + error + "；原Status=" + statusBefore + "，原RawTextPresence=" + presenceBefore
+                        + "，原Dirty=" + dirtyBefore + "，当前令牌未变（未换令牌）");
+                    return false;
+                }
+
+                string reasonBeforeWrite;
+                if (!guard.TryValidate(token, store, runIdAfter, out reasonBeforeWrite))
+                {
+                    error = "写入前会话令牌校验失败：" + reasonBeforeWrite;
+                    Warn("拒绝强制重置：" + error + "；未写状态键，快照保留作证据；原Status=" + statusBefore
+                        + "，原RawTextPresence=" + presenceBefore + "，原Dirty=" + dirtyBefore + "，当前令牌未变（未换令牌）");
+                    return false;
+                }
+
+                // 写入状态键：失败时不改动任何服务字段/令牌；已写快照保留作为证据。
+                try
+                {
+                    backend.Set(ModDataNamespace, StateKey, defaultJson);
+                }
+                catch (Exception ex)
+                {
+                    error = "写入默认状态 JSON 到当前存档对象异常（未确认写入；原状态/锁定/原文信息/Dirty/令牌保持）：" + ex.Message;
+                    Error(error);
+                    Warn("强制重置失败：" + error + "；不假装成功；已写快照保留作证据；原Status=" + statusBefore
+                        + "，原RawTextPresence=" + presenceBefore + "，原Dirty=" + dirtyBefore + "，当前令牌未变（未换令牌）");
+                    return false;
+                }
+
+                // 成功提交：先换发新令牌（旧令牌立即失效），再统一更新状态字段。
+                SaveSessionToken newToken = guard.BeginSession(store, runIdAfter, slotIdAfter);
+                state = commit;
+                status = LunStateLoadStatus.Loaded;
+                rawText = defaultJson;
+                rawTextPresence = LunRawTextPresence.ValueString;
+                dirty = false;
+                loadError = null;
+                replacedRawText = storagePresence == "value_string" ? storageRaw : null;
+                error = null;
+
+                string dirtyNote = statusBefore == LunStateLoadStatus.Loaded && dirtyBefore
+                    ? "（重置前存在未保存修改（Dirty=true），已按两击确认放弃未保存修改）"
+                    : string.Empty;
+                Info("强制重置完成（调试/测试用途）：" + dirtyNote
+                    + "重置前双段快照已写入快照键并读回逐字符校验一致（[存储原文段] " + storagePresence + "，长度=" + storageLength
+                    + "；[内存状态段] " + memoryStatePresence + "，长度=" + memoryLength + "）；"
+                    + "已把默认状态 JSON 写入当前存档对象内存 modData（字符数=" + defaultJson.Length
+                    + "），待游戏保存流程落盘（未验证磁盘持久化）；旧令牌已失效，已签发新令牌：" + newToken);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                replacedRawText = null;
+                error = "TryForceReset 异常（未确认完成；失败不变量尽力保持）：" + ex.Message;
                 Error(error);
                 return false;
             }
@@ -628,6 +1018,7 @@ namespace PlotExpansion
                 guard.Invalidate();
                 state = null;
                 rawText = null;
+                rawTextPresence = LunRawTextPresence.Unknown;
                 dirty = false;
                 loadError = null;
                 status = LunStateLoadStatus.NotLoaded;
@@ -736,14 +1127,102 @@ namespace PlotExpansion
             return true;
         }
 
-        private void LockWithError(string message, string preservedRaw)
+        private void LockWithError(string message, string preservedRaw, LunRawTextPresence preservedPresence)
         {
             state = null;
             status = LunStateLoadStatus.BadLocked;
             rawText = preservedRaw;
+            rawTextPresence = preservedPresence;
             dirty = false;
             loadError = message;
             Error(message);
+        }
+
+        /// <summary>不变量：ValueString ⇔ RawText 非 null；KeyAbsent/ValueNull/Unknown ⇔ RawText 为 null。</summary>
+        private static bool IsPresenceConsistent(LunRawTextPresence presence, string raw)
+        {
+            switch (presence)
+            {
+                case LunRawTextPresence.Unknown:
+                case LunRawTextPresence.KeyAbsent:
+                case LunRawTextPresence.ValueNull:
+                    return raw == null;
+                case LunRawTextPresence.ValueString:
+                    return raw != null;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// 拒绝强制重置的统一失败记录：字段/存储/令牌保持调用前值；仅写错误与警告日志（不假装成功）。
+        /// </summary>
+        private bool RejectReset(
+            string message,
+            LunStateLoadStatus statusBefore,
+            string rawTextBefore,
+            LunRawTextPresence presenceBefore,
+            bool dirtyBefore,
+            string loadErrorBefore,
+            SaveSessionToken token,
+            out string error)
+        {
+            error = message;
+            Error(message);
+            Warn("强制重置失败：" + message
+                + "；原Status=" + statusBefore
+                + "，原RawTextPresence=" + presenceBefore
+                + "，原RawText=" + (rawTextBefore == null ? "<null>" : "长度 " + rawTextBefore.Length + "「" + rawTextBefore + "」")
+                + "，原Dirty=" + dirtyBefore
+                + "，原LoadError=" + (loadErrorBefore ?? "<none>")
+                + "，当前令牌代次=" + (token == null ? "<null>" : token.Generation.ToString(CultureInfo.InvariantCulture))
+                + "；存储/当前令牌未变（未换令牌，未假装成功）");
+            return false;
+        }
+
+        /// <summary>
+        /// 构造重置前双段快照 payload：固定前缀信封 + 固定标签换行分隔；存储原文段（三态）与内存状态段（present/not_applicable）
+        /// 使用 UTF-8 Base64 编码正文，避免 null/空串/换行/分隔符歧义。
+        /// </summary>
+        private static string BuildPreResetSnapshot(
+            string capturedUtc,
+            string statusBefore,
+            string dirtyBefore,
+            int slotId,
+            string runId,
+            long tokenGeneration,
+            string storagePresence,
+            int storageRawLength,
+            string storageRaw,
+            string memoryStatePresence,
+            int memoryStateLength,
+            string memoryStateJson)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append(PreResetSnapshotPrefix).Append('\n');
+            sb.Append("capturedUtc=").Append(capturedUtc).Append('\n');
+            sb.Append("statusBefore=").Append(statusBefore).Append('\n');
+            sb.Append("dirtyBefore=").Append(dirtyBefore).Append('\n');
+            sb.Append("slotId=").Append(slotId.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            sb.Append("runId=").Append(runId ?? string.Empty).Append('\n');
+            sb.Append("tokenGeneration=").Append(tokenGeneration.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            sb.Append("storagePresence=").Append(storagePresence).Append('\n');
+            sb.Append("storageRawLength=").Append(storageRawLength.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            sb.Append("storageRawBase64=").Append(EncodeBase64Utf8(storageRaw)).Append('\n');
+            sb.Append("memoryStatePresence=").Append(memoryStatePresence).Append('\n');
+            sb.Append("memoryStateLength=").Append(memoryStateLength.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            sb.Append("memoryStateBase64=").Append(EncodeBase64Utf8(memoryStateJson));
+            return sb.ToString();
+        }
+
+        private static string EncodeBase64Utf8(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            return Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
         }
 
         private object GetStoreOrNullSafe()

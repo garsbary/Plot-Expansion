@@ -1,0 +1,10 @@
+=== 1. Partial export, exit 1 ===
+[2026-12-27 01:00:49] TEST_PASS: T17 original backup restore repeat succeeds
+[2026-12-27 01:00:49] TEST_PASS: T17 target restored to original again
+[2026-12-27 01:00:50] TEST_FAIL: T18 restore rejects existing repo-internal directory as backup
+[2026-12-27 01:00:50] SIMULATION_TEST_FAILED: assertion failed: T18 restore rejects existing repo-internal directory as backup
+=== 2. Repository, restricted context, exit 1 ===
+[2026-12-27 01:01:30] TEST_PASS: T18 restore rejects existing repo-internal directory as backup
+[2026-12-27 01:01:30] TEST_PASS: T19 manifest path traversal rejected
+[2026-12-27 01:01:31] TEST_PASS: T19 target unchanged after traversal rejection
+[2026-12-27 01:01:31] SIMULATION_TEST_FAILED: Access is denied

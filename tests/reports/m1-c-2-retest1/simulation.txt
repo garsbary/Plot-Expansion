@@ -1,0 +1,75 @@
+[2026-12-27 01:01:52] TEST_PASS: backup script exists
+[2026-12-27 01:01:52] TEST_PASS: restore script exists
+[2026-12-27 01:01:52] TEST_PASS: temp root is outside repository
+[2026-12-27 01:01:52] TEST_PASS: temp root is inside system temp
+[2026-12-27 01:01:53] TEST_PASS: T1 production mode rejects non-standard source
+[2026-12-27 01:01:53] TEST_PASS: T1 no backup root created on refusal
+[2026-12-27 01:01:53] TEST_PASS: T2 rejects backup root inside source
+[2026-12-27 01:01:54] TEST_PASS: T3 rejects backup root inside repository
+[2026-12-27 01:01:54] TEST_PASS: T4 rejects source without expected save markers
+[2026-12-27 01:01:55] TEST_PASS: T5 rejects when configured process is running
+[2026-12-27 01:01:56] TEST_PASS: T6 backup success output
+[2026-12-27 01:01:56] TEST_PASS: T6 exactly one backup directory created
+[2026-12-27 01:01:56] TEST_PASS: T6 SHA256SUMS.txt exists
+[2026-12-27 01:01:56] TEST_PASS: T6 backup-info.json exists
+[2026-12-27 01:01:56] TEST_PASS: T6 DIRECTORIES.txt exists
+[2026-12-27 01:01:56] TEST_PASS: T6 backup log exists
+[2026-12-27 01:01:56] TEST_PASS: T6 payload equals source
+[2026-12-27 01:01:56] TEST_PASS: T6 source unchanged after backup
+[2026-12-27 01:01:57] TEST_PASS: T7 refuses existing backup target
+[2026-12-27 01:01:57] TEST_PASS: T7 existing target content untouched
+[2026-12-27 01:01:57] TEST_PASS: T8 production restore rejects non-standard target
+[2026-12-27 01:01:57] TEST_PASS: T8 target unchanged on refusal
+[2026-12-27 01:01:58] TEST_PASS: T9 dry-run succeeds without changes
+[2026-12-27 01:01:58] TEST_PASS: T9 target unchanged after dry-run
+[2026-12-27 01:01:58] TEST_PASS: T9 no safety directory created by dry-run
+[2026-12-27 01:01:58] TEST_PASS: T10 target mutated for restore tests
+[2026-12-27 01:01:59] TEST_PASS: T11 dry-run reports 2 extra files, no changes
+[2026-12-27 01:01:59] TEST_PASS: T11 target still mutated after dry-run
+[2026-12-27 01:02:00] TEST_PASS: T12 refuses extra files without explicit switch
+[2026-12-27 01:02:00] TEST_PASS: T12 target unchanged when extra removal refused
+[2026-12-27 01:02:00] TEST_PASS: T12 no safety dir created before refusal
+[2026-12-27 01:02:01] TEST_PASS: T13 restore reports identical
+[2026-12-27 01:02:01] TEST_PASS: T13 target equals original backup after restore
+[2026-12-27 01:02:01] TEST_PASS: T13 extra file removed
+[2026-12-27 01:02:01] TEST_PASS: T13 empty extra directory removed
+[2026-12-27 01:02:01] TEST_PASS: T13 pre-restore safety package created
+[2026-12-27 01:02:01] TEST_PASS: T13 safety package equals pre-restore mutated target
+[2026-12-27 01:02:01] TEST_PASS: T13 restore log exists
+[2026-12-27 01:02:02] TEST_PASS: T14 tampered backup rejected
+[2026-12-27 01:02:02] TEST_PASS: T14 target unchanged after rejected backup
+[2026-12-27 01:02:02] TEST_PASS: T14 no safety dir created for rejected backup
+[2026-12-27 01:02:02] TEST_PASS: T15 restore rejects when configured process is running
+[2026-12-27 01:02:02] TEST_PASS: T15 target unchanged on process refusal
+[2026-12-27 01:02:03] TEST_PASS: T16 recovery from safety package succeeds
+[2026-12-27 01:02:03] TEST_PASS: T16 recovery target equals safety package content
+[2026-12-27 01:02:05] TEST_PASS: T17 original backup restore repeat succeeds
+[2026-12-27 01:02:05] TEST_PASS: T17 target restored to original again
+[2026-12-27 01:02:05] TEST_PASS: T18 restore rejects existing repo-internal directory as backup
+[2026-12-27 01:02:06] TEST_PASS: T19 manifest path traversal rejected
+[2026-12-27 01:02:06] TEST_PASS: T19 target unchanged after traversal rejection
+[2026-12-27 01:02:07] TEST_PASS: T20 backup rejects Junction source root
+[2026-12-27 01:02:07] TEST_PASS: T20 junction target content unchanged after backup refusal
+[2026-12-27 01:02:07] TEST_PASS: T20 junction link itself preserved after backup refusal
+[2026-12-27 01:02:07] TEST_PASS: T20 no backup directory created after source reparse refusal
+[2026-12-27 01:02:07] TEST_PASS: T21 restore rejects Junction target root
+[2026-12-27 01:02:07] TEST_PASS: T21 junction target content unchanged after restore refusal
+[2026-12-27 01:02:07] TEST_PASS: T21 junction link itself preserved after restore refusal
+[2026-12-27 01:02:07] TEST_PASS: T21 no safety directory created after target reparse refusal
+[2026-12-27 01:02:07] TEST_SKIP: SymbolicLink root rejection not exercised on this machine (could not create SymbolicLink; likely missing SeCreateSymbolicLinkPrivilege/Developer Mode): Administrator privilege required for this operation.
+[2026-12-27 01:02:08] TEST_PASS: T23 restore rejects omitted mandatory SafetyRoot
+[2026-12-27 01:02:08] TEST_PASS: T23 target unchanged when SafetyRoot omitted
+[2026-12-27 01:02:09] TEST_PASS: T24 backup rejects subdirectory Junction inside source tree
+[2026-12-27 01:02:09] TEST_PASS: T24 refusal output does not enumerate external junction target file
+[2026-12-27 01:02:09] TEST_PASS: T24 no backup directory created after subdirectory Junction refusal
+[2026-12-27 01:02:09] TEST_PASS: T24 external junction target content unchanged after refusal
+[2026-12-27 01:02:09] TEST_PASS: T24 source directory content unchanged after refusal
+[2026-12-27 01:02:09] TEST_PASS: T24 subdirectory junction link itself preserved
+[2026-12-27 01:02:09] TEST_PASS: T24 junction still resolves to untouched external directory
+[2026-12-27 01:02:09] TEST_PASS: T24 external file not copied into backup destination
+[2026-12-27 01:02:10] TEST_PASS: T25 restore rejects subdirectory Junction inside target tree
+[2026-12-27 01:02:10] TEST_PASS: T25 restore target content unchanged after subdirectory Junction refusal
+[2026-12-27 01:02:10] TEST_PASS: T25 external junction target content unchanged after restore refusal
+[2026-12-27 01:02:10] TEST_PASS: T25 subdirectory junction link itself preserved after restore refusal
+[2026-12-27 01:02:10] TEST_PASS: T25 no safety directory created after restore subdirectory Junction refusal
+[2026-12-27 01:02:10] SIMULATION_TEST_PASS count=73

@@ -1,0 +1,31 @@
+项目路径已替换为占位符。两次 MOD 构建、一次测试工程构建。
+=== build1-src ===
+  正在确定要还原的项目…
+  已还原 <build1>\src\PlotExpansion\PlotExpansion.csproj (用时 104 毫秒)。
+  PlotExpansion -> <build1>\src\PlotExpansion\bin\Release\netstandard2.1\PlotExpansion.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:02.82
+=== build2-src ===
+  正在确定要还原的项目…
+  已还原 <build2>\src\PlotExpansion\PlotExpansion.csproj (用时 105 毫秒)。
+  PlotExpansion -> <build2>\src\PlotExpansion\bin\Release\netstandard2.1\PlotExpansion.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:02.88
+=== build1-tests ===
+  正在确定要还原的项目…
+  已还原 <build1>\tests\PlotExpansion.Tests\PlotExpansion.Tests.csproj (用时 91 毫秒)。
+  PlotExpansion.Tests -> <build1>\tests\PlotExpansion.Tests\bin\Release\net10.0\PlotExpansion.Tests.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:04.41

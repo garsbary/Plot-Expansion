@@ -1,5 +1,7 @@
 # Plot Expansion · Codex 工作记录
 
+> **历史资料**　保留当时的方案、交接和取证。当前安排见[统一入口](../PROJECT-STATUS.md)。
+
 更新日期 2026-12-27 ｜ 分支 `main` ｜ MOD `0.1.0` ｜ 本次接管核对点 `919e99c`
 
 **M1-C-2 首轮实机复测已收尾。** 创作者已验收 T-C-01、03、35 的通过结果，T-C-02 未执行。存档已验证恢复，游戏目录保留 retest1 候选。见[脱敏报告](../tests/reports/m1-c-2-retest1/live-report.md)和[第二轮准备](plans/m1-c-2-retest2-plan.md)。

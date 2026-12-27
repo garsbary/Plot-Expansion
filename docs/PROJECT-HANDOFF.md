@@ -1,6 +1,7 @@
 # 项目交接文档（PROJECT-HANDOFF）
 
-> **当前 M1 状态**　M1-C-4 文档已收尾，M1 整体验收待确认。模组自动保存关闭。实测结果、证据缺口和验收步骤见 [M1 整体验收资料](../tests/reports/m1-c/m1-acceptance.md)。下方旧日期的进度记载供历史查阅。
+> **历史资料**　保留当时的方案、交接和取证。当前安排见[统一入口](../PROJECT-STATUS.md)。
+
 
 > **2026-12-27 最新进度**　当前实机候选为 retest1（源码 2c8c584）。第一轮复测 T-C-01、03、35 通过，T-C-02 因主菜单无法打开 F9 未执行。原存档已验证恢复。当前进度与后续用例见[实机报告](../tests/reports/m1-c-2-retest1/live-report.md)、[第二轮准备](plans/m1-c-2-retest2-plan.md)及[工作记录](CODEX-WORKLOG.md)。下文原准备包与接管基线为历史记录。
 

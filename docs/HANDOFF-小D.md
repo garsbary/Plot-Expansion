@@ -1,6 +1,7 @@
 # 窗口交接文档 · HANDOFF-小D
 
-> **当前 M1 状态**　M1-C-4 文档已收尾，M1 整体验收待确认。模组自动保存关闭。实测结果、证据缺口和验收步骤见 [M1 整体验收资料](../tests/reports/m1-c/m1-acceptance.md)。下方旧日期的进度记载供历史查阅。
+> **历史资料**　保留当时的方案、交接和取证。当前安排见[统一入口](../PROJECT-STATUS.md)。
+
 
 > 生成日期：2026-12-25（Asia/Shanghai；验收后最终交接补全）；**2026-12-26 同步（rev8 · M1-C-1 正式验收与 M1-C-2 准备阶段 r3）：M1-C-1（`4774775724aff32208444e90741e0cc4b456c8b6`）已通过 ChatGPT 代码审查与创作者正式验收（2026-12-26；`3eddbe7` 文档同步早于验收，旧“验收待决定”已更正）；M1-C-1 尚未实机验证。M1-C-2 准备包已完成 r2 修订与 r3 子目录 Junction 递归加固（唯一候选 `033b4a72...`、脚本显式 `Get-SafeTree` 逐层遍历并在进入前拒绝子目录 Junction/任何重解析点、根目录重解析点拒绝、SafetyRoot 必填、手册去本机路径并新增 §0 第 10 条、模拟测试 73 PASS/0 FAIL/1 SKIP、方案 rev8、`ps51-subdir-junction-analysis.md`），**尚未获得正式执行授权**。**
 > 仓库：<https://github.com/garsbary/Plot-Expansion>（默认分支 `main`；本机 remote = `ssh://git@ssh.github.com:443/garsbary/Plot-Expansion.git`）

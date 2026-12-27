@@ -35,7 +35,7 @@ namespace PlotExpansion
             Log = new ModLog(manifest);
 
             Log.Log("Init：Plot Expansion v" + manifest.ModVersion + "（M1-C 调试面板、受控强制重置与测试模式门禁；M1-C-1 已实现，尚未验收、尚未实机验证）");
-            Log.Log("Init：本阶段不含顾客/对话/剧情，不订阅夜切钩子、不启用自动保存；写入仅到当前存档对象内存 modData，磁盘落盘由游戏保存流程负责；测试模式默认关闭（仅内存、不持久化）。");
+            Log.Log("Init：本阶段不含顾客/对话/剧情。模组自动保存关闭。手动模组写入仅到当前存档对象内存 modData，磁盘落盘由游戏保存流程负责。测试模式默认关闭（仅内存）。");
         }
 
         /// <summary>启用模组：先创建状态服务，再创建并注册 F9 调试面板（失败则其内部不注册任何按钮），最后订阅两个生命周期钩子。</summary>
@@ -88,7 +88,7 @@ namespace PlotExpansion
                 debugPanel = null;
             }
 
-            Log.Log("OnDisable：顺序为 Shutdown（令牌失效、测试模式关闭、内存清空、未写入存档）→ 退订 OnGameLoadedNormal / OnNewGameStarted（不订阅夜切钩子）→ 卸载 F9 面板；未写入存档（OnDisable 不自动保存）。");
+            Log.Log("OnDisable：已依序关闭状态服务、退订钩子、卸载 F9 面板。OnDisable 不自动保存。");
         }
 
         private void EnsureStateService()
@@ -123,8 +123,12 @@ namespace PlotExpansion
 
             ModHook.OnGameLoadedNormal += HandleGameLoadedNormal;
             ModHook.OnNewGameStarted += HandleNewGameStarted;
+#if M1C_NIGHTLY_PROBE
+            ModHook.OnHandlingNightlyServicesLate += HandleNightlyServicesLateProbe;
+            Log.Log("[M1C-PROBE] 已订阅夜间只读探查。模组自动保存关闭。");
+#endif
             hooksSubscribed = true;
-            Log.Log("OnEnable：已订阅生命周期钩子 OnGameLoadedNormal / OnNewGameStarted（不订阅夜切钩子，不启用自动保存）。");
+            Log.Log("OnEnable：已订阅生命周期钩子 OnGameLoadedNormal / OnNewGameStarted。模组自动保存关闭。");
         }
 
         private void UnsubscribeLifecycleHooks()
@@ -133,6 +137,18 @@ namespace PlotExpansion
             {
                 return;
             }
+
+#if M1C_NIGHTLY_PROBE
+            try
+            {
+                ModHook.OnHandlingNightlyServicesLate -= HandleNightlyServicesLateProbe;
+                Log.Log("[M1C-PROBE] 已退订夜间只读探查。");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[M1C-PROBE] 退订失败：" + ex.GetType().Name);
+            }
+#endif
 
             try
             {
@@ -154,6 +170,30 @@ namespace PlotExpansion
 
             hooksSubscribed = false;
         }
+
+#if M1C_NIGHTLY_PROBE
+        private void HandleNightlyServicesLateProbe()
+        {
+            try
+            {
+                DateTimeOffset now = DateTimeOffset.Now;
+                object store = GetStoreOrNull();
+                var service = stateService;
+                string raw = service?.RawText;
+                Log.Log($"[M1C-PROBE] local={now:O} utc={now.UtcDateTime:O} "
+                    + $"day={(store == null ? (int?)null : StoreStation.GetDayCounter())} "
+                    + $"hasStore={store != null} runID={GetRunId(store)} slot={GetSlotId(store)} "
+                    + $"active={service?.IsActive} status={service?.Status} dirty={service?.IsDirty} "
+                    + $"hasLoadError={!string.IsNullOrEmpty(service?.LoadError)} "
+                    + $"rawLength={raw?.Length.ToString() ?? "null"} rawPresence={service?.RawTextPresence} "
+                    + $"token={service?.CurrentToken}");
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("[M1C-PROBE] 读取探查信息失败：" + ex.GetType().Name);
+            }
+        }
+#endif
 
         private void HandleGameLoadedNormal()
         {

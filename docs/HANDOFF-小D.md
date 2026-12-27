@@ -1,5 +1,7 @@
 # 窗口交接文档 · HANDOFF-小D
 
+> **当前 M1 状态**　M1-C-4 文档已收尾，M1 整体验收待确认。模组自动保存关闭。实测结果、证据缺口和验收步骤见 [M1 整体验收资料](../tests/reports/m1-c/m1-acceptance.md)。下方旧日期的进度记载供历史查阅。
+
 > 生成日期：2026-12-25（Asia/Shanghai；验收后最终交接补全）；**2026-12-26 同步（rev8 · M1-C-1 正式验收与 M1-C-2 准备阶段 r3）：M1-C-1（`4774775724aff32208444e90741e0cc4b456c8b6`）已通过 ChatGPT 代码审查与创作者正式验收（2026-12-26；`3eddbe7` 文档同步早于验收，旧“验收待决定”已更正）；M1-C-1 尚未实机验证。M1-C-2 准备包已完成 r2 修订与 r3 子目录 Junction 递归加固（唯一候选 `033b4a72...`、脚本显式 `Get-SafeTree` 逐层遍历并在进入前拒绝子目录 Junction/任何重解析点、根目录重解析点拒绝、SafetyRoot 必填、手册去本机路径并新增 §0 第 10 条、模拟测试 73 PASS/0 FAIL/1 SKIP、方案 rev8、`ps51-subdir-junction-analysis.md`），**尚未获得正式执行授权**。**
 > 仓库：<https://github.com/garsbary/Plot-Expansion>（默认分支 `main`；本机 remote = `ssh://git@ssh.github.com:443/garsbary/Plot-Expansion.git`）
 > 对应文档基线：上轮文档提交 `3eddbe7d346ba1cf16295d5d48159eb3470980f5`（rev5，发生于创作者正式验收之前）；本次 rev6 准备阶段提交 SHA 见 Git 历史；**最新已验收代码提交 `4774775724aff32208444e90741e0cc4b456c8b6`（`4774775`，M1-C-1 已通过 ChatGPT 代码审查与创作者正式验收；未部署、未实机）**；初版 `5e102d08fc310e4b7e2d42e94aee56d7c4f392b5`（`5e102d0`，第一轮审查暂不通过）；前序代码基线 `fe04d4f`（M1-B-3 已审查+验收、未实机）。

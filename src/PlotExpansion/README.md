@@ -1,5 +1,7 @@
 # PlotExpansion（M0 工程骨架 + M1-A rev2 规则内核）
 
+> **当前 M1 状态**　M1-C-4 文档已收尾，M1 整体验收待确认。模组自动保存关闭。实测结果、证据缺口和验收步骤见 [M1 整体验收资料](../../tests/reports/m1-c/m1-acceptance.md)。下方旧日期的进度记载供历史查阅。
+
 这是《深空当铺》剧情扩展模组的 C# 工程。**M0 工程骨架已完成并实机验证**（游戏内当前部署的仍是 M0 版 DLL）；**M1-A rev2 纯数据模型与规则（`Core/LunState.cs`、`Core/LunRules.cs`）已实现，通过 ChatGPT 独立代码审查与创作者正式验收、离线测试 401 PASS / 0 FAIL，但尚未接入 `Main.cs` / `DebugPanel.cs`，未部署、未实机验证**。M1-B（存档系统）尚未开始。
 
 ## M0 包含什么

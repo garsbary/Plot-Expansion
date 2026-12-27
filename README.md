@@ -1,5 +1,7 @@
 # 深空当铺 · 剧情扩展（Plot Expansion）
 
+> **当前 M1 状态**　M1-C-4 文档已收尾，M1 整体验收待确认。模组自动保存关闭。实测结果、证据缺口和验收步骤见 [M1 整体验收资料](tests/reports/m1-c/m1-acceptance.md)。下方旧日期的进度记载供历史查阅。
+
 《深空当铺》（Probably Stolen）的非官方剧情 mod 设计仓库：给原版剧情较薄的角色（屠夫、伦警官、通缉犯）补长期剧情与互动，并为买下店铺后的后期提供新目标。
 
 > **当前阶段（2026-12-27）**　M1-C-2 第一轮实机复测已收尾。T-C-01、03、35 通过，T-C-02 因主菜单无法打开 F9 未执行。工作进入第二轮准备。见[实机报告](tests/reports/m1-c-2-retest1/live-report.md)、[第二轮计划](docs/plans/m1-c-2-retest2-plan.md)和[工作记录](docs/CODEX-WORKLOG.md)。

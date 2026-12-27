@@ -2,6 +2,7 @@
 using System;
 using System.Linq;
 using UnityEngine;
+using PlotExpansion.Core;
 
 namespace PlotExpansion
 {
@@ -13,9 +14,11 @@ namespace PlotExpansion
         int slot;
         StoreClient client;
         StoreClientInstance visit;
-        string phase = "idle";
+        LunVisit flow;
+        string phase => client == null ? "idle" : flow == null ? "normal" :
+            flow.Phase == LunVisit.Step.Closed ? "exit" : flow.Phase.ToString().ToLowerInvariant();
         int serial;
-        bool handoff;
+        bool Current(LunVisit owner) => owner != null && owner == flow && Same;
         bool direct;
         GameItem sample;
 
@@ -93,7 +96,13 @@ namespace PlotExpansion
             });
             Button("Dust", () => Place(false, true));
             Button("Len C (no sale)", () => Spawn(false, true));
-            Button("Bell", () => { if (Same) { FindObjectOfType<StoreDismissButton>().OnClick(); Trace("after-button"); } });
+            Button("Bell", () => {
+                if (!Same) return;
+                var button = FindObjectOfType<StoreDismissButton>();
+                if (button == null) return;
+                if (flow == null) Trace("bell");
+                button.OnClick();
+            });
         }
 
         void Spawn(bool normal, bool noSale = false)
@@ -102,9 +111,9 @@ namespace PlotExpansion
             serial++;
             direct = noSale;
             visit = null;
-            handoff = false;
+            flow = normal ? null : new LunVisit();
             sample = null;
-            phase = normal ? "normal" : "opening";
+
             client = normal ? StoreClientList.CreateSpacerClientFood() : MakeLen();
             store.storeClientManager.clientStack.Insert(0, client);
             Trace("queued");
@@ -129,12 +138,13 @@ namespace PlotExpansion
                 Trace("detached");
                 visit = null;
                 client = null;
-                phase = "idle";
+                flow = null;
             }
         }
 
         StoreClient MakeLen()
         {
+            var owner = flow;
             var c = new StoreClient { identifier = "plot_expansion_s01", displayName = "S01 伦",
                 spriteName = "officer_lun", bubbleColor = "sec", clientIntent = StoreClient.ClientIntent.BUY };
             ModHelper.SetClientSource(c, Main.ModId);
@@ -142,61 +152,76 @@ namespace PlotExpansion
             c.SetBudget(100);
             c.clientBuyingTagList.Add("FOOD");
             c.mainDialogue.SetText(c.displayName, "[开场] FOOD").SetEndAction(() => {
-                if (Same && phase == "opening") { phase = "buy"; Trace("opened"); }
+                if (Current(owner) && owner.Open()) Trace("opened");
             });
             c.acceptDealDialogue = Line("[成交]");
             c.allDoneDialogue = Menu();
             c.onItemBought = (item, price) => {
-                if (!Same) return;
-                if (phase == "handoff") StartCoroutine(ReturnToMenu());
+                if (!Current(owner)) return;
+                if (phase == "handoff" && !direct && owner.BeginConfirmation() && owner.CompleteHandoff())
+                    StartCoroutine(ReturnToMenu(owner));
                 Trace($"bought={price} done={StoreClientInstance.IsClientBusinessDone(visit)}");
             };
-            c.OnDismiss = () => Trace("dismiss");
+            c.OnDismiss = () => { if (owner == flow) Trace("dismiss"); };
             c.CompleteClientCreation(false);
             c.CanReturn = c.CanReturnAsBuyer = false;
             c.isNoContributeToEvidence = true;
             c.tradeReputationMultiplier = 0;
-            c.tryInterceptDismiss = Intercept;
+            c.tryInterceptDismiss = () => Intercept(owner);
             return c;
         }
 
-        System.Collections.IEnumerator ReturnToMenu()
+        System.Collections.IEnumerator ReturnToMenu(LunVisit owner)
         {
             // Let vanilla finish its sale and any existing dialogue chain first.
             yield return new WaitForSeconds(2f);
-            if (Same && phase == "handoff")
-                Trace("explicit-return=" + DialogUIManager.Instance.StartDialogue(Menu(), false));
+            if (Current(owner) && phase == "handoff") StartMenu("explicit-return");
         }
 
         Dialogue Line(string text) => new Dialogue().SetText("S01 伦", text);
 
-        bool Intercept()
+        void StartMenu(string reason)
         {
-            if (!Same) return false;
-            client.tryInterceptDismiss = Intercept;
+            if (!flow.RequestMenu()) return;
+            var owner = flow;
+            bool started = false;
+            try
+            {
+                started = DialogUIManager.Instance.StartDialogue(Menu(), false);
+                Trace(reason + "=" + started);
+            }
+            finally
+            {
+                if (!started) owner.RequestFailed();
+            }
+        }
+
+        bool Intercept(LunVisit owner)
+        {
+            if (!Current(owner)) return false;
+            client.tryInterceptDismiss = () => Intercept(owner);
             Trace("bell");
-            if (direct && phase == "handoff" && sample != null) return true;
             if (phase == "buy" || (phase == "handoff" && EmporiumEntry.Instance.backInvinvElement.childItems.Count == 0))
-                Trace("start=" + DialogUIManager.Instance.StartDialogue(Menu(), false));
+                StartMenu("start");
             return true;
         }
 
         Dialogue Menu()
         {
+            var owner = flow;
+            int number = owner.MenuNumber + 1;
             var menu = Line("[近况]");
             menu.SetStartAction(() => {
-                if (!Same) return;
-                phase = "menu";
+                if (!Current(owner) || !owner.ShowMenu(number)) return;
                 client.noAcceptingContraband = true;
                 client.clientIntent = StoreClient.ClientIntent.DIALOGUE;
                 Trace("shown");
             });
             menu.AddChoice(DirectoryMaster.Item("dream_dust"), "交违禁品", "[占位]", Line("交违禁品"), () => {
-                if (!Same || handoff) return;
-                handoff = true;
-                phase = "handoff";
+                if (!Current(owner) || !owner.BeginHandoff(number)) return;
                 if (direct)
                 {
+                    sample = null;
                     Trace("direct-ready");
                     return;
                 }
@@ -211,22 +236,21 @@ namespace PlotExpansion
                 client.acceptDealDialoguePlayed = false;
                 client.allDoneDialogue = Menu();
                 Trace("reopen");
-            }, () => !handoff);
+            }, () => !owner.HandoffUsed);
             menu.AddChoice(DirectoryMaster.Item("cat_bar"), "占位", "-", Line("-"), null, () => false);
             menu.AddChoice(DirectoryMaster.Item("cup_noodle"), "没事", "[离场]", Line("没事"), () => {
-                if (!Same) return;
-                phase = "exit";
+                if (!Current(owner) || !owner.Leave(number)) return;
                 Trace("option");
-                StartCoroutine(Leave());
+                StartCoroutine(Leave(owner));
             }, null);
             return menu;
         }
 
-        System.Collections.IEnumerator Leave()
+        System.Collections.IEnumerator Leave(LunVisit owner)
         {
             // SelectChoice still reads currentDialog after the action returns.
             yield return new WaitForSeconds(0.8f);
-            if (Same && phase == "exit") store.DismissCurrentClient(false, true, true);
+            if (Current(owner) && owner.Finish()) store.DismissCurrentClient(false, true, true);
         }
 
         // C is scoped to the exact disposable fixture, never arbitrary inventory.
@@ -235,24 +259,33 @@ namespace PlotExpansion
             if (!Same || phase != "handoff" || sample == null) return;
             var items = EmporiumEntry.Instance.backInvinvElement.childItems;
             if (items.Count != 1 || items[0] != sample || !sample.IsTag("CONTRABAND_ITEM_TAG")) return;
+            if (!flow.BeginConfirmation()) return;
             Trace("direct-before");
             sample.Destroy();
             sample = null;
-            StartCoroutine(CheckCounter());
+            StartCoroutine(CheckCounter(flow));
         }
 
-        System.Collections.IEnumerator CheckCounter()
+        System.Collections.IEnumerator CheckCounter(LunVisit owner)
         {
             yield return null;
-            if (!Same || phase != "handoff") yield break;
+            if (!Current(owner) || !owner.Confirming) yield break;
             var count = EmporiumEntry.Instance.backInvinvElement.childItems.Count;
             Trace("direct-after count=" + count);
-            if (count == 0) Trace("direct-return=" + DialogUIManager.Instance.StartDialogue(Menu(), false));
+            if (count != 0)
+            {
+                Debug.LogError("[S01] Error: counter not clear after confirmation");
+                // Wait for an empty counter without attempting a second removal.
+                while (Current(owner) && EmporiumEntry.Instance.backInvinvElement.childItems.Count != 0)
+                    yield return null;
+            }
+            if (Current(owner) && owner.CompleteHandoff()) StartMenu("direct-return");
         }
 
         void Place(bool exact, bool dust = false)
         {
             if (!Same || (dust ? phase != "handoff" : phase != "buy" && phase != "normal")) return;
+            if (dust && (flow.Confirming || flow.MenuPending || flow.HandoffUsed)) return;
             if (EmporiumEntry.Instance.backInvinvElement.childItems.Count != 0) return;
             var item = DirectoryMaster.Item(dust ? "dream_dust" : "cat_bar");
             sample = item;

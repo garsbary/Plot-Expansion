@@ -29,6 +29,7 @@
   </Target>
 
   <ItemGroup>
+    <Compile Include="..\..\src\PlotExpansion\Core\LunVisit.cs" Link="Core\LunVisit.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\LunState.cs" Link="Core\LunState.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\LunRules.cs" Link="Core\LunRules.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\LunStateCodec.cs" Link="Core\LunStateCodec.cs" />

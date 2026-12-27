@@ -39,3 +39,31 @@
 2. 配置 local.props，执行 `dotnet build src/PlotExpansion -c Release -p:S01=true -p:SkipModInstall=true`，关游戏后仅把输出 DLL 放入已安装且有 manifest 的 Mods/PlotExpansion。默认构建不编入探针。两种构建均 0 警告、0 错误，现有离线测试 1187/1187 通过。
 3. 新局开门，空台点 Len C (no sale)，开场结束后点 Food 或 Exact budget，原版出售、收窗。Food 再按红铃，Exact budget 等自动转场。近况再按铃，选交违禁品 → Dust → Confirm sample → 没事。换 Len 可对比付款路径，Dust 后原版出售并收窗。换 Normal → Food → 出售 → 收窗 → 红铃。左上首键打印快照。读档清除探针。用 `Select-String -SimpleMatch '[S01]' -Path $log` 提取各进程日志，重启前留副本。
 4. 游戏退出后用 [恢复脚本](../../../scripts/m1-c-2/Restore-SaveDirectory.ps1) 预检，逐一确认新增项，仅对测试差异执行恢复。两轮均先验证恢复前安全副本，分别移除 16、8 个新文件。22:34:30 和 22:42:08 均 RESTORE_VERIFIED_IDENTICAL，42 文件、11 目录，清单 SHA256 均为 `C992C4A3539CD5AE7BF6B977F27B6D2CE564D31C1B68C03D47BE2109B0138C34`。原 DLL 恢复后 SHA256 为 `5363BDD4E2BB00E1C8AF9C6732CDE1694575DD542067F9845AF1CC5495B851D3`。
+
+## M2 离线回归与只读工具
+
+以下为 S-01 提交 49ede76 之后的本地回归。上文构建哈希、截图观察和实机结论只适用于当时的版本。本轮未安装 DLL、未启动游戏、未读写玩家存档。
+
+在仓库根目录使用 PowerShell 7。第一条检查一个进程的完整日志副本，第二条回放归档片段，第三条同时自测脚本和 C# 核心。第三条需要 .NET 10 SDK 在 PATH 中，按现有工程配置 local.props 的 GameDir 或环境变量 GAME_DIR。去掉 -WithCore 可仅回放仓库证据。
+
+~~~powershell
+pwsh -NoProfile -File scripts/Test-VisitLog.ps1 -Log 'D:\Logs\Player.log'
+pwsh -NoProfile -File scripts/Test-VisitLog.ps1 tests/reports/m2-s01/evidence.txt -Section slotC -VisitsOnly
+pwsh -NoProfile -File tests/Test-VisitLogCases.ps1 -WithCore
+~~~
+
+[日志检查器](../../../scripts/Test-VisitLog.ps1) 只读 UTF-8 文件。完整模式要求五条加载标记各一次、伦的两条购买结束路径、至少一次近况铃和普通买家。每次伦来访按单件食品、一次直收、选项离场检查。按进程分段后按 n 和帧核对引用、顺序、成交差额和重复回调。从首次近况至解绑对比现金、预算、犯罪及累计值、证据、声望、回访队列、反馈及顾客队列快照。不能排除两次采样间的变化或跨日副作用。此配置不用于多件、取消重试或纯聊天验收。
+
+- 新探针复测普通顾客时，原版出售收窗后点探针 Bell，记录 normal bell 并调用原版按钮 OnClick。手点红铃仍需人工确认输入来源。程序调用不能证明鼠标命中或窗口无遮挡。
+- 归档的 ## 标题用 -Section 选择，如 'slot 20'。-VisitsOnly 跳过初始化和整批场景要求，仍检查异常和已有来访。不要把不同新局拼在一起。检查完整日志时保留未筛选副本，避免仅筛选 S01 遗漏错误。
+- 退出码 0 表示所选检查通过，1 表示至少一项失败，2 表示无明确失败但证据不足或读取失败。看分项及行号定位。两条历史重复提示（retired_farmer、Invalid sprite entry）仅汇总，不断言来源。明确模组错误判失败，模组警告、来源不明异常列为无法判定。
+- [回放自测](../../Test-VisitLogCases.ps1) 28 项通过，包含 M1 历史模拟失败、S-01 旧失败及内存构造的缺项、重复、样品异常和完整模拟对照。原始摘录不变。模拟通过不替代实机。
+
+| 历史输入 | 通过 / 失败 / 无法判定 | 解释 |
+|---|---|---|
+| slotC 摘录，VisitsOnly | 3 / 0 / 1 | 两条直收链路、近况铃时仍同客。普通成交可核，缺按铃来源 |
+| slotC 原始日志，完整模式 | 4 / 0 / 2 | 另确认初始化，Curl error 42 未归因 |
+| slot 20 摘录，VisitsOnly | 1 / 3 / 2 | n=1、4 违反 F-27，n=2 直收计数非零且预算改变。普通铃来源、dummy GameItem 未定 |
+| reloadC 摘录，VisitsOnly | 0 / 0 / 2 | 无来访，读档标记不足以核对跨进程状态 |
+
+[来访状态](../../../src/PlotExpansion/Core/LunVisit.cs) 按访客隔离，保护菜单轮次、重复确认、空台取消和延迟离场。新增 36 项断言，离线共 1223 项通过。默认和 S01 两种构建均使用 SkipModInstall=true，零警告、零错误。当前仅接入可选探针，新回调与清台等待仍待实机。默认版未启用正式来访。数值继续使用 M1 离线测试，等正式结算与保存接入后再核对逐次变更和跨进程成对快照。存档哈希、恢复预检和审批仍按上文执行。

@@ -60,6 +60,9 @@ namespace PlotExpansion
             }
 
             SubscribeLifecycleHooks();
+#if S01
+            S01Probe.Enable();
+#endif
         }
 
         /// <summary>停用/关闭游戏：先停用状态服务（令牌失效、不写档），再退订钩子，最后撤掉 F9 面板。</summary>
@@ -77,6 +80,9 @@ namespace PlotExpansion
                 }
             }
 
+#if S01
+            S01Probe.Disable();
+#endif
             UnsubscribeLifecycleHooks();
             stateService = null;
             saveBackend = null;

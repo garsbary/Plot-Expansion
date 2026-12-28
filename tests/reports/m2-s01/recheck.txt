@@ -1,0 +1,122 @@
+## runD
+[Plot Expansion]: Init：Plot Expansion v0.1.0（M1-C 调试面板、受控强制重置与测试模式门禁；M1-C-1 已实现，尚未验收、尚未实机验证）
+[Plot Expansion]: OnEnable：加载成功，游戏版本=1.0.2.2
+[Plot Expansion]: OnEnable：状态服务已创建（命名空间=plot_expansion_lun，键=lun_state_v1）；仅写当前存档对象内存，不自动保存；测试模式门禁默认关闭（IsEnabled=False，仅内存、不持久化）。
+[Plot Expansion]: OnEnable：已订阅生命周期钩子 OnGameLoadedNormal / OnNewGameStarted。模组自动保存关闭。
+[S01] cleared
+[S01] enabled
+[ModLoader]   Initialized: Plot Expansion v0.1.0
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Duplicate key detected: retired_farmer. Entry skipped.
+Duplicate key detected: retired_farmer. Entry skipped.
+[S01] cleared
+[S01] new slot=-1
+[S01] assigned=16
+[S01] f=16217 n=1 opening queued same=False cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=16217 n=1 opening bound same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=16831 n=1 buy opened same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=17211 n=1 buy placed canSell=True price=17 contraband=False selected=True same=True cash=550 budget=17 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=17899 n=1 buy bought=17 done=True same=True cash=550 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=18009 n=1 menu shown same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=19353 n=1 menu bell same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=19904 n=1 handoff direct-ready same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=20580 n=1 handoff direct-placed contraband=True intent=DIALOGUE same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=22089 n=1 handoff direct-before same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=22090 n=1 handoff direct-after count=0 same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=22090 n=1 menu shown same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=22090 n=1 menu direct-return=True same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=22112 n=1 menu after-sell same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=22810 n=1 exit option same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=22935 n=1 exit dismiss same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=22936 n=1 exit detached same=False cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] cleared
+Curl error 42: Callback aborted
+## runE
+[Plot Expansion]: Init：Plot Expansion v0.1.0（M1-C 调试面板、受控强制重置与测试模式门禁；M1-C-1 已实现，尚未验收、尚未实机验证）
+[Plot Expansion]: OnEnable：加载成功，游戏版本=1.0.2.2
+[Plot Expansion]: OnEnable：状态服务已创建（命名空间=plot_expansion_lun，键=lun_state_v1）；仅写当前存档对象内存，不自动保存；测试模式门禁默认关闭（IsEnabled=False，仅内存、不持久化）。
+[Plot Expansion]: OnEnable：已订阅生命周期钩子 OnGameLoadedNormal / OnNewGameStarted。模组自动保存关闭。
+[S01] cleared
+[S01] enabled
+[ModLoader]   Initialized: Plot Expansion v0.1.0
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Duplicate key detected: retired_farmer. Entry skipped.
+Duplicate key detected: retired_farmer. Entry skipped.
+[S01] cleared
+[S01] new slot=-1
+[S01] assigned=17
+[S01] f=5147 n=1 opening queued same=False cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=5147 n=1 opening bound same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=5761 n=1 buy opened same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=6492 n=1 buy placed canSell=True price=17 contraband=False selected=True same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=7324 n=1 buy bought=17 done=False same=True cash=550 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=8682 n=1 buy bell same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=8682 n=1 menu shown same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=8682 n=1 menu start=True same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=8705 n=1 menu bell same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=9324 n=1 handoff direct-ready same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=10074 n=1 handoff bell same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=10074 n=1 handoff empty-cancel same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=10074 n=1 menu shown same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=10074 n=1 menu start=True same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=10690 n=1 handoff direct-ready same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=11395 n=1 handoff direct-placed contraband=True intent=DIALOGUE same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12047 n=1 handoff direct-before same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12048 n=1 handoff direct-after count=0 same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12048 n=1 menu shown same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12048 n=1 menu direct-return=True same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12070 n=1 menu sell-blocked same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12804 n=1 exit option same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12930 n=1 exit dismiss same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12931 n=1 exit detached same=False cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=15177 n=2 opening queued same=False cash=567 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=15177 n=2 opening bound same=True cash=567 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=15798 n=2 buy opened same=True cash=567 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=16438 n=2 buy placed canSell=True price=17 contraband=False selected=True same=True cash=567 budget=17 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=17115 n=2 buy bought=17 done=True same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=17226 n=2 menu shown same=True cash=584 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=18644 n=2 handoff direct-ready same=True cash=584 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=19316 n=2 handoff direct-placed contraband=True intent=DIALOGUE same=True cash=584 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=20121 n=2 handoff direct-before same=True cash=584 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=20122 n=2 handoff direct-after count=0 same=True cash=584 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=20122 n=2 menu shown same=True cash=584 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=20122 n=2 menu direct-return=True same=True cash=584 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=21558 n=2 exit option same=True cash=584 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=21690 n=2 exit dismiss same=True cash=584 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=21691 n=2 exit detached same=False cash=584 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=22604 n=3 normal queued same=False cash=584 budget=44 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=22604 n=3 normal bound same=True cash=584 budget=44 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=24042 n=3 normal placed canSell=True price=17 contraband=False selected=True same=True cash=584 budget=44 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=26443 n=3 normal bell same=True cash=601 budget=27 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=26443 n=3 normal detached same=False cash=601 budget=27 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] cleared
+Curl error 42: Callback aborted
+## reloadE
+[Plot Expansion]: Init：Plot Expansion v0.1.0（M1-C 调试面板、受控强制重置与测试模式门禁；M1-C-1 已实现，尚未验收、尚未实机验证）
+[Plot Expansion]: OnEnable：加载成功，游戏版本=1.0.2.2
+[Plot Expansion]: OnEnable：状态服务已创建（命名空间=plot_expansion_lun，键=lun_state_v1）；仅写当前存档对象内存，不自动保存；测试模式门禁默认关闭（IsEnabled=False，仅内存、不持久化）。
+[Plot Expansion]: OnEnable：已订阅生命周期钩子 OnGameLoadedNormal / OnNewGameStarted。模组自动保存关闭。
+[S01] cleared
+[S01] enabled
+[ModLoader]   Initialized: Plot Expansion v0.1.0
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Invalid sprite entry. Ensure all keys and sprites are assigned.
+Duplicate key detected: retired_farmer. Entry skipped.
+Duplicate key detected: retired_farmer. Entry skipped.
+[Plot Expansion]: 读档完成：未发现模组状态键，使用内存默认状态（不写回存档）；SaveSessionToken(gen=1, slot=17)
+[S01] cleared
+[S01] cleared

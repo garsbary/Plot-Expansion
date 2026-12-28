@@ -91,6 +91,12 @@ namespace PlotExpansion
             Button(direct && phase == "handoff" ? "Confirm sample" : "Sell", () => {
                 if (!Same) return;
                 if (direct && phase == "handoff") { TakeSample(); return; }
+                // A double click can land here after the first click has returned to Menu.
+                if (phase != "buy" && phase != "normal" && (direct || phase != "handoff" || flow.HandoffUsed))
+                {
+                    Trace("sell-blocked");
+                    return;
+                }
                 store.SellItemFromTable();
                 Trace("after-sell");
             });
@@ -201,6 +207,9 @@ namespace PlotExpansion
             if (!Current(owner)) return false;
             client.tryInterceptDismiss = () => Intercept(owner);
             Trace("bell");
+            if (phase == "handoff" && direct && !owner.Confirming && !owner.HandoffUsed &&
+                EmporiumEntry.Instance.backInvinvElement.childItems.Count == 0)
+                Trace("empty-cancel");
             if (phase == "buy" || (phase == "handoff" && EmporiumEntry.Instance.backInvinvElement.childItems.Count == 0))
                 StartMenu("start");
             return true;

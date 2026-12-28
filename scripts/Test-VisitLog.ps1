@@ -42,6 +42,18 @@ function Test-Visit($rows, $label) {
         if ($r.Event -eq 'menu direct-return' -and $r.Data['direct-return'] -ne 'True') { $gaps.Add('缺返回结果') }
         if ($r.Text -match '(start|direct-return|explicit-return)=False') { $issues.Add("L$($r.Line) 对话启动失败") }
     }
+    # Only collapse a complete empty-counter cancellation preceding the first placement.
+    # Keep the original rows for identity, frame and side-effect checks.
+    $cancel = [array]::IndexOf($events,'handoff empty-cancel')
+    if ($cancel -ge 0) {
+        if ($cancel -ge 3 -and $cancel + 3 -lt $events.Count -and
+            ($events[($cancel-2)..($cancel+3)] -join '/') -eq 'handoff direct-ready/handoff bell/handoff empty-cancel/menu shown/menu start/handoff direct-ready' -and
+            $rows[$cancel+2].Data.start -eq 'True' -and
+            'handoff direct-placed' -notin $events[0..$cancel]) {
+            $events = $events[0..($cancel-3)] + $events[($cancel+3)..($events.Count-1)]
+            $label += ' 空台取消后重试'
+        } else { $gaps.Add('缺完整空台取消和重试链') }
+    }
     # This profile expects one food sale per fixture, not arbitrary multi-item gameplay.
     foreach ($group in ($events | Group-Object)) {
         if ($group.Count -gt 1 -and $group.Name -notmatch ' (bell|snapshot|after-button|after-sell)$' -and
@@ -69,6 +81,7 @@ function Test-Visit($rows, $label) {
         if ('normal bell' -notin $events) { $gaps.Add('普通离场缺按铃来源') }
         else { $expected = @('normal queued','normal bound','normal placed','normal bell','normal detached') }
     } else {
+        if ('menu after-sell' -in $events) { $issues.Add('近况误调用出售') }
         $expected += 'buy opened','buy placed','buy bought'
         $sale = $rows | Where-Object Event -eq 'buy bought' | Select-Object -First 1
         $menus = @($rows | Where-Object Event -eq 'menu shown')

@@ -26,6 +26,7 @@ Verify '分段不存在' $history 2 '找不到' 'missing'
 $slot = (($history -join "`n") -split '## slotC ')[1].Split('## reloadC')[0] -split "`n"
 $visits = @($slot -match '^\[S01\] f=\d+ n=[12] ')
 Verify '两条直收链路' $visits 0 '通过 3 / 失败 0 / 无法判定 0'
+Verify '双击落入出售' ($visits -replace 'menu bell','menu after-sell') 1 '近况误调用出售'
 Verify '缺加载证据' $visits 2 '初始化缺失' '' $true
 Verify '缺离场' ($visits -notmatch 'exit detached') 2 '未闭合'
 Verify '缺数值快照' ($visits -replace ' evidence=0','') 2 '缺 evidence'
@@ -50,6 +51,13 @@ $full = @('[Plot Expansion]: Init：Plot Expansion v0.1.0','[Plot Expansion]: On
     '[ModLoader] Initialized: Plot Expansion v0.1.0') + $visits + $normal[0..2] + $bell + $normal[-1]
 Verify '模拟补齐加载和普通按铃标记' $full 0 'n=3 单件' '' $true
 Verify '普通顾客重复成交' ($full -replace 'cash=601','cash=618') 1 '普通成交 cash' '' $true
+$recheck = Get-Content "$PSScriptRoot/reports/m2-s01/recheck.txt"
+Verify '实机双击误出售' $recheck 1 '近况误调用出售' 'runD' $true
+Verify '修复后保留退出错误待归因' $recheck 2 '通过 5 / 失败 0 / 无法判定 1' 'runE' $true
+$clean = $recheck -notmatch '^Curl error 42'
+Verify '取消后重试一次' $clean 0 '空台取消后重试' 'runE' $true
+Verify '缺取消证据仍拒绝重复' ($clean -notmatch 'empty-cancel') 1 '重复 handoff direct-ready' 'runE'
+Verify '取消期间快照变化' ($clean -replace 'empty-cancel same=True cash=567','empty-cancel same=True cash=568') 1 'cash 改变' 'runE'
 "日志回归通过 $cases 项"
 if ($WithCore) {
     & dotnet run --project (Join-Path $PSScriptRoot 'PlotExpansion.Tests') -c Release

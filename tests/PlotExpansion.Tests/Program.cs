@@ -70,6 +70,7 @@ namespace PlotExpansion.Tests
             TestTestModeGate();
             TestPanelSessionTransition();
             TestLunVisit();
+            TestS07Batch();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");

@@ -1,0 +1,42 @@
+[M2] f=9515 slot=16 menu=0 created route=grey rank=0
+[M2] f=10110 slot=16 menu=0 buy
+[M2] f=11548 slot=16 menu=0 bell Buy
+[M2] f=11548 slot=16 menu=1 shown help=False handoff=True
+[S07] f=12444 round=1 enter table=0 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[M2] f=13348 slot=16 menu=1 bell Handoff
+[S07] f=14505 round=1 confirm targets=0 table=0 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=14505 round=1 feedback=empty taken=0 replay=False repeatFeedback=False table=0 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=14506 round=1 next-frame remaining= table=0 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[M2] f=14723 slot=16 menu=2 shown help=False handoff=True
+[S07] f=15540 round=2 enter table=0 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=15540 round=2 place=cat_bar owned=True direct=True contraband=False stolen=False table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=16459 round=2 confirm targets=0 table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=16459 round=2 feedback=legal taken=0 replay=False repeatFeedback=False table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=16460 round=2 next-frame remaining=cat_bar table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[M2] f=16677 slot=16 menu=3 shown help=False handoff=True
+[S07] f=18228 round=3 enter table=0 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=18228 round=3 place=backpack_small owned=True direct=True contraband=False stolen=True table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=18228 round=3 nested=True bagEligible=False table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=19158 round=3 confirm targets=0 table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=19158 round=3 feedback=blocked taken=0 replay=False repeatFeedback=False table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=19159 round=3 next-frame remaining=backpack_small table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[M2] f=19390 slot=16 menu=4 shown help=False handoff=True
+[S07] f=21552 round=4 enter table=0 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=21552 round=4 place=dream_dust owned=True direct=True contraband=True stolen=False table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=22492 round=4 cancel-before table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=22492 round=4 cancel-after inInventory=1 table=0 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[M2] f=22574 slot=16 menu=5 shown help=False handoff=True
+[S07] f=23466 round=5 enter table=0 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=23466 round=5 place=dream_dust owned=True direct=True contraband=True stolen=True table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=23466 round=5 place=fanta_pill owned=True direct=True contraband=True stolen=False table=2 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=23466 round=5 place=cup_noodle owned=True direct=True contraband=False stolen=True table=3 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=23466 round=5 place=cat_bar owned=True direct=True contraband=False stolen=False table=4 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=24386 round=5 confirm targets=3 table=4 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=24386 round=5 removed=dream_dust verified=True table=3 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=24386 round=5 removed=fanta_pill verified=True table=2 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=24386 round=5 removed=cup_noodle verified=True table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=24386 round=5 feedback=both taken=3 replay=False repeatFeedback=False table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[S07] f=24387 round=5 next-frame remaining=cat_bar table=1 cash=550 crime= evidence=0 rep=0,0,0,0,0
+[M2] f=24597 slot=16 menu=6 shown help=False handoff=False
+[M2] f=25603 slot=16 menu=6 exit
+[M2] f=25900 slot=16 menu=6 dismiss

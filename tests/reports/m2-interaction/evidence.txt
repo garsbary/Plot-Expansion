@@ -1,0 +1,42 @@
+## m2a
+[M2] f=12466 slot=16 menu=0 created route=white rank=1
+[M2] f=13062 slot=16 menu=0 buy
+[M2] f=24516 slot=16 menu=0 bell Buy
+[M2] f=24516 slot=16 menu=1 shown help=True handoff=True
+[M2] f=24537 slot=16 menu=1 bell Menu
+[M2] f=26054 slot=16 menu=1 enter Help
+## m2b
+[M2] f=9066 slot=17 menu=0 created route=white rank=1
+[M2] f=9662 slot=17 menu=0 buy
+[M2] f=10330 slot=17 menu=0 sample price=17 budget=100
+[M2] f=11751 slot=17 menu=0 bought=17 budget=83
+[M2] f=12510 slot=17 menu=0 bell Buy
+[M2] f=12510 slot=17 menu=1 shown help=True handoff=True
+[M2] f=12530 slot=17 menu=1 bell Menu
+[M2] f=13214 slot=17 menu=1 enter Help
+[M2] f=15681 slot=17 menu=1 cancel Help
+[M2] f=15758 slot=17 menu=2 shown help=True handoff=True
+[M2] f=16565 slot=17 menu=2 enter Help
+[M2] f=17471 slot=17 menu=2 preview Help
+[M2] f=17554 slot=17 menu=3 shown help=False handoff=True
+[M2] f=18283 slot=17 menu=3 enter Handoff
+[M2] f=19083 slot=17 menu=3 preview Handoff
+[M2] f=19166 slot=17 menu=4 shown help=False handoff=False
+[M2] f=19929 slot=17 menu=4 exit
+[M2] f=20225 slot=17 menu=4 dismiss
+[M2] f=22426 slot=17 menu=0 created route=grey rank=0
+[M2] f=23024 slot=17 menu=0 buy
+[M2] f=25526 slot=17 menu=0 sample price=17 budget=17
+[M2] f=26749 slot=17 menu=0 bought=17 budget=0
+[M2] f=26860 slot=17 menu=1 shown help=False handoff=True
+[M2] f=28712 slot=17 menu=1 exit
+[M2] f=29008 slot=17 menu=1 dismiss
+[M2] f=31968 slot=17 menu=0 created route=white rank=0
+[M2] f=32567 slot=17 menu=0 buy
+[M2] f=34081 slot=17 menu=0 bell Buy
+[M2] f=34081 slot=17 menu=1 shown help=False handoff=True
+[M2] f=34942 slot=17 menu=1 enter Handoff
+[M2] f=35805 slot=17 menu=1 cancel Handoff
+[M2] f=35888 slot=17 menu=2 shown help=False handoff=True
+[M2] f=36679 slot=17 menu=2 exit
+[M2] f=36976 slot=17 menu=2 dismiss

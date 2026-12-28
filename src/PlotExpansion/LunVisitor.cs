@@ -1,0 +1,186 @@
+using System;
+using System.Collections;
+using PlotExpansion.Core;
+using UnityEngine;
+
+namespace PlotExpansion
+{
+    // The scheduler owns dates and opportunity consumption. Only actual arrival
+    // data and the purchasing policy enter this Friday visit (D-62 / D-63).
+    internal sealed class LunVisitor
+    {
+        private static LunVisitor test;
+        private readonly PlayerStore store;
+        private readonly int slot;
+        private readonly string run;
+        private readonly StoreClient client;
+        private readonly LunVisit visit = new LunVisit();
+        private readonly int rank;
+        private StoreClientInstance instance;
+        private bool retired;
+        private bool samplePlaced;
+
+        internal static void PlaceTestFood()
+        {
+            var t = test;
+            if (t == null || !t.Owns() || t.visit.Phase != LunVisit.Step.Buy || t.samplePlaced ||
+                EmporiumEntry.Instance.backInvinvElement.childItems.Count != 0) return;
+            t.samplePlaced = true;
+            var food = DirectoryMaster.Item("cat_bar");
+            t.store.AddDirectToWeightedTable(food, true);
+            int price = (int)food.GetNegociatedValue();
+            if (t.rank == 0 && price > 0) t.client.OverrideBudget(price);
+            t.Trace("sample price=" + price + " budget=" + t.client.GetBudget());
+        }
+
+        internal static void Reset()
+        {
+            if (test == null) return;
+            test.retired = true;
+            test.client.tryInterceptDismiss = null;
+            test = null;
+        }
+
+        internal static void SpawnTest(bool generic, string route)
+        {
+            var s = PlayerStore.Instance;
+            if (s == null || s.saveSlotId < 0 || s.storeState != PlayerStore.StoreState.OPEN ||
+                s.currentClientInstance != null || StoreClientMono.Instance == null || StoreClientMono.Instance.IsMoving() ||
+                s.storeClientManager?.clientStack == null || DialogUIManager.Instance == null ||
+                EmporiumEntry.Instance.backInvinvElement.childItems.Count != 0)
+            {
+                Main.Instance.Log.Warning("测试伦需要营业中、无访客且柜台空闲");
+                return;
+            }
+            var queue = s.storeClientManager.clientStack;
+            if (test != null && queue.Contains(test.client)) return;
+            Reset();
+            // Deterministic food fixture. Actual item rules and budget belong to M4.
+            test = new LunVisitor(s, route, generic ? 1 : 0, (c, line) => {
+                c.SetBudget(generic ? 100 : 17);
+                c.clientBuyingTagList.Add("FOOD");
+            });
+            queue.Insert(0, test.client);
+            try
+            {
+                if (s.CanNextClient()) s.TryCallNextClient();
+            }
+            finally
+            {
+                if (queue.Remove(test.client))
+                {
+                    Reset();
+                    Main.Instance.Log.Warning("测试伦未能立即进场，已撤销本次插队");
+                }
+            }
+        }
+
+        internal static StoreClient CreateFriday(PlayerStore store, string route, int rank, Action<StoreClient, string> purchase)
+            => new LunVisitor(store, route, rank, purchase).client;
+
+        private LunVisitor(PlayerStore store, string route, int rank, Action<StoreClient, string> purchase)
+        {
+            if (route != LunLines.White && route != LunLines.Grey) throw new ArgumentException(nameof(route));
+            this.store = store;
+            slot = store.saveSlotId;
+            run = store.runID;
+            this.rank = rank;
+            client = new StoreClient { identifier = "plotlun_fri", displayName = "伦警官",
+                spriteName = "officer_lun", bubbleColor = "sec", clientIntent = StoreClient.ClientIntent.BUY };
+            ModHelper.SetClientSource(client, Main.ModId);
+            StoreClientFactionSetup.InitSecurity(client);
+            purchase(client, route);
+            client.mainDialogue.SetText(client.displayName, route == LunLines.Grey ? "[灰线开场]" : "[白线开场]")
+                .SetEndAction(() => { if (Owns() && visit.Open()) Trace("buy"); });
+            client.acceptDealDialogue = Line("[成交]");
+            client.allDoneDialogue = Menu(1);
+            client.onItemBought = (item, price) => { if (Owns()) Trace("bought=" + price + " budget=" + client.GetBudget()); };
+            client.OnDismiss = () => { retired = true; Trace("dismiss"); };
+            client.CompleteClientCreation(false);
+            client.dismissable = true;
+            client.CanReturn = client.CanReturnAsBuyer = false;
+            client.isNoContributeToEvidence = true;
+            client.tradeReputationMultiplier = 0;
+            client.tryInterceptDismiss = Bell;
+            Trace("created route=" + route + " rank=" + rank);
+        }
+
+        private bool Owns()
+        {
+            if (retired || PlayerStore.Instance != store || store.saveSlotId != slot || store.runID != run) return false;
+            var current = store.currentClientInstance;
+            if (current == null || current.GetClientBlueprint() != client) return false;
+            if (instance == null) instance = current;
+            return current == instance;
+        }
+
+        private void Trace(string action) => Debug.Log($"[M2] f={Time.frameCount} slot={slot} menu={visit.MenuNumber} {action}");
+        private Dialogue Line(string text) => new Dialogue().SetText(client.displayName, text);
+
+        // DisplayChoice reads Item2.plainText. SelectChoice advances to Item2.nextDialogue.
+        private void Choice(Dialogue parent, string icon, string label, Dialogue next, Action action, Func<bool> enabled = null)
+        {
+            var caption = Line(label);
+            caption.SetNextDialogue(next);
+            parent.AddChoice(DirectoryMaster.Item(icon), label, label, caption, action, enabled);
+        }
+
+        private bool Bell()
+        {
+            if (!Owns()) return false;
+            client.tryInterceptDismiss = Bell;
+            Trace("bell " + visit.Phase);
+            if (visit.Phase != LunVisit.Step.Buy || !visit.RequestMenu()) return true;
+            bool started = false;
+            try { started = DialogUIManager.Instance.StartDialogue(Menu(1), false); }
+            finally { if (!started) visit.RequestFailed(); }
+            return true;
+        }
+
+        // Populate on entry, after the previous choice has updated the visit.
+        // This keeps "cancel" loops lazy and never replaces currentDialog in SelectChoice.
+        private Dialogue Menu(int number)
+        {
+            var menu = Line(number == 1 ? "[最近怎么样？]" : "[还有事吗？]");
+            return menu.SetStartAction(() => {
+                if (!Owns() || !visit.ShowMenu(number)) return;
+                client.clientIntent = StoreClient.ClientIntent.DIALOGUE;
+                NegociationUIManager.Instance?.CloseUI();
+                if (visit.CanOfferHelp(rank)) AddBranch(menu, number, LunVisit.Step.Help);
+                if (!visit.HandoffUsed) AddBranch(menu, number, LunVisit.Step.Handoff);
+                var goodbye = Line("[离场]").SetEndAction(() => {
+                    if (Owns() && visit.Phase == LunVisit.Step.Exit)
+                        DialogUIManager.Instance.StartCoroutine(Leave());
+                });
+                Choice(menu, "cup_noodle", "没事", goodbye,
+                    () => { if (Owns() && visit.Leave(number)) Trace("exit"); });
+                Trace($"shown help={visit.CanOfferHelp(rank)} handoff={!visit.HandoffUsed}");
+            });
+        }
+
+        private void AddBranch(Dialogue menu, int number, LunVisit.Step step)
+        {
+            bool help = step == LunVisit.Step.Help;
+            string name = help ? "需要帮助" : "交违禁品";
+            var child = Line("[" + name + " · 演示，无结算]");
+            Choice(menu, help ? "cat_bar" : "dream_dust", name, child, () => {
+                if (!Owns()) return;
+                if (help ? visit.BeginHelp(number, rank) : visit.BeginHandoff(number)) Trace("enter " + step);
+            });
+            void Return(bool accept)
+            {
+                if (Owns() && visit.ReturnFromChoice(number, step, accept)) Trace((accept ? "preview " : "cancel ") + step);
+            }
+            Choice(child, "cat_bar", help ? "帮助演示" : "上缴演示", Menu(number + 1), () => Return(true));
+            if (help)
+                Choice(child, "dream_dust", "好感不足", Line("-"), null, () => false);
+            Choice(child, "cup_noodle", "算了", Menu(number + 1), () => Return(false));
+        }
+
+        private IEnumerator Leave()
+        {
+            yield return null;
+            if (Owns() && visit.Finish()) store.DismissCurrentClient(false, true, true);
+        }
+    }
+}

@@ -7,7 +7,7 @@ $archive = Join-Path $PSScriptRoot 'reports/m2-s01/evidence.txt'
 $history = Get-Content -LiteralPath $archive -Encoding utf8
 $cases = 0
 function Verify($title, $source, $code, $needle, $section = '', $full = $false) {
-    $result = & $checker -InputLines $source -Section $section -VisitsOnly:(!$full)
+    $result = & $checker -InputLines $source -Section $section -VisitsOnly:(!$full) -M2Replay:($section -in 'm2a','m2b')
     if ($LASTEXITCODE -ne $code -or !($result -match $needle) -or $result -match '读取或解析失败') {
         throw "$title 期望 $code / $needle，实际 $LASTEXITCODE / $($result -join ' | ')"
     }
@@ -58,6 +58,12 @@ $clean = $recheck -notmatch '^Curl error 42'
 Verify '取消后重试一次' $clean 0 '空台取消后重试' 'runE' $true
 Verify '缺取消证据仍拒绝重复' ($clean -notmatch 'empty-cancel') 1 '重复 handoff direct-ready' 'runE'
 Verify '取消期间快照变化' ($clean -replace 'empty-cancel same=True cash=567','empty-cancel same=True cash=568') 1 'cash 改变' 'runE'
+$m2 = Get-Content "$PSScriptRoot/reports/m2-interaction/evidence.txt" -Encoding utf8
+Verify '旧构建卡在帮助' $m2 2 '回放不完整' 'm2a'
+Verify '三次交互回放' ($m2 -replace 'slot=17','slot=20') 0 '三次来访' 'm2b'
+Verify '重复离场' ($m2 + $m2[-1]) 1 '重复 dismiss' 'm2b'
+Verify '首访误开求助' ($m2 -replace 'menu=1 shown help=False','menu=1 shown help=True') 1 '0 级开放' 'm2b'
+Verify '缺少成交' ($m2 -notmatch 'bought=') 2 '回放不完整' 'm2b'
 "日志回归通过 $cases 项"
 if ($WithCore) {
     & dotnet run --project (Join-Path $PSScriptRoot 'PlotExpansion.Tests') -c Release

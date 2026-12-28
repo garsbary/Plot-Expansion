@@ -28,8 +28,8 @@ namespace PlotExpansion.Tests
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
-            Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1/2/3 + M1-C-1 + M1-C-2 F9 回归（离线）");
-            Console.WriteLine("被测源码：src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、Core/PanelActionConfirm.cs、Core/TestModeGate.cs、LunStateService.cs、DebugPanel.cs（M1-C-2 模拟游戏接口）");
+            Console.WriteLine("Plot Expansion · M1-A rev2 + M1-B-1/2/3 + M1-C-1 + M1-C-2 F9 + M2 来访回归（离线）");
+            Console.WriteLine("被测源码：Core/LunVisit.cs、src/PlotExpansion/Core/LunState.cs、Core/LunRules.cs、Core/LunStateCodec.cs、Core/SaveSessionGuard.cs、Core/PanelActionConfirm.cs、Core/TestModeGate.cs、LunStateService.cs、DebugPanel.cs（M1-C-2 模拟游戏接口）");
             Console.WriteLine("测试工程：tests/PlotExpansion.Tests（net10.0，不依赖游戏运行，不读写存档；仅引游戏自带 Newtonsoft.Json.dll 到测试 bin）");
             Console.WriteLine("格式：[PASS/FAIL] 场景（输入） | 期望=... 实际=...");
             Console.WriteLine();
@@ -69,6 +69,7 @@ namespace PlotExpansion.Tests
             TestDirtyRereadMemorySemantics();
             TestTestModeGate();
             TestPanelSessionTransition();
+            TestLunVisit();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");

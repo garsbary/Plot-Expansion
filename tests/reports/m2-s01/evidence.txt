@@ -1,0 +1,189 @@
+## slot 17
+[Plot Expansion]: OnEnable：加载成功，游戏版本=1.0.2.2
+[S01] cleared
+[S01] enabled
+[S01] cleared
+[S01] new slot=-1
+[S01] assigned=17
+[S01] f=5730 n=1 opening queued same=False budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=1
+[S01] f=5730 n=1 opening bound same=True budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=0
+[S01] f=6342 n=1 buy opened same=True budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=0
+[S01] f=7965 n=1 buy placed price=17 contraband=False selected=True same=True budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=8902 n=1 buy bought=17 done=False same=True budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12128 n=1 buy bell same=True budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12128 n=1 menu shown same=True budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12128 n=1 menu start=True same=True budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=13075 n=1 menu bell same=True budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=14052 n=1 menu bell same=True budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=18450 n=1 menu snapshot same=True budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] cleared
+
+## slot 18
+[Plot Expansion]: OnEnable：加载成功，游戏版本=1.0.2.2
+[S01] cleared
+[S01] enabled
+[S01] cleared
+[S01] new slot=-1
+[S01] assigned=18
+[S01] f=6289 n=1 opening queued same=False budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=6289 n=1 opening bound same=True budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=6903 n=1 buy opened same=True budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=7495 n=1 buy placed price=17 contraband=False selected=True same=True budget=17 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=8391 n=1 buy bought=17 done=True same=True budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=8502 n=1 menu shown same=True budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=10289 n=1 menu bell same=True budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=11194 n=1 handoff reopen same=True budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12236 n=1 handoff placed price=33 contraband=True selected=True same=True budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=13350 n=1 handoff after-sell same=True budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] cleared
+
+## slot 19
+[Plot Expansion]: OnEnable：加载成功，游戏版本=1.0.2.2
+[S01] cleared
+[S01] enabled
+[S01] cleared
+[S01] new slot=-1
+[S01] assigned=19
+[S01] f=8695 n=1 opening queued same=False cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=8695 n=1 opening bound same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=9310 n=1 buy opened same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=9766 n=1 buy placed canSell=True price=17 contraband=False selected=True same=True cash=550 budget=17 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=10544 n=1 buy bought=17 done=True same=True cash=550 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=10655 n=1 menu shown same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12432 n=1 menu bell same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=13097 n=1 handoff previousRefusal=True same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=13097 n=1 handoff reopen same=True cash=567 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=13985 n=1 handoff placed canSell=True price=33 contraband=True selected=True same=True cash=567 budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=14904 n=1 handoff bought=33 done=True same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=17500 n=1 handoff snapshot same=True cash=600 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] cleared
+
+## slot 20
+[Plot Expansion]: OnEnable：加载成功，游戏版本=1.0.2.2
+[S01] cleared
+[S01] enabled
+[S01] cleared
+[S01] new slot=-1
+[S01] assigned=20
+[S01] f=7083 n=1 opening queued same=False cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=7083 n=1 opening bound same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=7698 n=1 buy opened same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=8111 n=1 buy placed canSell=True price=17 contraband=False selected=True same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=8754 n=1 buy bought=17 done=False same=True cash=550 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=10330 n=1 buy bell same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=10330 n=1 menu shown same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=10330 n=1 menu start=True same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=11793 n=1 menu bell same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12615 n=1 handoff previousRefusal=True same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=12615 n=1 handoff reopen same=True cash=567 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=13280 n=1 handoff placed canSell=True price=33 contraband=True selected=True same=True cash=567 budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=13981 n=1 handoff bought=33 done=True same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=14310 n=1 menu shown same=True cash=600 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=14310 n=1 menu explicit-return=True same=True cash=600 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=16159 n=1 exit option same=True cash=600 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=16285 n=1 exit dismiss same=True cash=600 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=16286 n=1 exit detached same=False cash=600 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=17602 n=2 opening queued same=False cash=600 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=17602 n=2 opening bound same=True cash=600 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=18224 n=2 buy opened same=True cash=600 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=18635 n=2 buy placed canSell=True price=17 contraband=False selected=True same=True cash=600 budget=17 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=19396 n=2 buy bought=17 done=True same=True cash=600 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=19507 n=2 menu shown same=True cash=617 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=21098 n=2 menu bell same=True cash=617 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=21875 n=2 handoff previousRefusal=True same=True cash=617 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=21875 n=2 handoff reopen same=True cash=617 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=22657 n=2 handoff placed canSell=True price=33 contraband=True selected=True same=True cash=617 budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=23371 n=2 handoff direct-before same=True cash=617 budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=23371 n=2 handoff direct-after count=1 same=True cash=617 budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=25256 n=2 handoff bell same=True cash=617 budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=25256 n=2 menu shown same=True cash=617 budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=25256 n=2 menu start=True same=True cash=617 budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=26391 n=2 exit option same=True cash=617 budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=26524 n=2 exit dismiss same=True cash=617 budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=26525 n=2 exit detached same=False cash=617 budget=33 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=27590 n=3 normal queued same=False cash=617 budget=38 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=27590 n=3 normal bound same=True cash=617 budget=38 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=28645 n=3 normal placed canSell=True price=17 contraband=False selected=True same=True cash=617 budget=38 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=30248 n=3 normal snapshot same=True cash=634 budget=21 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=31883 n=3 normal detached same=False cash=634 budget=21 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=33608 n=4 opening queued same=False cash=634 budget=100 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=3
+[S01] f=33608 n=4 opening bound same=True cash=634 budget=100 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=34230 n=4 buy opened same=True cash=634 budget=100 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=34674 n=4 buy placed canSell=True price=17 contraband=False selected=True same=True cash=634 budget=17 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=35438 n=4 buy bought=17 done=True same=True cash=634 budget=0 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=35549 n=4 menu shown same=True cash=651 budget=0 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=37272 n=4 handoff previousRefusal=True same=True cash=651 budget=0 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=37272 n=4 handoff reopen same=True cash=651 budget=100 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=37945 n=4 handoff placed canSell=True price=33 contraband=True selected=True same=True cash=651 budget=33 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=38864 n=4 handoff bought=33 done=True same=True cash=651 budget=0 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=39194 n=4 menu shown same=True cash=684 budget=0 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=39194 n=4 menu explicit-return=True same=True cash=684 budget=0 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=41283 n=4 menu bell same=True cash=684 budget=0 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=41989 n=4 exit option same=True cash=684 budget=0 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=42121 n=4 exit dismiss same=True cash=684 budget=0 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] f=42122 n=4 exit detached same=False cash=684 budget=0 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+Could not find GameItem identifier '' when attempting to create GameItem! Creating dummy GameItem instead...
+[S01] f=46767 n=4 idle snapshot same=False cash=684 budget= crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=0
+[S01] cleared
+
+## slot 20-reload
+[Plot Expansion]: OnEnable：加载成功，游戏版本=1.0.2.2
+[S01] cleared
+[S01] enabled
+[Plot Expansion]: 读档完成：未发现模组状态键，使用内存默认状态（不写回存档）；SaveSessionToken(gen=1, runId=[redacted], slot=20)
+[S01] cleared
+[S01] cleared
+
+## slotC (second baseline, slot 16)
+[Plot Expansion]: OnEnable：加载成功，游戏版本=1.0.2.2
+[S01] cleared
+[S01] enabled
+[S01] cleared
+[S01] new slot=-1
+[S01] assigned=16
+[S01] f=14246 n=1 opening queued same=False cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=14246 n=1 opening bound same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=14861 n=1 buy opened same=True cash=550 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=15346 n=1 buy placed canSell=True price=17 contraband=False selected=True same=True cash=550 budget=17 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=16104 n=1 buy bought=17 done=True same=True cash=550 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=16214 n=1 menu shown same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=17941 n=1 handoff direct-ready same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=18721 n=1 handoff direct-placed contraband=True intent=DIALOGUE same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=19898 n=1 handoff direct-before same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=19899 n=1 handoff direct-after count=0 same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=19899 n=1 menu shown same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=19899 n=1 menu direct-return=True same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=21222 n=1 exit option same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=21347 n=1 exit dismiss same=True cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=21348 n=1 exit detached same=False cash=567 budget=0 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=22442 n=2 opening queued same=False cash=567 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=22442 n=2 opening bound same=True cash=567 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=23064 n=2 buy opened same=True cash=567 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=23910 n=2 buy placed canSell=True price=17 contraband=False selected=True same=True cash=567 budget=100 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=24721 n=2 buy bought=17 done=False same=True cash=567 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=26511 n=2 buy bell same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=26511 n=2 menu shown same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=26511 n=2 menu start=True same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=27368 n=2 handoff direct-ready same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=28212 n=2 handoff direct-placed contraband=True intent=DIALOGUE same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=28964 n=2 handoff direct-before same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=28965 n=2 handoff direct-after count=0 same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=28965 n=2 menu shown same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=28965 n=2 menu direct-return=True same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=30317 n=2 menu bell same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=31188 n=2 exit option same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=31321 n=2 exit dismiss same=True cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=31322 n=2 exit detached same=False cash=584 budget=83 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=32899 n=3 normal queued same=False cash=584 budget=44 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=3
+[S01] f=32899 n=3 normal bound same=True cash=584 budget=44 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=34086 n=3 normal placed canSell=True price=17 contraband=False selected=True same=True cash=584 budget=44 crime= total= evidence=0 rep=0,0,0,0,0 future= feedback=0 queue=2
+[S01] f=36680 n=3 normal detached same=False cash=601 budget=27 crime= total= evidence=0 rep=0.0275,0,0,0,0 future= feedback=0 queue=2
+[S01] cleared
+
+## reloadC (second baseline, slot 16)
+[Plot Expansion]: OnEnable：加载成功，游戏版本=1.0.2.2
+[S01] cleared
+[S01] enabled
+[Plot Expansion]: 读档完成：未发现模组状态键，使用内存默认状态（不写回存档）；SaveSessionToken(gen=1, runId=[redacted], slot=16)
+[S01] cleared
+[S01] cleared

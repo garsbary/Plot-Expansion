@@ -19,6 +19,14 @@
     <Nullable>disable</Nullable>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(S01)' == 'true'">
+    <DefineConstants>$(DefineConstants);S01</DefineConstants>
+    <SkipModInstall>true</SkipModInstall>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(S01)' == 'true'">
+    <Reference Include="UnityEngine.IMGUIModule" HintPath="$(ManagedDir)\UnityEngine.IMGUIModule.dll" Private="false" />
+  </ItemGroup>
+
   <Target Name="CheckGameDir" BeforeTargets="PrepareForBuild">
     <Error Condition="'$(GameDir)' == ''" Text="未找到游戏安装目录：请复制 local.props.example 为 local.props 并填写 GameDir，或用 -p:GameDir=&quot;...&quot; 指定。" />
   </Target>

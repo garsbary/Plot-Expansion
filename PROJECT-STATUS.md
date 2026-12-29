@@ -14,6 +14,6 @@
 
 **2026-12-30 总控复核**　main 570c98d。M3 09fc704 通过本轮证据范围复核，未整体验收。D-61 核心 3825、日志 39 通过，详见[离线报告](https://github.com/garsbary/Plot-Expansion/blob/09fc704728a6af67d5c2f2e6e90a9fed7ff5a563/tests/reports/m3-schedule/weekly.md)。S-09-A、S-08-B 在 ca55dea，分自 2be8b6c，不含最新周额度提交。见[实机索引](tests/test-log.md)。
 
-**下一步**　先整合总控和剧情文档，再在独立集成分支核 M3，手工保留测试索引双方条目。两条 spike 只引用证据，不整分支合入。可先做独立购买分类与 S-09-B，定稿合入后再接文字。D-78–82 见[决定](docs/decisions/decisions.md)，O-09–16 留待创作者。D23 仍有效。
+**下一步**　先整合总控和剧情文档，再在独立集成分支核 M3，手工保留测试索引双方条目。两条 spike 只引用证据，不整分支合入。可先做独立购买分类与 S-09-B，定稿合入后再接文字。[D-83–86](docs/decisions/decisions.md) 已定。先落实 D21 唯一第三访、D26 越界起算与 D12 谢药条件，再核购买与上缴共用盘查。09fc704 仍是旧排期实现。O-10、12、13、14 未决部分保留。
 
 全局顺序见 [路线图](ROADMAP.md)，各窗口的操作约定见 [协作说明](docs/CONTRIBUTING.md)。

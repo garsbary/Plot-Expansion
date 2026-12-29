@@ -3,7 +3,29 @@ namespace PlotExpansion.Core
     // F-18/F-19/F-27. One object per visit. No Unity, save or story state.
     internal sealed class LunVisit
     {
-        internal enum Step { Opening, Buy, Menu, Handoff, Exit, Closed }
+        internal enum Step { Opening, Buy, Menu, Help, Handoff, Exit, Closed }
+        internal bool HelpUsed { get; private set; }
+        internal bool CanOfferHelp(int rank) => rank > 0 && !HelpUsed;
+
+        internal bool BeginHelp(int number, int rank)
+        {
+            if (Phase != Step.Menu || number != MenuNumber || !CanOfferHelp(rank)) return false;
+            Phase = Step.Help;
+            return true;
+        }
+
+        // M2 only marks the preview choice. A cancellation leaves both quotas intact.
+        internal bool ReturnFromChoice(int number, Step choice, bool accept)
+        {
+            if (number != MenuNumber || Phase != choice || MenuPending || Confirming ||
+                (choice != Step.Help && choice != Step.Handoff)) return false;
+            if (accept)
+            {
+                if (choice == Step.Help) HelpUsed = true;
+                else if (!BeginConfirmation() || !CompleteHandoff()) return false;
+            }
+            return RequestMenu();
+        }
         internal Step Phase { get; private set; } = Step.Opening;
         internal bool HandoffUsed { get; private set; }
         internal bool Confirming { get; private set; }
@@ -21,7 +43,7 @@ namespace PlotExpansion.Core
         // only tells the adapter whether it should request a new dialogue.
         internal bool RequestMenu()
         {
-            if (MenuPending || Confirming || (Phase != Step.Buy && Phase != Step.Handoff)) return false;
+            if (MenuPending || Confirming || (Phase != Step.Buy && Phase != Step.Handoff && Phase != Step.Help)) return false;
             MenuPending = true;
             return true;
         }
@@ -32,7 +54,7 @@ namespace PlotExpansion.Core
         internal bool ShowMenu(int number)
         {
             if (Confirming || number != MenuNumber + 1 ||
-                (Phase != Step.Buy && Phase != Step.Handoff)) return false;
+                (Phase != Step.Buy && Phase != Step.Handoff && Phase != Step.Help)) return false;
             MenuPending = false;
             MenuNumber = number;
             Phase = Step.Menu;

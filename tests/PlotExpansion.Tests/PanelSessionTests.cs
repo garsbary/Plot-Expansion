@@ -69,7 +69,8 @@ namespace PlotExpansion.Tests
             var log = new ModLog();
             int injections = 0;
             bool Write(string raw, out string error) { injections++; error = "unexpected"; return false; }
-            var panel = new DebugPanel("offline", log, svc, Write);
+            string spawn = "";
+            var panel = new DebugPanel("offline", log, svc, Write, (generic, route) => spawn += generic + route, () => spawn += "food");
             panel.Register();
             void Click(string name) => ModHelper.Buttons[name]();
             bool Printed() => log.Lines.Exists(s => s.Contains(full));
@@ -87,9 +88,9 @@ namespace PlotExpansion.Tests
                 ctx.Store.SlotId = 16;
             }
 
-            Check("F9-01 F9 注册 21 个按钮", 21, ModHelper.Buttons.Count);
+            Check("F9-01 F9 注册 25 个按钮", 25, ModHelper.Buttons.Count);
             foreach (var click in ModHelper.Buttons.Values) click();
-            Check("F9-01 无会话全按钮拒绝，零读写、无注入", "21|0|0|0|0",
+            Check("F9-01 无会话全按钮拒绝，零读写、无注入", "25|0|0|0|0",
                 log.Lines.FindAll(s => s.StartsWith("WARN ")).Count + "|" + Calls() + "|" + injections);
             Start();
             var old = svc.CurrentToken;
@@ -140,10 +141,20 @@ namespace PlotExpansion.Tests
             Click(enable);
             Click(enable);
             Check("F9-06 对照组确实启用了旧会话测试模式", true, ctx.Gate.IsEnabled);
+            Check("未启用前不生成访客", "", spawn);
+            Click("生成测试伦（三选项）");
+            Click("生成测试伦（D26 白线 0级）");
+            Click("生成测试伦（D26 灰线 0级）");
+            Check("通用和首访入口分开", "TruewhiteFalsewhiteFalsegrey", spawn);
+            Click("测试伦：放一件测试食品");
+            Check("测试食品入口", "TruewhiteFalsewhiteFalsegreyfood", spawn);
             Click(reset);
             AssignId();
             Click(reset);
             Check("F9-06 已启用门禁与旧重置确认都不能沿用", true, !ctx.Gate.IsEnabled && Calls() == "0|0|0");
+            Click("生成测试伦（三选项）");
+            Click("测试伦：放一件测试食品");
+            Check("会话变化拒绝生成", "TruewhiteFalsewhiteFalsegreyfood", spawn);
             Start();
             Click(enable);
             Click(enable);

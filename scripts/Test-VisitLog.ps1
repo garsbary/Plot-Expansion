@@ -5,13 +5,44 @@ param(
     [Parameter(Mandatory,Position=0,ParameterSetName="File")][string]$Log,
     [Parameter(Mandatory,ParameterSetName="Memory")][AllowEmptyString()][AllowEmptyCollection()][string[]]$InputLines,
     [string]$Section,
-    [switch]$VisitsOnly
+    [switch]$VisitsOnly,
+    [switch]$M2Replay
 )
 $ErrorActionPreference = 'Stop'
 $totals = @{ '通过'=0; '失败'=0; '无法判定'=0 }
 function Report($status, $what) {
     $totals[$status]++
     "[$status] $what"
+}
+
+function Test-M2Replay($lines, $label) {
+    # Compare only the fixed three-visit smoke test, never infer UI or settlement.
+    $pattern = '^\[M2\] f=(\d+) slot=(\d+) (menu=\d+ .+)$'
+    $expected = @(Get-Content "$PSScriptRoot/../tests/reports/m2-interaction/evidence.txt" -Encoding utf8)
+    $start = [array]::IndexOf($expected, '## m2b')
+    if ($start -lt 0 -or $expected.Count -ne $start + 35) { throw 'M2 基准不完整' }
+    $expected = $expected[($start+1)..($expected.Count-1)] -creplace $pattern, '$3'
+    $events = @()
+    $last = -1
+    $slot = $null
+    foreach ($line in ($lines -cmatch '^\[M2\]')) {
+        if ($line -cnotmatch $pattern -or [long]$Matches[1] -lt $last -or ($null -ne $slot -and $slot -ne $Matches[2])) {
+            Report 无法判定 "$label M2 格式、帧序或槽位异常"
+            return
+        }
+        $last = [long]$Matches[1]
+        $slot = $Matches[2]
+        $event = $Matches[3]
+        if ($event -like 'menu=0 created *') { $seen = @{}; $zero = $event -like '* rank=0' }
+        if ($zero -and $event -match 'shown help=True|enter Help') { Report 失败 "$label 0 级开放求助"; return }
+        if ($seen -is [hashtable] -and $event -match ' (preview Help|preview Handoff|dismiss|exit)$') {
+            if ($seen[$Matches[1]]) { Report 失败 "$label 重复 $($Matches[1])"; return }
+            $seen[$Matches[1]] = $true
+        }
+        $events += $event
+    }
+    if (($events -join "`n") -ceq ($expected -join "`n")) { Report 通过 "$label M2 三次来访事件顺序与预算符合基准" }
+    else { Report 无法判定 "$label M2 回放不完整或路径不同，收到 $($events.Count) 条事件" }
 }
 
 function Test-Visit($rows, $label) {
@@ -201,11 +232,13 @@ function Test-Session([string[]]$lines,$name,$offset) {
         }
         if ($missing) { Report 无法判定 "$label 加载初始化缺失或重复 $($missing -join '，')" }
         else { Report 通过 "$label 加载与初始化标记齐全" }
+        if ($M2Replay) { Test-M2Replay $lines $label; return }
         $routes = @{ '预算耗尽'='buy bought=\d+ done=True '; '购买按铃'='buy bought=\d+ done=False '; '普通顾客'='normal bound ' }
         foreach ($route in $routes.Keys) {
             if (!($lines -match ('^\[S01\] f=\d+ n=\d+ ' + $routes[$route]))) { Report 无法判定 "$label 缺场景 $route" }
         }
     }
+    if ($M2Replay) { Test-M2Replay $lines $label; return }
     foreach ($id in $visits.Keys) { Test-Visit $visits[$id] "$label n=$id" }
     if (!$visits.Count) { Report 无法判定 "$label 无来访证据" }
     elseif ($lines -match ' opening bound ') {

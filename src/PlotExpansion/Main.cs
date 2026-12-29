@@ -34,8 +34,8 @@ namespace PlotExpansion
             Manifest = manifest;
             Log = new ModLog(manifest);
 
-            Log.Log("Init：Plot Expansion v" + manifest.ModVersion + "（M1-C 调试面板、受控强制重置与测试模式门禁；M1-C-1 已实现，尚未验收、尚未实机验证）");
-            Log.Log("Init：本阶段不含顾客/对话/剧情。模组自动保存关闭。手动模组写入仅到当前存档对象内存 modData，磁盘落盘由游戏保存流程负责。测试模式默认关闭（仅内存）。");
+            Log.Log("Init：Plot Expansion v" + manifest.ModVersion + "（M2 访客交互）");
+            Log.Log("Init：测试伦仅从 F9 测试模式生成。模组自动保存关闭，测试模式默认关闭。");
         }
 
         /// <summary>启用模组：先创建状态服务，再创建并注册 F9 调试面板（失败则其内部不注册任何按钮），最后订阅两个生命周期钩子。</summary>
@@ -47,11 +47,11 @@ namespace PlotExpansion
 
             if (debugPanel == null)
             {
-                debugPanel = new DebugPanel(ModId, Log, stateService, TryWriteRawForTest);
+                debugPanel = new DebugPanel(ModId, Log, stateService, TryWriteRawForTest, LunVisitor.SpawnTest, LunVisitor.PlaceTestFood);
                 bool panelRegistered = debugPanel.Register();
                 if (panelRegistered)
                 {
-                    Log.Log("OnEnable：F9 调试面板已注册（Special → Plot Expansion · M1）。");
+                    Log.Log("OnEnable：F9 调试面板已注册（Special → Plot Expansion · M2）。");
                 }
                 else
                 {
@@ -68,6 +68,7 @@ namespace PlotExpansion
         /// <summary>停用/关闭游戏：先停用状态服务（令牌失效、不写档），再退订钩子，最后撤掉 F9 面板。</summary>
         public void OnDisable()
         {
+            LunVisitor.Reset();
             if (stateService != null)
             {
                 try
@@ -203,6 +204,7 @@ namespace PlotExpansion
 
         private void HandleGameLoadedNormal()
         {
+            LunVisitor.Reset();
             try
             {
                 if (stateService != null)
@@ -218,6 +220,7 @@ namespace PlotExpansion
 
         private void HandleNewGameStarted(string arg)
         {
+            LunVisitor.Reset();
             try
             {
                 if (stateService != null)

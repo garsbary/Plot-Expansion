@@ -46,6 +46,21 @@ namespace PlotExpansion.Tests
             Check("下一位预算归零直接进菜单", true, next.Open() && next.ShowMenu(1));
             Check("下一位不继承确认", false, next.HandoffUsed);
             Check("无需交接即可离场", true, next.Leave(1) && next.Finish());
+            var menu = new LunVisit();
+            Check("首访进入菜单", true, menu.Open() && menu.ShowMenu(1));
+            Check("D26 零级隐藏帮助", false, menu.CanOfferHelp(0));
+            Check("零级拒绝强行进入", false, menu.BeginHelp(1, 0));
+            Check("通用帮助", true, menu.BeginHelp(1, 1));
+            Check("拒绝跨分支确认", false, menu.ReturnFromChoice(1, LunVisit.Step.Handoff, true));
+            Check("帮助取消", true, menu.ReturnFromChoice(1, LunVisit.Step.Help, false));
+            Check("旧确认不能抢占取消", false, menu.ReturnFromChoice(1, LunVisit.Step.Help, true));
+            Check("帮助重试", true, menu.ShowMenu(2) && menu.BeginHelp(2, 1));
+            Check("帮助完成", true, menu.ReturnFromChoice(2, LunVisit.Step.Help, true) && menu.ShowMenu(3));
+            Check("帮助用后隐藏", false, menu.CanOfferHelp(1));
+            Check("交接取消", true, menu.BeginHandoff(3) && menu.ReturnFromChoice(3, LunVisit.Step.Handoff, false));
+            Check("交接重试", true, menu.ShowMenu(4) && menu.BeginHandoff(4));
+            Check("交接完成", true, menu.ReturnFromChoice(4, LunVisit.Step.Handoff, true) && menu.ShowMenu(5));
+            Check("仅剩离场", true, menu.HandoffUsed && menu.HelpUsed && menu.Leave(5));
         }
     }
 }

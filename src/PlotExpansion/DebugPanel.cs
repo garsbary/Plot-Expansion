@@ -22,7 +22,7 @@ namespace PlotExpansion
     internal sealed class DebugPanel
     {
         private const string PanelId = "m1";
-        private const string PanelTitle = "Plot Expansion · M1";
+        private const string PanelTitle = "Plot Expansion · M2";
         private const string CategoryState = "状态";
         private const string CategoryEdit = "修改";
         private const string CategorySave = "存档";
@@ -39,12 +39,17 @@ namespace PlotExpansion
         private readonly RawTestWriter rawWriter;
         private readonly F9ConfirmState confirm = new F9ConfirmState();
 
-        internal DebugPanel(string modId, ModLog log, LunStateService service, RawTestWriter rawWriter)
+        private readonly Action<bool, string> spawnLun;
+        private readonly Action placeFood;
+        internal DebugPanel(string modId, ModLog log, LunStateService service, RawTestWriter rawWriter,
+            Action<bool, string> spawnLun = null, Action placeFood = null)
         {
             this.modId = modId;
             this.log = log;
             this.service = service;
             this.rawWriter = rawWriter;
+            this.spawnLun = spawnLun;
+            this.placeFood = placeFood;
         }
 
         /// <summary>
@@ -92,6 +97,13 @@ namespace PlotExpansion
             ModHelper.AddDebugFunction(modId, CategoryTest, "旧会话令牌写入测试（预期被拒绝）", Wrap("旧会话令牌写入测试（预期被拒绝）", LegacyTokenWriteTest));
             ModHelper.AddDebugFunction(modId, CategoryTest, ButtonEnableTestMode, Wrap(ButtonEnableTestMode, EnableTestMode), tall: true);
             ModHelper.AddDebugFunction(modId, CategoryTest, ButtonDisableTestMode, Wrap(ButtonDisableTestMode, DisableTestMode));
+            if (spawnLun != null)
+            {
+                AddVisitor("生成测试伦（三选项）", () => spawnLun(true, LunLines.White));
+                AddVisitor("生成测试伦（D26 白线 0级）", () => spawnLun(false, LunLines.White));
+                AddVisitor("生成测试伦（D26 灰线 0级）", () => spawnLun(false, LunLines.Grey));
+                if (placeFood != null) AddVisitor("测试伦：放一件测试食品", placeFood);
+            }
             ModHelper.AddDebugFunction(modId, CategoryTest, ButtonInjectBad, Wrap(ButtonInjectBad, InjectBadAndReread), tall: true);
 
             return true;
@@ -108,6 +120,21 @@ namespace PlotExpansion
         // ───────────────────────── 通用入口 / 包装 ─────────────────────────
 
         /// <summary>统一回调包装：任何按钮回调异常均捕获并记 Error；异常时保守解除确认武装。</summary>
+        private void AddVisitor(string name, Action action)
+        {
+            ModHelper.AddDebugFunction(modId, CategoryTest, name, Wrap(name, () =>
+            {
+                confirm.Cancel();
+                if (!TryEntry(name, out var token)) return;
+                if (!service.IsTestModeEnabled(token))
+                {
+                    log.Warning("生成测试伦需先启用本会话测试模式");
+                    return;
+                }
+                action();
+            }));
+        }
+
         private Action Wrap(string buttonName, Action body)
         {
             return () =>

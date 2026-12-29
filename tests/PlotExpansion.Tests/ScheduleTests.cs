@@ -6,6 +6,20 @@ namespace PlotExpansion.Tests
     {
         private static void TestSchedule()
         {
+            foreach (bool spoken in new[]{false,true})
+            foreach (bool sold in new[]{false,true})
+            {
+                var d12 = new LunState { D12RefusalSpoken=spoken, D12MedicalSold=sold, EarlyTradeMask=1 };
+                Check("D12 save",true,LunStateCodec.TrySerialize(d12,out string json,out _));
+                Check("D12 load",true,LunStateCodec.TryDeserialize(json,out var copy,out _));
+                Check("D12 refusal",spoken,copy.D12RefusalSpoken);
+                Check("D12 medical",sold,copy.D12MedicalSold);
+                Check("D16 eligible",LunSchedule.Duty,LunSchedule.Due(copy,16));
+            }
+            Check("D12 old",true,LunStateCodec.TryDeserialize("{\"earlyTradeMask\":1}",out var oldD12,out _));
+            Check("D12 no inference",false,oldD12.D12RefusalSpoken || oldD12.D12MedicalSold);
+            foreach (string keyName in new[]{"d12RefusalSpoken","d12MedicalSold"})
+                Check("D12 strict",false,LunStateCodec.TryDeserialize("{\""+keyName+"\":1}",out _,out _));
             foreach (string id in new[]{"officerLunInspection","officerLunSurplus","officerLunShot","officerLunBackOnDuty","normal","officerLunVisit","lunCriminel","eleanor"})
                 Check("M3 旧剧情过滤 " + id, id == "officerLunInspection" || id == "officerLunSurplus", LunSchedule.Suppress(24,id));
             foreach (string invalid in new[]{"8","-1","true","1.5","\"1\""})

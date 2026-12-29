@@ -185,7 +185,9 @@ namespace PlotExpansion
             {
                 if (item == null || !service.IsTokenCurrent(token) ||
                     StoreStation.GetDayCounter() != day || scheduled != client || !seen.Add(item)) return;
+                bool medical = day == 12 && item.IsGameItemType("MEDICAL");
                 original?.Invoke(item,price);
+                if (medical) Change(token, s => s.D12MedicalSold = true);
                 if (credited) return;
                 bool added = false;
                 if (Change(token, s => added = LunSchedule.Trade(s,day)))

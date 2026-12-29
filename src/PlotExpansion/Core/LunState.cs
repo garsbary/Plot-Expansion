@@ -74,6 +74,12 @@ namespace PlotExpansion.Core
         [JsonProperty("lastEarlyDay")]
         public int LastEarlyDay { get; set; }
 
+        [JsonProperty("d12RefusalSpoken")]
+        public bool D12RefusalSpoken { get; set; }
+
+        [JsonProperty("d12MedicalSold")]
+        public bool D12MedicalSold { get; set; }
+
         /// <summary>最近已调度的周五定访日。0 表示尚未定访。</summary>
         [JsonProperty("lastVisitDay")]
         public int LastVisitDay { get; set; }

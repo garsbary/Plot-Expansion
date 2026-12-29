@@ -43,6 +43,11 @@ namespace PlotExpansion
             var p = PlayerStore.Instance;
             if (!Valid(t) || p.storeState != PlayerStore.StoreState.MORNING || p.endlessMode ||
                 StoreStation.GetDayCounter()!=1 || p.currentClientInstance != null) yield break;
+            if (scenario == "inspection")
+            {
+                yield return ProbeInspection(t,p);
+                yield break;
+            }
             if (scenario == "purchase")
             {
                 yield return ProbePurchase(t,p);

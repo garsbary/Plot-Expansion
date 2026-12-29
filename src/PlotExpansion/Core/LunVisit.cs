@@ -83,6 +83,14 @@ namespace PlotExpansion.Core
             return true;
         }
 
+#if P0_BATCH
+        internal bool ProbeEndHandoff(int number)
+        {
+            if (Phase!=Step.Handoff || Confirming || MenuPending || MenuNumber!=number) return false;
+            Phase=Step.Exit;
+            return true;
+        }
+#endif
         internal bool Leave(int number)
         {
             if (Phase != Step.Menu || number != MenuNumber) return false;

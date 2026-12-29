@@ -7,7 +7,7 @@ namespace PlotExpansion
 {
     // The scheduler owns dates and opportunity consumption. Only actual arrival
     // data and the purchasing policy enter this Friday visit (D-62 / D-63).
-    internal sealed class LunVisitor
+    internal sealed partial class LunVisitor
     {
         private static LunVisitor test;
         private readonly PlayerStore store;
@@ -169,6 +169,13 @@ namespace PlotExpansion
         private void AddBranch(Dialogue menu, int number, LunVisit.Step step)
         {
             bool help = step == LunVisit.Step.Help;
+#if P0_BATCH
+            if (!help && inspectionTest)
+            {
+                InspectionBranch(menu,number);
+                return;
+            }
+#endif
             string name = help ? "需要帮助" : "交违禁品";
             var child = Line("[" + name + " · 演示，无结算]");
             Choice(menu, help ? "cat_bar" : "dream_dust", name, child, () => {

@@ -1,0 +1,69 @@
+--- f ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0
+[M3] day=26 split=white native=0 favor=0
+[M2] f=2642 slot=16 menu=0 created route=white rank=0
+[M2] f=2642 slot=16 menu=0 arrival day=26 favor=0
+[M3] day=26 queued=plotlun_fri line=white favor=0 native=0 count=2
+[M2] f=3896 slot=16 menu=0 buy
+[M3] day=26 friday=buy
+[P0] D26 sim=buy phase=Buy same=True queueSame=True loss=-1/0 armed=False audit= review= public=0 rep=0,0,0,0,0 started=0 settled=0 dismiss=0 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M2] f=3958 slot=16 menu=0 bell Buy
+[M3] day=26 friday=nearness
+[M2] f=3958 slot=16 menu=1 shown help=False handoff=True
+[P0] D26 sim=menu phase=Menu same=True queueSame=True loss=-1/0 armed=False audit= review= public=0 rep=0,0,0,0,0 started=0 settled=0 dismiss=0 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M2] f=4289 slot=16 menu=1 probe handoff
+[P0] D26 sim=cancel phase=Handoff same=True queueSame=True loss=-1/0 armed=False audit= review= public=0 rep=0,0,0,0,0 started=0 settled=0 dismiss=0 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M2] f=4702 slot=16 menu=1 bell Handoff
+[M2] f=4702 slot=16 menu=1 sim found=False same=True negotiation=False retry=False
+[M2] f=4829 slot=16 menu=2 shown help=False handoff=True
+[P0] D26 sim=result phase=Menu same=True queueSame=True loss=-1/0 armed=False audit= review= public=0 rep=0,0,0,0,0 started=1 settled=0 dismiss=0 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[P0] D26 handoffEnabled=False exitEnabled=True cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M2] f=5280 slot=16 menu=2 exit
+[M2] f=5577 slot=16 menu=2 dismiss
+[M3] day=26 friday=cleared
+[P0] D26 sim=end phase=Closed same=False queueSame=True loss=-1/0 armed=False audit= review= public=0 rep=0,0,0,0,0 started=1 settled=0 dismiss=1 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+--- g ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0
+[M3] day=26 split=white native=0 favor=0
+[M2] f=2616 slot=16 menu=0 created route=white rank=0
+[M2] f=2616 slot=16 menu=0 arrival day=26 favor=0
+[M3] day=26 queued=plotlun_fri line=white favor=0 native=0 count=2
+[M2] f=3873 slot=16 menu=0 buy
+[M3] day=26 friday=buy
+[P0] D26 sim=buy phase=Buy same=True queueSame=True loss=-1/0 armed=True audit= review= public=0 rep=0,0,0,0,0 started=0 settled=0 dismiss=0 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M2] f=3936 slot=16 menu=0 bell Buy
+[M3] day=26 friday=nearness
+[M2] f=3936 slot=16 menu=1 shown help=False handoff=True
+[P0] D26 sim=menu phase=Menu same=True queueSame=True loss=-1/0 armed=True audit= review= public=0 rep=0,0,0,0,0 started=0 settled=0 dismiss=0 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M2] f=4268 slot=16 menu=1 probe handoff
+[P0] D26 sim=cancel phase=Handoff same=True queueSame=True loss=-1/0 armed=True audit= review= public=0 rep=0,0,0,0,0 started=0 settled=0 dismiss=0 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M2] f=4681 slot=16 menu=1 bell Handoff
+[M2] f=4681 slot=16 menu=1 sim found=False same=True negotiation=False retry=False
+[M2] f=4681 slot=16 menu=1 sim settled=1 repeat=False success=False
+[M2] f=4809 slot=16 menu=2 shown help=False handoff=True
+[P0] D26 sim=result phase=Menu same=True queueSame=True loss=-1/0 armed=True audit= review= public=0 rep=0,0,0,0,0 started=1 settled=1 dismiss=0 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[P0] D26 handoffEnabled=False exitEnabled=True cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M2] f=5259 slot=16 menu=2 exit
+[M2] f=5556 slot=16 menu=2 dismiss
+[M3] day=26 friday=cleared
+[P0] D26 sim=end phase=Closed same=False queueSame=True loss=-1/0 armed=True audit= review= public=0 rep=0,0,0,0,0 started=1 settled=1 dismiss=1 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M2] f=5920 slot=16 menu=0 created route=white rank=0
+[M2] f=5920 slot=16 menu=0 arrival day=33 favor=0
+[M3] day=33 queued=plotlun_fri line=white favor=0 native=0 count=4
+[M2] f=6520 slot=16 menu=0 buy
+[M3] day=33 friday=buy
+[P0] D33 sim=buy phase=Buy same=True queueSame=True loss=-1/0 armed=True audit= review= public=0 rep=0,0,0,0,0 started=0 settled=0 dismiss=0 cash=550 native=0 favor=0 mask=0 early=0 last=33 line=white inspection=False/6/0
+[M2] f=6581 slot=16 menu=0 bell Buy
+[M3] day=33 friday=nearness
+[M2] f=6581 slot=16 menu=1 shown help=False handoff=True
+[P0] D33 sim=menu phase=Menu same=True queueSame=True loss=-1/0 armed=True audit= review= public=0 rep=0,0,0,0,0 started=0 settled=0 dismiss=0 cash=550 native=0 favor=0 mask=0 early=0 last=33 line=white inspection=False/6/0
+[M2] f=6913 slot=16 menu=1 probe handoff
+[P0] D33 sim=cancel phase=Handoff same=True queueSame=True loss=-1/0 armed=True audit= review= public=0 rep=0,0,0,0,0 started=0 settled=0 dismiss=0 cash=550 native=0 favor=0 mask=0 early=0 last=33 line=white inspection=False/6/0
+[M2] f=7327 slot=16 menu=1 bell Handoff
+[M2] f=7327 slot=16 menu=1 sim found=True same=True negotiation=False retry=False
+[M2] f=7327 slot=16 menu=1 sim settled=1 repeat=False success=False
+[M2] f=7586 slot=16 menu=1 dismiss
+[M3] day=33 friday=cleared
+[P0] D33 sim=result phase=Closed same=False queueSame=True loss=-1/0 armed=True audit= review= public=0 rep=0,0,0,0,0 started=1 settled=1 dismiss=1 cash=550 native=0 favor=0 mask=0 early=0 last=33 line=white inspection=False/6/0
+[P0] D33 sim=end phase=Closed same=False queueSame=True loss=-1/0 armed=True audit= review= public=0 rep=0,0,0,0,0 started=1 settled=1 dismiss=1 cash=550 native=0 favor=0 mask=0 early=0 last=33 line=white inspection=False/6/0
+[P0] D33 model-only clear=buy found=exit seen=2 seized=2 overlap=1 union=3 cash=550 native=0 favor=0 mask=0 early=0 last=33 line=white inspection=False/6/0

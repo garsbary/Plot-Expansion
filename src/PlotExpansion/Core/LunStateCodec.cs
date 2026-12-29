@@ -373,9 +373,9 @@ namespace PlotExpansion.Core
             if (TryGetProperty(root, "lastEarlyDay", out t))
             {
                 if (!TryInt(t, "lastEarlyDay", 0, 23, out int day, out error)) return false;
-                if (day != 0 && day != 12 && day != 16 && day != 23)
+                if (day != 0 && day != 12 && day != 16 && day != LunSchedule.ThirdDay && day != 23)
                 {
-                    error = "lastEarlyDay 必须是 0、12、16 或 23";
+                    error = "lastEarlyDay 必须是 0、12、16、21 或旧值 23";
                     return false;
                 }
                 s.LastEarlyDay = day;

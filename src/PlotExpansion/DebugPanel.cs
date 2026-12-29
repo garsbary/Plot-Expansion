@@ -102,7 +102,7 @@ namespace PlotExpansion
             if (jump != null) AddVisitor("仅新测试档 D1 模拟前三次成交并跳 D26", () => jump(-1));
 #endif
             if (jump != null)
-                foreach (int day in new[]{12,16,19,20,23,24,26,33})
+                foreach (int day in new[]{12,16,19,20,LunSchedule.ThirdDay,23,24,26,33})
                     AddVisitor("测试档早晨跳至 D" + day + "（跳过中间日程，伦优先）", () => jump(day));
             if (spawnLun != null)
             {
@@ -1134,12 +1134,13 @@ namespace PlotExpansion
             // 每日 tick 同日去重与水位推进
             LunState tickState = new LunState { Phase = LunPhases.Post, Line = LunLines.Grey, Addiction = 3, Exposure = 10.0, LastExposureTickDay = 0 };
             bool tickDay5 = LunRules.ApplyDailyExposureTick(tickState, 5);
+            int day5Water = tickState.LastExposureTickDay;
             bool tickDay5Repeat = LunRules.ApplyDailyExposureTick(tickState, 5);
             bool tickDay6 = LunRules.ApplyDailyExposureTick(tickState, 6);
-            SelfCheck(ref pass, ref fail, "tick D5 生效（exposure 10→11、水位=5）", tickDay5 && Math.Abs(tickState.Exposure - 11.0) < 1e-9 && tickState.LastExposureTickDay == 5,
+            SelfCheck(ref pass, ref fail, "tick D5 只推水位", !tickDay5 && day5Water == 5,
                 tickDay5 + "|E=" + Fmt(tickState.Exposure));
-            SelfCheck(ref pass, ref fail, "tick 同日重复去重（false、不再加）", !tickDay5Repeat && Math.Abs(tickState.Exposure - 11.0) < 1e-9, tickDay5Repeat + "|E=" + Fmt(tickState.Exposure));
-            SelfCheck(ref pass, ref fail, "tick D6 生效（exposure 11→12、水位=6）", tickDay6 && Math.Abs(tickState.Exposure - 12.0) < 1e-9 && tickState.LastExposureTickDay == 6,
+            SelfCheck(ref pass, ref fail, "tick 同日重复去重（false、不再加）", !tickDay5Repeat && Math.Abs(tickState.Exposure - 10.0) < 1e-9, tickDay5Repeat + "|E=" + Fmt(tickState.Exposure));
+            SelfCheck(ref pass, ref fail, "tick D6 只推水位", !tickDay6 && Math.Abs(tickState.Exposure - 10.0) < 1e-9 && tickState.LastExposureTickDay == 6,
                 tickDay6 + "|E=" + Fmt(tickState.Exposure));
             LunState whiteTick = new LunState { Phase = LunPhases.Post, Line = LunLines.White, Addiction = 5, Exposure = 4.0, LastExposureTickDay = 0 };
             bool whiteTickResult = LunRules.ApplyDailyExposureTick(whiteTick, 3);

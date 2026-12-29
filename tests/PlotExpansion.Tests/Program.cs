@@ -173,28 +173,28 @@ namespace PlotExpansion.Tests
             // ── 基础 tick 与同日去重 ──
             var tick = GreyPost(9, 5.0); // tier 3 → rate 2
             Check("tick：初始水位 lastExposureTickDay=0（默认）", 0, tick.LastExposureTickDay);
-            Check("tick：灰线 post day=1 frozenUntilDay=0 exposure=5 → 涨", true, LunRules.ApplyDailyExposureTick(tick, 1));
+            Check("tick：灰线 post day=26 frozenUntilDay=0 exposure=5 → 涨", true, LunRules.ApplyDailyExposureTick(tick, 26));
             Check("tick：涨后 exposure=7", 7.0, tick.Exposure);
-            Check("tick：处理后水位 lastExposureTickDay=1", 1, tick.LastExposureTickDay);
-            Check("tick：同一天再次调用 day=1 → 拒绝", false, LunRules.ApplyDailyExposureTick(tick, 1));
+            Check("tick：处理后水位 lastExposureTickDay=1", 26, tick.LastExposureTickDay);
+            Check("tick：同一天再次调用 day=26 → 拒绝", false, LunRules.ApplyDailyExposureTick(tick, 26));
             Check("tick：同日重复调用后 exposure 仍 7（不重复涨）", 7.0, tick.Exposure);
-            Check("tick：同日重复调用后水位仍 1", 1, tick.LastExposureTickDay);
-            Check("tick：跨日 day=2 正常涨", true, LunRules.ApplyDailyExposureTick(tick, 2));
-            Check("tick：day=2 后 exposure=9", 9.0, tick.Exposure);
-            Check("tick：day=2 后水位=2", 2, tick.LastExposureTickDay);
+            Check("tick：同日重复调用后水位仍 26", 26, tick.LastExposureTickDay);
+            Check("tick：跨日 day=27 正常涨", true, LunRules.ApplyDailyExposureTick(tick, 27));
+            Check("tick：day=27 后 exposure=9", 9.0, tick.Exposure);
+            Check("tick：day=27 后水位=27", 27, tick.LastExposureTickDay);
 
             // ── 冻结日与解冻 ──
             var frozen = GreyPost(9, 5.0);
-            frozen.FrozenUntilDay = 10;
-            Check("tick：冻结日 day=10（= frozenUntilDay）不涨", false, LunRules.ApplyDailyExposureTick(frozen, 10));
+            frozen.FrozenUntilDay = 35;
+            Check("tick：冻结日 day=35（= frozenUntilDay）不涨", false, LunRules.ApplyDailyExposureTick(frozen, 35));
             Check("tick：冻结日 exposure 保持 5", 5.0, frozen.Exposure);
-            Check("tick：冻结日处理也推进水位到 10", 10, frozen.LastExposureTickDay);
-            Check("tick：冻结日同日重复 day=10 → 拒绝", false, LunRules.ApplyDailyExposureTick(frozen, 10));
-            Check("tick：冻结日日期回拨 day=9 → 拒绝", false, LunRules.ApplyDailyExposureTick(frozen, 9));
-            Check("tick：冻结日回拨后水位仍 10", 10, frozen.LastExposureTickDay);
-            Check("tick：解冻后 day=11 恢复涨", true, LunRules.ApplyDailyExposureTick(frozen, 11));
+            Check("tick：冻结日处理也推进水位到 35", 35, frozen.LastExposureTickDay);
+            Check("tick：冻结日同日重复 day=35 → 拒绝", false, LunRules.ApplyDailyExposureTick(frozen, 35));
+            Check("tick：冻结日日期回拨 day=34 → 拒绝", false, LunRules.ApplyDailyExposureTick(frozen, 34));
+            Check("tick：冻结日回拨后水位仍 35", 35, frozen.LastExposureTickDay);
+            Check("tick：解冻后 day=36 恢复涨", true, LunRules.ApplyDailyExposureTick(frozen, 36));
             Check("tick：解冻后 exposure=7", 7.0, frozen.Exposure);
-            Check("tick：解冻后水位=11", 11, frozen.LastExposureTickDay);
+            Check("tick：解冻后水位=36", 36, frozen.LastExposureTickDay);
 
             // ── pre / 白线：不涨但推进水位 ──
             var pre = new LunState { Phase = LunPhases.Pre, Line = LunLines.Grey, Addiction = 9, Exposure = 5.0 };
@@ -214,40 +214,40 @@ namespace PlotExpansion.Tests
 
             // ── rate 1.5 / 封顶 / 已 30 ──
             var half = GreyPost(5, 10.0); // tier 2 → rate 1.5
-            Check("tick：tier=2(rate=1.5) day=3 exposure=10 → 涨", true, LunRules.ApplyDailyExposureTick(half, 3));
+            Check("tick：tier=2(rate=1.5) day=28 exposure=10 → 涨", true, LunRules.ApplyDailyExposureTick(half, 28));
             Check("tick：tier=2 涨后 exposure=11.5", 11.5, half.Exposure);
-            Check("tick：tier=2 水位=3", 3, half.LastExposureTickDay);
+            Check("tick：tier=2 水位=28", 28, half.LastExposureTickDay);
 
             var capped = GreyPost(9, 29.0); // rate 2
-            Check("tick：exposure=29, rate=2 → 涨至 30 封顶", true, LunRules.ApplyDailyExposureTick(capped, 1));
+            Check("tick：exposure=29, rate=2 → 涨至 30 封顶", true, LunRules.ApplyDailyExposureTick(capped, 26));
             Check("tick：封顶后 exposure=30", 30.0, capped.Exposure);
-            Check("tick：封顶当日水位=1", 1, capped.LastExposureTickDay);
-            Check("tick：已达 30 后 day=2 不涨", false, LunRules.ApplyDailyExposureTick(capped, 2));
+            Check("tick：封顶当日水位=26", 26, capped.LastExposureTickDay);
+            Check("tick：已达 30 后 day=27 不涨", false, LunRules.ApplyDailyExposureTick(capped, 27));
             Check("tick：已达 30 后 exposure 仍 30", 30.0, capped.Exposure);
-            Check("tick：已达 30 后水位仍推进到 2", 2, capped.LastExposureTickDay);
+            Check("tick：已达 30 后水位仍推进到 27", 27, capped.LastExposureTickDay);
 
             var alreadyMax = GreyPost(12, 30.0);
-            Check("tick：初始 exposure=30 day=1 不涨", false, LunRules.ApplyDailyExposureTick(alreadyMax, 1));
-            Check("tick：初始 exposure=30 水位推进到 1", 1, alreadyMax.LastExposureTickDay);
+            Check("tick：初始 exposure=30 day=26 不涨", false, LunRules.ApplyDailyExposureTick(alreadyMax, 26));
+            Check("tick：初始 exposure=30 水位推进到 26", 26, alreadyMax.LastExposureTickDay);
             Check("tick：初始 exposure=30 保持 30", 30.0, alreadyMax.Exposure);
 
             // ── 日期回拨 / 跳日 / 非法 day / 旧档默认 ──
             var rollback = GreyPost(9, 5.0);
-            Check("tick：day=5 首次 → 涨至 7", true, LunRules.ApplyDailyExposureTick(rollback, 5));
-            Check("tick：day=5 后 exposure=7", 7.0, rollback.Exposure);
-            Check("tick：日期回拨 day=4 → 拒绝", false, LunRules.ApplyDailyExposureTick(rollback, 4));
+            Check("tick：day=30 首次 → 涨至 7", true, LunRules.ApplyDailyExposureTick(rollback, 30));
+            Check("tick：day=30 后 exposure=7", 7.0, rollback.Exposure);
+            Check("tick：日期回拨 day=29 → 拒绝", false, LunRules.ApplyDailyExposureTick(rollback, 29));
             Check("tick：回拨后 exposure 仍 7", 7.0, rollback.Exposure);
-            Check("tick：回拨后水位仍 5", 5, rollback.LastExposureTickDay);
-            Check("tick：再次 day=5（同日）→ 拒绝", false, LunRules.ApplyDailyExposureTick(rollback, 5));
-            Check("tick：day=6 恢复涨", true, LunRules.ApplyDailyExposureTick(rollback, 6));
-            Check("tick：day=6 后 exposure=9、水位=6", "9.0/6", Fmt(rollback.Exposure) + "/" + rollback.LastExposureTickDay);
+            Check("tick：回拨后水位仍 30", 30, rollback.LastExposureTickDay);
+            Check("tick：再次 day=30（同日）→ 拒绝", false, LunRules.ApplyDailyExposureTick(rollback, 30));
+            Check("tick：day=31 恢复涨", true, LunRules.ApplyDailyExposureTick(rollback, 31));
+            Check("tick：day=31 后 exposure=9、水位=31", "9.0/31", Fmt(rollback.Exposure) + "/" + rollback.LastExposureTickDay);
 
             var jump = GreyPost(9, 5.0);
-            Check("tick 跳日：day=5 首次执行 → 7", true, LunRules.ApplyDailyExposureTick(jump, 5));
-            Check("tick 跳日：day=5 → day=8 只执行一次（+2 而非 +6）", true, LunRules.ApplyDailyExposureTick(jump, 8));
-            Check("tick 跳日：跳日后 exposure=9（不补算 6/7）", 9.0, jump.Exposure);
-            Check("tick 跳日：跳日后水位=8", 8, jump.LastExposureTickDay);
-            Check("tick 跳日：同日 day=8 再调用拒绝", false, LunRules.ApplyDailyExposureTick(jump, 8));
+            Check("tick 跳日：day=30 首次执行 → 7", true, LunRules.ApplyDailyExposureTick(jump, 30));
+            Check("tick 跳日：day=30 → day=33 只执行一次（+2 而非 +6）", true, LunRules.ApplyDailyExposureTick(jump, 33));
+            Check("tick 跳日：跳日后 exposure=9（不补算 31/32）", 9.0, jump.Exposure);
+            Check("tick 跳日：跳日后水位=33", 33, jump.LastExposureTickDay);
+            Check("tick 跳日：同日 day=33 再调用拒绝", false, LunRules.ApplyDailyExposureTick(jump, 33));
             Check("tick 跳日：拒绝后 exposure 仍 9", 9.0, jump.Exposure);
 
             var invalidDay = GreyPost(9, 5.0);
@@ -257,30 +257,30 @@ namespace PlotExpansion.Tests
             Check("tick：day=-1 后水位仍 0", 0, invalidDay.LastExposureTickDay);
 
             var legacy = GreyPost(9, 5.0); // LastExposureTickDay 默认 0
-            Check("tick 旧档默认：LastExposureTickDay=0 可处理 D1", true, LunRules.ApplyDailyExposureTick(legacy, 1));
-            Check("tick 旧档默认：D1 后 exposure=7、水位=1", "7.0/1", Fmt(legacy.Exposure) + "/" + legacy.LastExposureTickDay);
+            Check("tick 旧档默认：LastExposureTickDay=0 可处理 D26", true, LunRules.ApplyDailyExposureTick(legacy, 26));
+            Check("tick 旧档默认：D26 后 exposure=7、水位=26", "7.0/26", Fmt(legacy.Exposure) + "/" + legacy.LastExposureTickDay);
 
             var persisted = GreyPost(9, 5.0);
-            persisted.LastExposureTickDay = 19;
-            Check("tick 已持久化水位：day=19 同日拒绝", false, LunRules.ApplyDailyExposureTick(persisted, 19));
-            Check("tick 已持久化水位：拒绝后 exposure=5、水位=19", "5.0/19", Fmt(persisted.Exposure) + "/" + persisted.LastExposureTickDay);
-            Check("tick 已持久化水位：day=20 正常涨", true, LunRules.ApplyDailyExposureTick(persisted, 20));
-            Check("tick 已持久化水位：day=20 后 exposure=7、水位=20", "7.0/20", Fmt(persisted.Exposure) + "/" + persisted.LastExposureTickDay);
+            persisted.LastExposureTickDay = 44;
+            Check("tick 已持久化水位：day=44 同日拒绝", false, LunRules.ApplyDailyExposureTick(persisted, 44));
+            Check("tick 已持久化水位：拒绝后 exposure=5、水位=44", "5.0/44", Fmt(persisted.Exposure) + "/" + persisted.LastExposureTickDay);
+            Check("tick 已持久化水位：day=45 正常涨", true, LunRules.ApplyDailyExposureTick(persisted, 45));
+            Check("tick 已持久化水位：day=45 后 exposure=7、水位=45", "7.0/45", Fmt(persisted.Exposure) + "/" + persisted.LastExposureTickDay);
 
             // ── 周五时序（T-08）：周五当天每日开始先 tick 一次；对话结束再用更新后的 V 判 E ──
-            // D19 是周五（第 1 天周一）。tier=3 → rate=2：
+            // D26 是周五（第 1 天周一）。tier=3 → rate=2：
             //   对话前 V=18 → 周五开始 tick 后 V=20 → 对话结束 E = 20 + 5×2 = 30 → 触发。
             var friday = GreyPost(12, 18.0);
             Check("周五时序：日切 tick 前 V=18, E=28 → 尚未触发", false, LunRules.IsInspectionTriggered(friday));
-            Check("周五时序：周五每日开始 tick（day=19）执行", true, LunRules.ApplyDailyExposureTick(friday, 19));
+            Check("周五时序：周五每日开始 tick（day=26）执行", true, LunRules.ApplyDailyExposureTick(friday, 26));
             Check("周五时序：tick 后当前 V=20", 20.0, friday.Exposure);
-            Check("周五时序：tick 后水位=19", 19, friday.LastExposureTickDay);
-            Check("周五时序：同日再次 tick（day=19）拒绝", false, LunRules.ApplyDailyExposureTick(friday, 19));
+            Check("周五时序：tick 后水位=26", 26, friday.LastExposureTickDay);
+            Check("周五时序：同日再次 tick（day=26）拒绝", false, LunRules.ApplyDailyExposureTick(friday, 26));
             Check("周五时序：重复 tick 后 V 仍 20", 20.0, friday.Exposure);
             Check("周五时序：对话结束 E=20+5×2=30 → 触发", true, LunRules.IsInspectionTriggered(friday));
 
             var fridayBelow = GreyPost(12, 16.0);
-            Check("周五时序对照：tick（day=19）执行", true, LunRules.ApplyDailyExposureTick(fridayBelow, 19));
+            Check("周五时序对照：tick（day=26）执行", true, LunRules.ApplyDailyExposureTick(fridayBelow, 26));
             Check("周五时序对照：tick 后 V=18", 18.0, fridayBelow.Exposure);
             Check("周五时序对照：对话结束 E=18+10=28 → 不触发", false, LunRules.IsInspectionTriggered(fridayBelow));
         }

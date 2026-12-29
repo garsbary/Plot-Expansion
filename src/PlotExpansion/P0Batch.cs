@@ -43,12 +43,45 @@ namespace PlotExpansion
             var p = PlayerStore.Instance;
             if (!Valid(t) || p.storeState != PlayerStore.StoreState.MORNING || p.endlessMode ||
                 StoreStation.GetDayCounter()!=1 || p.currentClientInstance != null) yield break;
+            if (scenario == "queue")
+            {
+                StoreStation.Instance.dayCounter = LunSchedule.ThirdDay;
+                var m = p.storeClientManager;
+                void Final(StoreClientManager actual)
+                {
+                    if (!Valid(t) || actual != m) return;
+                    Record("final=" + string.Join(",",m.clientStack.Select(x=>x.identifier + (x.isWanted ? "(wanted)" : ""))));
+                    var standin = Medical();
+                    standin.identifier = "probe_butcher_standin";
+                    var before = m.clientStack.ToArray();
+                    m.AddClient(standin);
+                    Record($"standin={m.clientStack.Contains(standin)} retained={before.All(m.clientStack.Contains)} count={m.clientStack.Count}");
+                }
+                ModHook.OnGenerateCustomerVeryLate += Final;
+                try { StoreShutterButton.Instance.OnClick(); yield return new WaitForSecondsRealtime(5); }
+                finally { ModHook.OnGenerateCustomerVeryLate -= Final; }
+                for (int i=0; i<12 && Valid(t) && p.CanNextClient(); i++)
+                {
+                    p.TryCallNextClient();
+                    yield return new WaitForSecondsRealtime(6);
+                    if (!Valid(t)) yield break;
+                    var c = p.currentClientInstance?.GetClientBlueprint();
+                    Record("served=" + c?.identifier);
+                    if (c == null || !c.dismissable) yield break;
+                    p.TryPlayerDismissCurrentClient(false);
+                    yield return new WaitForSecondsRealtime(4);
+                    if (!Valid(t) || p.currentClientInstance != null) yield break;
+                    Record("departed=" + c.identifier);
+                    if (c.identifier == LunSchedule.Medical) yield break;
+                }
+                yield break;
+            }
             if (scenario == "factory")
             {
                 var real = p.storeClientManager;
                 try
                 {
-                    foreach (int d in new[]{12,16,20,23,24,26})
+                    foreach (int d in new[]{12,16,20,LunSchedule.ThirdDay,23,24,26})
                     {
                         StoreStation.Instance.dayCounter=d;
                         var m = new StoreClientManager();

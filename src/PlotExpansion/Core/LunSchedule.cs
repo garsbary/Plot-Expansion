@@ -4,21 +4,22 @@ namespace PlotExpansion.Core
     {
         internal const string Shot = "officerLunShot";
         internal const string Duty = "officerLunBackOnDuty";
-        internal const string Medical = "plotlun_d23";
+        internal const int ThirdDay = 21;
+        internal const string Medical = "plotlun_medical";
         internal const string Friday = "plotlun_fri";
 
         internal static bool Suppress(int day, string id) => day >= 19 &&
             (id == "officerLunSurplus" || id == "officerLunInspection");
 
-        private static int Bit(int day) => day == 12 ? 1 : day == 16 ? 2 : day == 23 ? 4 : 0;
+        private static int Bit(int day) => day == 12 ? 1 : day == 16 ? 2 : day == ThirdDay ? 4 : 0;
 
         internal static string Due(LunState state, int day)
         {
-            if (state.LunDead || state.DeathPending || day <= state.LastVisitDay) return null;
+            if (day < state.LastExposureTickDay || state.LunDead || state.DeathPending || day <= state.LastVisitDay) return null;
             if (state.Phase == LunPhases.Pre)
             {
                 if (day <= state.LastEarlyDay || (state.EarlyTradeMask & Bit(day)) != 0) return null;
-                return day == 12 ? Shot : day == 16 ? Duty : day == 23 ? Medical : null;
+                return day == 12 ? Shot : day == 16 ? Duty : day == ThirdDay ? Medical : null;
             }
             if (state.Phase != LunPhases.Post || day < 26 || (day - 26) % 7 != 0 ||
                 (state.Line != LunLines.White && state.Line != LunLines.Grey)) return null;
@@ -52,13 +53,14 @@ namespace PlotExpansion.Core
             return true;
         }
 
-        // D23 closing boundary, or catch up when loading a later day.
+        // Third visit dismissal or closing boundary, or catch up when loading a later day.
         internal static bool Split(LunState state, int day, bool closing, int nativeAddiction)
         {
-            if (state.Phase != LunPhases.Pre || day < 23 || (day == 23 && !closing)) return false;
+            if (state.Phase != LunPhases.Pre || day < ThirdDay || (day == ThirdDay && !closing)) return false;
             state.Addiction = System.Math.Min(12, System.Math.Max(0, nativeAddiction));
             state.Line = state.Addiction > 0 ? LunLines.Grey : LunLines.White;
             state.Phase = LunPhases.Post;
+            state.ThanksPending = false;
             return true;
         }
     }

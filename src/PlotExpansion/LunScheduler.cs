@@ -21,7 +21,7 @@ namespace PlotExpansion
             tracking = null;
             if (loaded && service.TryCopyState(service.CurrentToken, out var s, out _))
             {
-                Trace($"loaded line={s.Line} favor={s.Favor} last={s.LastVisitDay} mask={s.EarlyTradeMask} early={s.LastEarlyDay}");
+                Trace($"loaded line={s.Line} favor={s.Favor} last={s.LastVisitDay} mask={s.EarlyTradeMask} early={s.LastEarlyDay} tick={s.LastExposureTickDay} exposure={s.Exposure}");
 #if P0_BATCH
                 StartBatch(service.CurrentToken);
 #endif
@@ -35,6 +35,8 @@ namespace PlotExpansion
             ModHook.OnGenerateCustomerEarly += BeforeStory;
             ModHook.OnGenerateCustomerNormal += Generate;
             ModHook.OnGoingSleepEarly += Close;
+            ModHook.OnGameLoadedLate += Dawn;
+            ModHook.OnWakingUpEarly += Dawn;
             ModHook.OnGameSaving += Save;
         }
 
@@ -43,14 +45,19 @@ namespace PlotExpansion
             ModHook.OnGenerateCustomerEarly -= BeforeStory;
             ModHook.OnGenerateCustomerNormal -= Generate;
             ModHook.OnGoingSleepEarly -= Close;
+            ModHook.OnGameLoadedLate -= Dawn;
+            ModHook.OnWakingUpEarly -= Dawn;
             ModHook.OnGameSaving -= Save;
         }
 
         private static void Trace(string text) => Debug.Log($"[M3] day={StoreStation.GetDayCounter()} {text}");
         private static void Error(string text) => Debug.LogError("[M3] " + text);
 
+        private void Dawn() => Run(null, false);
+
         private void Save()
         {
+            Dawn();
             var token = dirty;
             if (token == null || !service.IsTokenCurrent(token)) return;
             if (!service.TrySave(token, out var error)) { Error(error); return; }
@@ -84,11 +91,11 @@ namespace PlotExpansion
             {
                 var store = PlayerStore.Instance;
                 int day = StoreStation.GetDayCounter();
-                if (store == null || store.endlessMode || day < 12 ||
-                    (!closing && (manager == null || manager != store.storeClientManager)) ||
+                if (store == null || store.endlessMode || day < 1 ||
+                    (manager != null && manager != store.storeClientManager) ||
                     !service.TryBeginPanelAction(service.CurrentToken, out var token) ||
                     !service.TryCopyState(token, out var state, out _)) return;
-                if (!closing && tracking == manager)
+                if (manager != null && tracking == manager)
                 {
                     foreach (string key in new[]{Surplus, Inspection})
                     {
@@ -106,6 +113,12 @@ namespace PlotExpansion
                     if (!Change(token, s => LunSchedule.Split(s,day,closing,level))) return;
                     Trace($"split={state.Line} native={level} favor={state.Favor}");
                 }
+                if (day > state.LastExposureTickDay)
+                {
+                    if (!Change(token, s => LunRules.ApplyDailyExposureTick(s,day))) return;
+                    LunRules.ApplyDailyExposureTick(state,day);
+                    Trace($"tick={state.LastExposureTickDay} line={state.Line} exposure={state.Exposure}");
+                }
                 if (closing)
                 {
                     scheduled = null;
@@ -113,9 +126,15 @@ namespace PlotExpansion
                     if (state.Visit?.Kind == "fri") Change(token, s => s.Visit = null);
                     return;
                 }
-                if (store.storeClientData.officerLunArrested) return;
+                if (manager == null || day < 12 || store.storeClientData.officerLunArrested) return;
                 string id = LunSchedule.Due(state, day);
                 var queue = manager.clientStack;
+                if (id == LunSchedule.Medical && queue.Exists(c => c?.identifier == "plotlun_d23"))
+                {
+                    Change(token, s => LunSchedule.Queued(s,day));
+                    Trace("legacy third visit already queued");
+                    return;
+                }
                 if (day == 12 || day == 16)
                 {
                     string expected = day == 12 ? LunSchedule.Shot : LunSchedule.Duty;
@@ -177,6 +196,13 @@ namespace PlotExpansion
 
         private void BindTrade(StoreClient client, PlayerStore store, int day, SaveSessionToken token)
         {
+            if (day == LunSchedule.ThirdDay)
+                client.OnDismiss += () =>
+                {
+                    if (scheduled != client || !service.IsTokenCurrent(token) || StoreStation.GetDayCounter() != day) return;
+                    scheduled = null;
+                    Run(null, true);
+                };
             var original = client.onItemBought;
             // Multiple different items may contribute to native addiction. Only favor is per visit.
             var seen = new System.Collections.Generic.HashSet<GameItem>();
@@ -250,6 +276,7 @@ namespace PlotExpansion
                 !service.IsTestModeEnabled(service.CurrentToken)) return;
             jump = service.CurrentToken;
             StoreStation.Instance.dayCounter = day;
+            Dawn();
             Trace("debug jump only, skipped days not simulated");
         }
 
@@ -278,7 +305,7 @@ namespace PlotExpansion
             {
                 var sample = DirectoryMaster.Item("pink_injector");
                 if (sample == null || !sample.IsGameItemType("NARCOTIC")) throw new InvalidOperationException("sample");
-                foreach (int day in new[]{11,12,13,16,19,20,23,24})
+                foreach (int day in new[]{11,12,13,16,19,20,LunSchedule.ThirdDay,23,24})
                 {
                     StoreStation.Instance.dayCounter = day;
                     var m = new StoreClientManager();
@@ -289,7 +316,7 @@ namespace PlotExpansion
                     Generate(m);
                     Generate(m);
                     Trace("fixture after=" + string.Join(",",m.clientStack.ConvertAll(c => c.identifier)));
-                    if (day == 12 || day == 16 || day == 23)
+                    if (day == 12 || day == 16 || day == LunSchedule.ThirdDay)
                     {
                         var c = m.clientStack[0];
                         c.OnItemBought(sample,1);

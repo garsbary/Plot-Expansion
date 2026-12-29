@@ -1,0 +1,64 @@
+--- a ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=21 tick=21 line= exposure=0
+[M3] day=21 queued=plotlun_medical line= favor=0 native=0 count=3
+[P0] D21 final=supplier,stationEngineerMinor,plotlun_medical,scavGeneral,spacerFoodVariety,merchant,landlord cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 standin=True retained=True count=8 cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 served=supplier cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 departed=supplier cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 served=stationEngineerMinor cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 departed=stationEngineerMinor cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 served=plotlun_medical cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[M3] day=21 split=white native=0 favor=0
+[P0] D21 departed=plotlun_medical cash=550 native=0 favor=0 mask=0 early=21 last=0 line=white inspection=False/6/0
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 tick=1 line= exposure=0
+[P0] D12 before=officerLunShot,control cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[M3] day=12 tick=12 line= exposure=0
+[M3] day=12 queued=officerLunShot line= favor=0 native=0 count=2
+[P0] D12 after=officerLunShot,control cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D16 before=officerLunBackOnDuty,control cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[M3] day=16 tick=16 line= exposure=0
+[M3] day=16 queued=officerLunBackOnDuty line= favor=0 native=0 count=2
+[P0] D16 after=officerLunBackOnDuty,control cash=550 native=0 favor=0 mask=0 early=16 last=0 line= inspection=False/6/0
+[M3] day=16 trade=officerLunBackOnDuty credited=True native=2
+[P0] D16 callback=pink_injector cash=550 native=2 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[P0] D16 duplicate=pink_injector cash=550 native=2 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[P0] D16 callback=pure_white_injector cash=550 native=4 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[P0] D16 duplicate=pure_white_injector cash=550 native=4 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[P0] D20 before=officerLunSurplus,control cash=550 native=4 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[M3] day=20 suppressed=officerLunSurplus
+[M3] day=20 tick=20 line= exposure=0
+[M3] day=20 no visit
+[M3] day=20 no visit
+[P0] D20 after=control cash=550 native=4 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[P0] D21 before=control cash=550 native=4 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[M3] day=21 tick=21 line= exposure=0
+[M3] day=21 queued=plotlun_medical line= favor=10 native=4 count=2
+[M3] day=21 no visit
+[P0] D21 after=control,plotlun_medical cash=550 native=4 favor=10 mask=2 early=21 last=0 line= inspection=False/6/0
+[M3] day=21 split=grey native=4 favor=10
+[P0] D23 before=control cash=550 native=4 favor=10 mask=2 early=21 last=0 line=grey inspection=False/6/0
+[M3] day=23 tick=23 line=grey exposure=0
+[M3] day=23 no visit
+[M3] day=23 no visit
+[P0] D23 after=control cash=550 native=4 favor=10 mask=2 early=21 last=0 line=grey inspection=False/6/0
+[P0] D24 before=officerLunInspection,control cash=550 native=4 favor=10 mask=2 early=21 last=0 line=grey inspection=False/6/0
+[M3] day=24 suppressed=officerLunInspection
+[M3] day=24 tick=24 line=grey exposure=0
+[M3] day=24 no visit
+[M3] day=24 no visit
+[P0] D24 after=control cash=550 native=4 favor=10 mask=2 early=21 last=0 line=grey inspection=False/6/0
+[P0] D26 before=control cash=550 native=4 favor=10 mask=2 early=21 last=0 line=grey inspection=False/6/0
+[M3] day=26 tick=26 line=grey exposure=1
+[M2] f=10386 slot=17 menu=0 created route=grey rank=0
+[M2] f=10386 slot=17 menu=0 arrival day=26 favor=10
+[M3] day=26 queued=plotlun_fri line=grey favor=10 native=4 count=2
+[M3] day=26 no visit
+[P0] D26 after=control,plotlun_fri cash=550 native=4 favor=10 mask=2 early=21 last=26 line=grey inspection=False/6/0
+[P0] D27 fixture-save cash=550 native=4 favor=10 mask=2 early=21 last=26 line=grey inspection=False/6/0
+[M3] day=27 tick=27 line=grey exposure=2
+[M3] day=27 staged for native save
+--- b ---
+[M3] day=27 loaded line=grey favor=10 last=26 mask=2 early=21 tick=27 exposure=2

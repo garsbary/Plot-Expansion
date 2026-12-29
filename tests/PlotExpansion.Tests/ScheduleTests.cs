@@ -6,6 +6,36 @@ namespace PlotExpansion.Tests
     {
         private static void TestSchedule()
         {
+            foreach (string json in new[] { "{\"lastEarlyDay\":23}", "{\"lastEarlyDay\":21}", "{\"earlyTradeMask\":4}", "{\"lastExposureTickDay\":22}" })
+            {
+                Check("migration " + json, true, LunStateCodec.TryDeserialize(json, out var saved, out _));
+                Check("no rollback repeat", null, LunSchedule.Due(saved,21));
+                Check("no former visit", null, LunSchedule.Due(saved,23));
+                Check("catch up", true, LunSchedule.Split(saved,22,false,2));
+                Check("no second split", false, LunSchedule.Split(saved,23,true,0));
+                Check("no invented trade", (0,2), (saved.Favor,saved.Addiction));
+            }
+            var healing = new LunState { ThanksPending = true };
+            LunSchedule.Queued(healing,21);
+            Check("queued only", LunPhases.Pre, healing.Phase);
+            LunSchedule.Split(healing,21,true,0);
+            Check("first white", (LunLines.White,false), (healing.Line,healing.ThanksPending));
+            var grey = new LunState();
+            LunSchedule.Split(grey,21,true,4);
+            for (int d = 21; d <= 25; d++)
+            {
+                Check("water only " + d,false,LunRules.ApplyDailyExposureTick(grey,d));
+                Check("persist " + d,true,LunStateCodec.TrySerialize(grey,out var data,out _));
+                Check("reload " + d,true,LunStateCodec.TryDeserialize(data,out grey,out _));
+                Check("before D26", (d,0.0), (grey.LastExposureTickDay,grey.Exposure));
+            }
+            Check("no visitor required",true,LunRules.ApplyDailyExposureTick(grey,26));
+            grey.Addiction = 5;
+            Check("arrival tier locked",false,LunRules.ApplyDailyExposureTick(grey,26));
+            Check("first day",1.0,grey.Exposure);
+            Check("post trade forecast",8.5,LunRules.ExpectedExposure(grey));
+            LunRules.ApplyDailyExposureTick(grey,27);
+            Check("next day",2.5,grey.Exposure);
             foreach (bool spoken in new[]{false,true})
             foreach (bool sold in new[]{false,true})
             {
@@ -33,7 +63,7 @@ namespace PlotExpansion.Tests
                 for (int d = 1; d <= 48; d++)
                 {
                     string id = d == 12 ? "officerLunShot" : d == 16 ? "officerLunBackOnDuty" :
-                        d == 23 ? "plotlun_d23" : d == 26 || d == 33 || d == 40 || d == 47 ? "plotlun_fri" : null;
+                        d == 21 ? "plotlun_medical" : d == 26 || d == 33 || d == 40 || d == 47 ? "plotlun_fri" : null;
                     Check(key + d + " 日程", id, LunSchedule.Due(s,d));
                     if (id != null)
                     {
@@ -52,7 +82,7 @@ namespace PlotExpansion.Tests
                             Check(key + d + " 回调", false, LunSchedule.Trade(s,d));
                         Check(key + d + " 好感", favor, s.Favor);
                     }
-                    if (d == 23)
+                    if (d == 21)
                     {
                         Check(key + "尚未关店", false, LunSchedule.Split(s,d,false,level));
                         Check(key + "定线", true, LunSchedule.Split(s,d,true,level));

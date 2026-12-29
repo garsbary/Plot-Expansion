@@ -24,7 +24,7 @@ namespace PlotExpansion.Core
         [JsonProperty("schema")]
         public int Schema { get; set; } = CurrentSchema;
 
-        /// <summary>阶段：`pre`（D11–D23，原版成瘾为准）/ `post`（D23 后，本 mod 接管）。</summary>
+        /// <summary>阶段：`pre`（D11–D21，原版成瘾为准）/ `post`（D21 后，本 mod 接管）。</summary>
         [JsonProperty("phase")]
         public string Phase { get; set; } = LunPhases.Pre;
 
@@ -36,7 +36,7 @@ namespace PlotExpansion.Core
         [JsonProperty("favor")]
         public int Favor { get; set; }
 
-        /// <summary>本 mod 的成瘾值（0–12；D23 后接管）。</summary>
+        /// <summary>本 mod 的成瘾值（0–12；D21 后接管）。</summary>
         [JsonProperty("addiction")]
         public int Addiction { get; set; }
 
@@ -67,7 +67,7 @@ namespace PlotExpansion.Core
         [JsonProperty("pendingReport")]
         public PendingReport PendingReport { get; set; }
 
-        /// <summary>D12、D16、D23 已成交位，最低位对应 D12。</summary>
+        /// <summary>D12、D16、D21 已成交位，最低位对应 D12。</summary>
         [JsonProperty("earlyTradeMask")]
         public int EarlyTradeMask { get; set; }
 

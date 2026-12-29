@@ -228,7 +228,7 @@ namespace PlotExpansion.Core
 
             if (!string.Equals(state.Line, LunLines.Grey, StringComparison.Ordinal)
                 || !string.Equals(state.Phase, LunPhases.Post, StringComparison.Ordinal)
-                || day <= state.FrozenUntilDay)
+                || day < 26 || day <= state.FrozenUntilDay)
             {
                 return false;
             }

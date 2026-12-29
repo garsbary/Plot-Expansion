@@ -129,6 +129,15 @@ namespace PlotExpansion
                 if (manager == null || day < 12 || store.storeClientData.officerLunArrested) return;
                 string id = LunSchedule.Due(state, day);
                 var queue = manager.clientStack;
+                if (day == 13 && state.Phase == LunPhases.Pre && !state.AssailantReported)
+                {
+                    var suspect = queue.Find(x => x?.identifier == "lunCriminel" && x.isWanted);
+                    if (suspect != null && suspect != scheduled)
+                    {
+                        scheduled = suspect;
+                        BindReport(suspect,token);
+                    }
+                }
                 if (id == LunSchedule.Medical && queue.Exists(c => c?.identifier == "plotlun_d23"))
                 {
                     Change(token, s => LunSchedule.Queued(s,day));
@@ -164,6 +173,8 @@ namespace PlotExpansion
                 }
                 scheduled = client;
                 if (id != LunSchedule.Friday) BindTrade(client,store,day,token);
+                if (day == 12) BindRefusal(client,store,token);
+                if (day == 16) BindDuty(client,store,token,state);
 #if P0_BATCH
                 BatchQueue(manager, client, token);
 #endif
@@ -211,7 +222,7 @@ namespace PlotExpansion
             {
                 if (item == null || !service.IsTokenCurrent(token) ||
                     StoreStation.GetDayCounter() != day || scheduled != client || !seen.Add(item)) return;
-                bool medical = day == 12 && item.IsGameItemType("MEDICAL");
+                bool medical = day == 12 && LunSchedule.HealingSale(item.identifier,item.IsGameItemType("MEDICAL"));
                 original?.Invoke(item,price);
                 if (medical) Change(token, s => s.D12MedicalSold = true);
                 if (credited) return;

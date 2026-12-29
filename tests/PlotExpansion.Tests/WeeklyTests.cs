@@ -9,7 +9,7 @@ namespace PlotExpansion.Tests
     {
         private static int ReadWeek()
         {
-            if (!LunStateCodec.TryDeserialize(Console.In.ReadToEnd(), out var s, out _) ||
+            if (!LunStateCodec.TryDeserialize(Console.ReadLine(), out var s, out _) ||
                 s.AddictionWeek != 4 || s.WeeklyAddictionGained != 2 || s.Addiction != 11 ||
                 !s.D12MedicalSold || s.D12RefusalSpoken || s.EarlyTradeMask != 1 ||
                 s.LastEarlyDay != 23 || s.LastVisitDay != 26) return 1;
@@ -17,7 +17,15 @@ namespace PlotExpansion.Tests
             s.PendingAddictionReduction = 10;
             if (!LunRules.TryAccrueAddiction(s, AddictionSource.Purchase)) return 2;
             LunRules.CommitPendingAddiction(s);
-            return s.Addiction == 11 && s.PendingAddictionReduction == 0 ? 0 : 3;
+            if (s.Addiction != 11 || s.PendingAddictionReduction != 0) return 3;
+            for (int mask = 0; mask < 8; mask++)
+            {
+                if (!LunStateCodec.TryDeserialize(Console.ReadLine(), out var loaded, out _) ||
+                    loaded.D12RefusalSpoken != ((mask & 1) != 0) ||
+                    loaded.D12MedicalSold != ((mask & 2) != 0) ||
+                    loaded.AssailantReported != ((mask & 4) != 0)) return 4;
+            }
+            return 0;
         }
 
         private static void TestWeekly()
@@ -85,7 +93,14 @@ namespace PlotExpansion.Tests
                         start.ArgumentList.Add(typeof(Program).Assembly.Location);
                     start.ArgumentList.Add("--read-week");
                     using var process = Process.Start(start);
-                    process.StandardInput.Write(json);
+                    process.StandardInput.WriteLine(json);
+                    for (int mask = 0; mask < 8; mask++)
+                    {
+                        var flags = new LunState { D12RefusalSpoken = (mask & 1) != 0,
+                            D12MedicalSold = (mask & 2) != 0, AssailantReported = (mask & 4) != 0 };
+                        Check("D12-13 child fixture " + mask, true, LunStateCodec.TrySerialize(flags,out var line,out _));
+                        process.StandardInput.WriteLine(line);
+                    }
                     process.StandardInput.Close();
                     process.WaitForExit();
                     Check("fresh process Sunday suppresses reduction", 0, process.ExitCode);

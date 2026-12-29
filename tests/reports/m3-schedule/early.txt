@@ -1,0 +1,43 @@
+--- c ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=12 tick=12 line= exposure=0
+[M3] day=12 queued=officerLunShot line= favor=0 native=0 count=4
+[P0] D12 story=officerLunShot present=True spoken=False drug=False report=False cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 opening-complete spoken=False drug=False report=False cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 item=dream_dust can=True budget=100 spoken=False drug=False report=False cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[M3] day=12 trade=officerLunShot credited=True native=1
+[P0] D12 after=dream_dust remains=False spoken=False drug=True report=False cash=583 native=1 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[M3] day=12 D12 refusal spoken
+[P0] D12 item=fanta_pill can=False budget=67 spoken=True drug=True report=False cash=583 native=1 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[P0] D12 after=fanta_pill remains=True spoken=True drug=True report=False cash=583 native=1 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[P0] D12 after bell active=False spoken=True drug=True report=False cash=583 native=1 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[M3] day=13 tick=13 line= exposure=0
+[M3] day=13 no visit
+[P0] D13 story=lunCriminel present=True spoken=True drug=True report=False cash=583 native=1 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[P0] D13 capture-only spoken=True drug=True report=False cash=583 native=1 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[P0] D13 report-only spoken=True drug=True report=False cash=583 native=1 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[M3] day=13 assailant report confirmed
+[P0] D13 report-capture spoken=True drug=True report=True cash=583 native=1 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[M3] day=16 tick=16 line= exposure=0
+[M3] day=16 queued=officerLunBackOnDuty line= favor=10 native=1 count=7
+[P0] D16 story=officerLunBackOnDuty present=True spoken=True drug=True report=True cash=583 native=1 favor=10 mask=1 early=16 last=0 line= inspection=False/6/0
+[P0] D16 opening-complete spoken=True drug=True report=True cash=583 native=1 favor=10 mask=1 early=16 last=0 line= inspection=False/6/0
+[M3] day=16 report thanks
+[P0] D16 after bell active=False spoken=True drug=True report=True cash=583 native=1 favor=10 mask=1 early=16 last=0 line= inspection=False/6/0
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=12 tick=12 line= exposure=0
+[M3] day=12 queued=officerLunShot line= favor=0 native=0 count=4
+[P0] D12 story=officerLunShot present=True spoken=False drug=False report=False cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 opening-complete spoken=False drug=False report=False cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 after bell active=False spoken=False drug=False report=False cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[M3] day=13 tick=13 line= exposure=0
+[M3] day=13 no visit
+[P0] D13 story=lunCriminel present=True spoken=False drug=False report=False cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D13 capture-only spoken=False drug=False report=False cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[M3] day=16 tick=16 line= exposure=0
+[M3] day=16 queued=officerLunBackOnDuty line= favor=0 native=0 count=7
+[P0] D16 story=officerLunBackOnDuty present=True spoken=False drug=False report=False cash=550 native=0 favor=0 mask=0 early=16 last=0 line= inspection=False/6/0
+[P0] D16 opening-complete spoken=False drug=False report=False cash=550 native=0 favor=0 mask=0 early=16 last=0 line= inspection=False/6/0
+[P0] D16 after bell active=False spoken=False drug=False report=False cash=550 native=0 favor=0 mask=0 early=16 last=0 line= inspection=False/6/0

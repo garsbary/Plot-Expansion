@@ -43,6 +43,11 @@ namespace PlotExpansion
             var p = PlayerStore.Instance;
             if (!Valid(t) || p.storeState != PlayerStore.StoreState.MORNING || p.endlessMode ||
                 StoreStation.GetDayCounter()!=1 || p.currentClientInstance != null) yield break;
+            if (scenario == "story" || scenario == "no-sale")
+            {
+                yield return StoryTest(t,p);
+                yield break;
+            }
             if (scenario == "queue")
             {
                 StoreStation.Instance.dayCounter = LunSchedule.ThirdDay;

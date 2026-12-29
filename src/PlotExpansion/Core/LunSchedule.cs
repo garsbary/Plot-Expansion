@@ -8,6 +8,13 @@ namespace PlotExpansion.Core
         internal const string Medical = "plotlun_medical";
         internal const string Friday = "plotlun_fri";
 
+        internal static bool HealingSale(string item, bool medical) =>
+            item != "fanta_pill" && (medical || item == "dream_dust" || item == "pink_injector" ||
+                item == "pure_white_injector" || item == "pink_alt_injector");
+
+        internal static string DutyOpening(LunState s) => !s.D12RefusalSpoken ? null :
+            s.D12MedicalSold ? "[记忆模糊，感谢养伤用药]" : "[记忆模糊]";
+
         internal static bool Suppress(int day, string id) => day >= 19 &&
             (id == "officerLunSurplus" || id == "officerLunInspection");
 

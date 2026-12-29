@@ -44,7 +44,7 @@ namespace PlotExpansion.Core
             "schema", "phase", "line", "favor", "addiction", "exposure", "frozenUntilDay",
             "lastExposureTickDay", "rank", "opps", "pendingReport", "earlyTradeMask", "lastEarlyDay",
             "addictionWeek", "weeklyAddictionGained",
-            "d12RefusalSpoken", "d12MedicalSold", "lastVisitDay", "visit",
+            "d12RefusalSpoken", "d12MedicalSold", "assailantReported", "lastVisitDay", "visit",
             "pendingAddictionDelta", "pendingAddictionReduction", "thanksPending",
             "lowPotencyFeedbackPending", "inspectionReplaceArmed", "evidenceRemoveDay",
             "stashDeliveries", "contrabandTotal", "inspection", "routineReview", "reviewFlags",
@@ -389,6 +389,11 @@ namespace PlotExpansion.Core
             {
                 if (!TryBool(t, "d12MedicalSold", out bool sold, out error)) return false;
                 s.D12MedicalSold = sold;
+            }
+            if (TryGetProperty(root, "assailantReported", out t))
+            {
+                if (!TryBool(t, "assailantReported", out bool reported, out error)) return false;
+                s.AssailantReported = reported;
             }
             if (TryGetProperty(root, "lastVisitDay", out t))
             {

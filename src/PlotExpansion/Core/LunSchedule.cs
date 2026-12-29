@@ -17,7 +17,7 @@ namespace PlotExpansion.Core
             if (state.LunDead || state.DeathPending || day <= state.LastVisitDay) return null;
             if (state.Phase == LunPhases.Pre)
             {
-                if ((state.EarlyTradeMask & Bit(day)) != 0) return null;
+                if (day <= state.LastEarlyDay || (state.EarlyTradeMask & Bit(day)) != 0) return null;
                 return day == 12 ? Shot : day == 16 ? Duty : day == 23 ? Medical : null;
             }
             if (state.Phase != LunPhases.Post || day < 26 || (day - 26) % 7 != 0 ||
@@ -25,10 +25,27 @@ namespace PlotExpansion.Core
             return Friday;
         }
 
+        internal static void Queued(LunState state, int day)
+        {
+            var id = Due(state,day);
+            if (id == null) return;
+            if (id != Friday)
+            {
+                state.LastEarlyDay = day;
+                return;
+            }
+            state.LastVisitDay = day;
+            state.Visit = new VisitSnapshot
+            {
+                Day = day, Kind = "fri", RankAtArrival = day == 26 ? 0 : state.Rank,
+                TierAtArrival = LunRules.GetAddictionTier(state), FavorAtArrival = state.Favor
+            };
+        }
+
         internal static bool Trade(LunState state, int day)
         {
             int bit = Bit(day);
-            if (bit == 0 || state.LastVisitDay != day || state.Phase != LunPhases.Pre ||
+            if (bit == 0 || state.LastEarlyDay != day || state.Phase != LunPhases.Pre ||
                 (state.EarlyTradeMask & bit) != 0) return false;
             state.EarlyTradeMask |= bit;
             state.Favor = LunRules.ApplyFavorDelta(state.Favor, 10);

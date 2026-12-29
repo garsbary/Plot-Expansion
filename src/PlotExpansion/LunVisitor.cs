@@ -16,6 +16,7 @@ namespace PlotExpansion
         private readonly StoreClient client;
         private readonly LunVisit visit = new LunVisit();
         private readonly int rank;
+        private Action<string> reportPhase;
         private StoreClientInstance instance;
         private bool retired;
         private bool samplePlaced;
@@ -75,8 +76,14 @@ namespace PlotExpansion
             }
         }
 
-        internal static StoreClient CreateFriday(PlayerStore store, string route, int rank, Action<StoreClient, string> purchase)
-            => new LunVisitor(store, route, rank, purchase).client;
+        internal static StoreClient CreateFriday(PlayerStore store, string route, int rank, int day, int favor,
+            Action<StoreClient, string, int, int> purchase, Action<string> reportPhase)
+        {
+            var visitor = new LunVisitor(store, route, rank, (c, line) => purchase(c,line,day,rank));
+            visitor.reportPhase = reportPhase;
+            visitor.Trace($"arrival day={day} favor={favor}");
+            return visitor.client;
+        }
 
         private LunVisitor(PlayerStore store, string route, int rank, Action<StoreClient, string> purchase)
         {
@@ -91,11 +98,11 @@ namespace PlotExpansion
             StoreClientFactionSetup.InitSecurity(client);
             purchase(client, route);
             client.mainDialogue.SetText(client.displayName, route == LunLines.Grey ? "[灰线开场]" : "[白线开场]")
-                .SetEndAction(() => { if (Owns() && visit.Open()) Trace("buy"); });
+                .SetEndAction(() => { if (Owns() && visit.Open()) { Trace("buy"); reportPhase?.Invoke("buy"); } });
             client.acceptDealDialogue = Line("[成交]");
             client.allDoneDialogue = Menu(1);
             client.onItemBought = (item, price) => { if (Owns()) Trace("bought=" + price + " budget=" + client.GetBudget()); };
-            client.OnDismiss = () => { retired = true; Trace("dismiss"); };
+            client.OnDismiss = () => { retired = true; Trace("dismiss"); reportPhase?.Invoke(null); };
             client.CompleteClientCreation(false);
             client.dismissable = true;
             client.CanReturn = client.CanReturnAsBuyer = false;
@@ -144,6 +151,7 @@ namespace PlotExpansion
             var menu = Line(number == 1 ? "[最近怎么样？]" : "[还有事吗？]");
             return menu.SetStartAction(() => {
                 if (!Owns() || !visit.ShowMenu(number)) return;
+                if (number == 1) reportPhase?.Invoke("nearness");
                 client.clientIntent = StoreClient.ClientIntent.DIALOGUE;
                 NegociationUIManager.Instance?.CloseUI();
                 if (visit.CanOfferHelp(rank)) AddBranch(menu, number, LunVisit.Step.Help);

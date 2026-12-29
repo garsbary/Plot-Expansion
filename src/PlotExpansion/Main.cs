@@ -5,10 +5,7 @@ namespace PlotExpansion
 {
     /// <summary>
     /// Plot Expansion 模组入口。
-    /// M1-C-1：F9 调试面板为 M1 版（状态 / 修改 / 存档 / 测试四类，接入状态服务）；先创建状态服务再注册面板；
-    /// 仅订阅 OnGameLoadedNormal / OnNewGameStarted 两个生命周期钩子；OnDisable 先 Shutdown、再退订、最后卸载面板；
-    /// 按审查修订 R5 持有默认关闭的 <see cref="TestModeGate"/>：仅内存、不持久化，每次 OnEnable 重新创建为未启用；
-    /// 强制重置由服务复核门禁，坏档注入委托独立复核门禁与唯一固定载荷；不订阅夜切钩子、不启用自动保存。
+    /// 调度器只随原版保存提交状态。测试模式默认关闭，不跨存档。
     /// </summary>
     public sealed class Main : IMod
     {
@@ -22,6 +19,7 @@ namespace PlotExpansion
         public ModLog Log { get; private set; }
 
         private DebugPanel debugPanel;
+        private LunScheduler scheduler;
         private ModHelperSaveBackend saveBackend;
         private LunStateService stateService;
         private TestModeGate testModeGate;
@@ -34,8 +32,8 @@ namespace PlotExpansion
             Manifest = manifest;
             Log = new ModLog(manifest);
 
-            Log.Log("Init：Plot Expansion v" + manifest.ModVersion + "（M2 访客交互）");
-            Log.Log("Init：测试伦仅从 F9 测试模式生成。模组自动保存关闭，测试模式默认关闭。");
+            Log.Log("Init：Plot Expansion v" + manifest.ModVersion + "（M3 日程与分线）");
+            Log.Log("Init：测试模式默认关闭，日程状态随游戏保存。");
         }
 
         /// <summary>启用模组：先创建状态服务，再创建并注册 F9 调试面板（失败则其内部不注册任何按钮），最后订阅两个生命周期钩子。</summary>
@@ -47,11 +45,12 @@ namespace PlotExpansion
 
             if (debugPanel == null)
             {
-                debugPanel = new DebugPanel(ModId, Log, stateService, TryWriteRawForTest, LunVisitor.SpawnTest, LunVisitor.PlaceTestFood);
+                scheduler = new LunScheduler(stateService);
+                debugPanel = new DebugPanel(ModId, Log, stateService, TryWriteRawForTest, LunVisitor.SpawnTest, LunVisitor.PlaceTestFood, scheduler.Jump);
                 bool panelRegistered = debugPanel.Register();
                 if (panelRegistered)
                 {
-                    Log.Log("OnEnable：F9 调试面板已注册（Special → Plot Expansion · M2）。");
+                    Log.Log("OnEnable：F9 调试面板已注册（Special → Plot Expansion · M3）。");
                 }
                 else
                 {
@@ -130,12 +129,13 @@ namespace PlotExpansion
 
             ModHook.OnGameLoadedNormal += HandleGameLoadedNormal;
             ModHook.OnNewGameStarted += HandleNewGameStarted;
+            scheduler.Start();
 #if M1C_NIGHTLY_PROBE
             ModHook.OnHandlingNightlyServicesLate += HandleNightlyServicesLateProbe;
             Log.Log("[M1C-PROBE] 已订阅夜间只读探查。模组自动保存关闭。");
 #endif
             hooksSubscribed = true;
-            Log.Log("OnEnable：已订阅生命周期钩子 OnGameLoadedNormal / OnNewGameStarted。模组自动保存关闭。");
+            Log.Log("OnEnable：已订阅 OnGameLoadedNormal / OnNewGameStarted 与 M3 调度钩子。");
         }
 
         private void UnsubscribeLifecycleHooks()
@@ -159,6 +159,7 @@ namespace PlotExpansion
 
             try
             {
+                scheduler.Stop();
                 ModHook.OnGameLoadedNormal -= HandleGameLoadedNormal;
             }
             catch (Exception ex)
@@ -210,6 +211,7 @@ namespace PlotExpansion
                 if (stateService != null)
                 {
                     stateService.OnGameLoadedNormal();
+                    scheduler.ResetSession(true);
                 }
             }
             catch (Exception ex)
@@ -226,6 +228,7 @@ namespace PlotExpansion
                 if (stateService != null)
                 {
                     stateService.OnNewGameStarted(arg);
+                    scheduler.ResetSession(false);
                 }
             }
             catch (Exception ex)

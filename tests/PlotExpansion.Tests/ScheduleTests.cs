@@ -23,7 +23,8 @@ namespace PlotExpansion.Tests
                     Check(key + d + " 日程", id, LunSchedule.Due(s,d));
                     if (id != null)
                     {
-                        s.LastVisitDay = d;
+                        LunSchedule.Queued(s,d);
+                        Check(key + d + " 周五记录", d < 26 ? 0 : d,s.LastVisitDay);
                         Check(key + d + " 去重", null, LunSchedule.Due(s,d));
                         if (d < 26 && (mask & (d == 12 ? 1 : d == 16 ? 2 : 4)) != 0)
                         {
@@ -33,7 +34,7 @@ namespace PlotExpansion.Tests
                         Check(key + d + " 序列化", true, LunStateCodec.TrySerialize(s,out string json,out _));
                         Check(key + d + " 读回", true, LunStateCodec.TryDeserialize(json,out s,out _));
                         Check(key + d + " 不再生成", null, LunSchedule.Due(s,d));
-                        if (s.Favor == favor && d < 26 && (s.EarlyTradeMask & (d == 12 ? 1 : d == 16 ? 2 : 4)) != 0)
+                        if (d < 26 && (mask & (d == 12 ? 1 : d == 16 ? 2 : 4)) != 0)
                             Check(key + d + " 回调", false, LunSchedule.Trade(s,d));
                         Check(key + d + " 好感", favor, s.Favor);
                     }
@@ -46,12 +47,24 @@ namespace PlotExpansion.Tests
                     if (d == 26)
                     {
                         Check(key + "首访", 0,s.Rank);
+                        Check(key + "首访好感快照", favor,s.Visit.FavorAtArrival);
+                        Check(key + "首访成瘾快照", level == 0 ? 0 : level == 1 ? 1 : 3,s.Visit.TierAtArrival);
+                        Check(key + "首访级别快照", 0,s.Visit.RankAtArrival);
                         Check(key + "路线", level == 0 ? "white" : "grey",s.Line);
                         Check(key + "迁移", System.Math.Min(level,12),s.Addiction);
                         Check(key + "成交记录", mask,s.EarlyTradeMask);
                     }
                 }
             }
+            Check("M3 拒绝非事件日", false,LunStateCodec.TryDeserialize("{\"lastEarlyDay\":19}",out _,out _));
+            var old = new LunState { Rank = 2 };
+            Check("M3 旧档补定线", true,LunSchedule.Split(old,26,false,-9));
+            LunSchedule.Queued(old,26);
+            Check("M3 D26 固定 0", 0,old.Visit.RankAtArrival);
+            LunSchedule.Queued(old,33);
+            Check("M3 D33 取实际等级", 2,old.Visit.RankAtArrival);
+            old.LunDead = true;
+            Check("M3 终局", null,LunSchedule.Due(old,40));
         }
     }
 }

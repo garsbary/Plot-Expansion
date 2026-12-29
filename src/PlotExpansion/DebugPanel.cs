@@ -22,7 +22,7 @@ namespace PlotExpansion
     internal sealed class DebugPanel
     {
         private const string PanelId = "m1";
-        private const string PanelTitle = "Plot Expansion · M2";
+        private const string PanelTitle = "Plot Expansion · M3";
         private const string CategoryState = "状态";
         private const string CategoryEdit = "修改";
         private const string CategorySave = "存档";
@@ -42,7 +42,7 @@ namespace PlotExpansion
         private readonly Action<bool, string> spawnLun;
         private readonly Action placeFood;
         internal DebugPanel(string modId, ModLog log, LunStateService service, RawTestWriter rawWriter,
-            Action<bool, string> spawnLun = null, Action placeFood = null)
+            Action<bool, string> spawnLun = null, Action placeFood = null, Action<int> jump = null)
         {
             this.modId = modId;
             this.log = log;
@@ -50,6 +50,7 @@ namespace PlotExpansion
             this.rawWriter = rawWriter;
             this.spawnLun = spawnLun;
             this.placeFood = placeFood;
+            this.jump = jump;
         }
 
         /// <summary>
@@ -97,6 +98,12 @@ namespace PlotExpansion
             ModHelper.AddDebugFunction(modId, CategoryTest, "旧会话令牌写入测试（预期被拒绝）", Wrap("旧会话令牌写入测试（预期被拒绝）", LegacyTokenWriteTest));
             ModHelper.AddDebugFunction(modId, CategoryTest, ButtonEnableTestMode, Wrap(ButtonEnableTestMode, EnableTestMode), tall: true);
             ModHelper.AddDebugFunction(modId, CategoryTest, ButtonDisableTestMode, Wrap(ButtonDisableTestMode, DisableTestMode));
+#if M3_REPLAY
+            if (jump != null) AddVisitor("仅新测试档 D1 模拟前三次成交并跳 D26", () => jump(-1));
+#endif
+            if (jump != null)
+                foreach (int day in new[]{12,16,19,20,23,24,26,33})
+                    AddVisitor("测试档早晨跳至 D" + day + "（跳过中间日程，伦优先）", () => jump(day));
             if (spawnLun != null)
             {
                 AddVisitor("生成测试伦（三选项）", () => spawnLun(true, LunLines.White));
@@ -135,6 +142,7 @@ namespace PlotExpansion
             }));
         }
 
+        private readonly Action<int> jump;
         private Action Wrap(string buttonName, Action body)
         {
             return () =>

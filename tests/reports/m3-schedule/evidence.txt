@@ -1,0 +1,115 @@
+--- a ---
+[M3] day=26 debug jump only, skipped days not simulated
+[M3] day=26 split=white native=0 favor=0
+[M2] f=8535 slot=16 menu=0 created route=white rank=0
+[M2] f=8535 slot=16 menu=0 arrival day=26 favor=0
+[M3] day=26 debug priority
+[M3] day=26 queued=plotlun_fri line=white favor=0 native=0 count=2
+[M2] f=10377 slot=16 menu=0 buy
+[M2] f=12718 slot=16 menu=0 bell Buy
+[M2] f=12718 slot=16 menu=1 shown help=False handoff=True
+[M2] f=13719 slot=16 menu=1 exit
+[M2] f=14015 slot=16 menu=1 dismiss
+[M3] day=27 staged for native save
+Curl error 42: Callback aborted
+--- b ---
+[M3] day=27 loaded line=white favor=0 last=26 mask=0
+[M3] day=11 fixture before=officerLunVisit
+[M3] day=11 fixture after=officerLunVisit
+[M3] day=12 fixture before=officerLunShot
+[M3] day=12 queued=officerLunShot line= favor=0 native=0 count=1
+[M3] day=12 fixture after=officerLunShot
+[M3] day=12 trade=officerLunShot credited=True native=1
+[M3] day=13 fixture before=lunCriminel
+[M3] day=13 no visit
+[M3] day=13 no visit
+[M3] day=13 fixture after=lunCriminel
+[M3] day=16 fixture before=officerLunBackOnDuty
+[M3] day=16 queued=officerLunBackOnDuty line= favor=10 native=1 count=1
+[M3] day=16 fixture after=officerLunBackOnDuty
+[M3] day=16 trade=officerLunBackOnDuty credited=True native=3
+[M3] day=19 fixture before=
+[M3] day=19 no visit
+[M3] day=19 no visit
+[M3] day=19 fixture after=
+[M3] day=20 fixture before=officerLunSurplus
+[M3] day=20 suppressed=officerLunSurplus
+[M3] day=20 no visit
+[M3] day=20 no visit
+[M3] day=20 fixture after=
+[M3] day=23 fixture before=
+[M3] day=23 queued=plotlun_d23 line= favor=20 native=3 count=1
+[M3] day=23 no visit
+[M3] day=23 fixture after=plotlun_d23
+[M3] day=23 trade=plotlun_d23 credited=True native=4
+[M3] day=23 split=grey native=4 favor=30
+[M3] day=24 fixture before=officerLunInspection
+[M3] day=24 suppressed=officerLunInspection
+[M3] day=24 no visit
+[M3] day=24 no visit
+[M3] day=24 fixture after=
+[M3] day=26 debug jump only, skipped days not simulated
+[M2] f=12080 slot=17 menu=0 created route=grey rank=0
+[M2] f=12080 slot=17 menu=0 arrival day=26 favor=30
+[M3] day=26 debug priority
+[M3] day=26 queued=plotlun_fri line=grey favor=30 native=4 count=2
+[M2] f=13846 slot=17 menu=0 buy
+[M2] f=14147 slot=17 menu=0 bell Buy
+[M2] f=14147 slot=17 menu=1 shown help=False handoff=True
+[M2] f=14995 slot=17 menu=1 exit
+[M2] f=15292 slot=17 menu=1 dismiss
+Curl error 42: Callback aborted
+--- c ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0
+[M3] day=23 debug jump only, skipped days not simulated
+[M3] day=23 debug priority
+[M3] day=23 queued=plotlun_d23 line= favor=0 native=0 count=2
+[M3] day=23 fixture placed pink_injector
+[M3] day=23 trade=plotlun_d23 credited=True native=1
+[M3] day=23 split=grey native=1 favor=10
+[M3] day=24 staged for native save
+[M3] day=24 suppressed=officerLunInspection
+[M3] day=24 no visit
+Curl error 42: Callback aborted
+--- d ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0
+[M3] day=12 debug jump only, skipped days not simulated
+[M3] day=12 debug priority
+[M3] day=12 queued=officerLunShot line= favor=0 native=0 count=5
+[M3] day=12 fixture placed pink_injector
+[M3] day=12 trade=officerLunShot credited=True native=1
+[M3] day=1 loaded line= favor=0 last=0 mask=0
+[M3] day=16 debug jump only, skipped days not simulated
+[M3] day=16 debug priority
+[M3] day=16 queued=officerLunBackOnDuty line= favor=0 native=0 count=2
+[M3] day=16 fixture placed pink_injector
+[M3] day=16 trade=officerLunBackOnDuty credited=True native=2
+Curl error 42: Callback aborted
+--- e ---
+[M3] day=24 loaded line=grey favor=10 last=23 mask=4
+[M3] day=26 debug jump only, skipped days not simulated
+[M2] f=9015 slot=17 menu=0 created route=grey rank=0
+[M2] f=9015 slot=17 menu=0 arrival day=26 favor=10
+[M3] day=26 queued=plotlun_fri line=grey favor=10 native=1 count=2
+[M2] f=26405 slot=17 menu=0 buy
+[M3] day=26 friday=buy
+[M2] f=26570 slot=17 menu=0 bell Buy
+[M3] day=26 friday=nearness
+[M2] f=26570 slot=17 menu=1 shown help=False handoff=True
+[M2] f=27225 slot=17 menu=1 exit
+[M2] f=27522 slot=17 menu=1 dismiss
+[M3] day=26 friday=cleared
+[M3] day=27 loaded line=white favor=0 last=26 mask=0
+[M3] day=33 debug jump only, skipped days not simulated
+[M2] f=35656 slot=16 menu=0 created route=white rank=0
+[M2] f=35656 slot=16 menu=0 arrival day=33 favor=0
+[M3] day=33 debug priority
+[M3] day=33 queued=plotlun_fri line=white favor=0 native=0 count=2
+[M2] f=3432671 slot=16 menu=0 buy
+[M3] day=33 friday=buy
+[M2] f=3433151 slot=16 menu=0 bell Buy
+[M3] day=33 friday=nearness
+[M2] f=3433151 slot=16 menu=1 shown help=False handoff=True
+[M2] f=3434190 slot=16 menu=1 exit
+[M2] f=3434486 slot=16 menu=1 dismiss
+[M3] day=33 friday=cleared

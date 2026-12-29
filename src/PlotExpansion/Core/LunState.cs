@@ -71,7 +71,10 @@ namespace PlotExpansion.Core
         [JsonProperty("earlyTradeMask")]
         public int EarlyTradeMask { get; set; }
 
-        /// <summary>最近已排入队列的前期交易或周五定访日。0 表示尚未调度。</summary>
+        [JsonProperty("lastEarlyDay")]
+        public int LastEarlyDay { get; set; }
+
+        /// <summary>最近已调度的周五定访日。0 表示尚未定访。</summary>
         [JsonProperty("lastVisitDay")]
         public int LastVisitDay { get; set; }
 

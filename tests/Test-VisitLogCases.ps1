@@ -64,6 +64,12 @@ Verify '三次交互回放' ($m2 -replace 'slot=17','slot=20') 0 '三次来访' 
 Verify '重复离场' ($m2 + $m2[-1]) 1 '重复 dismiss' 'm2b'
 Verify '首访误开求助' ($m2 -replace 'menu=1 shown help=False','menu=1 shown help=True') 1 '0 级开放' 'm2b'
 Verify '缺少成交' ($m2 -notmatch 'bought=') 2 '回放不完整' 'm2b'
+$p0 = Get-Content "$PSScriptRoot/reports/s09-s08/purchase.txt"
+Verify '四日售卖拦截' $p0 0 'D23 同帧'
+Verify '预算漂移' ($p0 -replace 'can=False budget=100','can=False budget=99') 1 '失败.*D12'
+Verify '违规成交' ($p0 -replace 'bought=0','bought=1') 1 '失败.*D11'
+Verify '缺重摆证据' ($p0 -notmatch 'attempt=1') 2 '证据不全'
+Verify '对照客改变' ($p0 -replace 'unchanged=True','unchanged=False') 1 '失败.*D16'
 "日志回归通过 $cases 项"
 if ($WithCore) {
     & dotnet run --project (Join-Path $PSScriptRoot 'PlotExpansion.Tests') -c Release

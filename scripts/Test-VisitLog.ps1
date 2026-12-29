@@ -15,6 +15,38 @@ function Report($status, $what) {
     "[$status] $what"
 }
 
+function Test-PurchaseProbe($lines, $label) {
+    foreach ($day in 11,12,16,23) {
+        $rows = @($lines -cmatch "^\[P0\] D$day ")
+        $before = @($rows -cmatch ' before budget=')
+        $tries = @($rows -cmatch ' attempt=')
+        $intent = if ($day -eq 12) { ' refusal-start=True ' } else { ' inspection-intent-only ' }
+        if ($rows -match 'guard failed|placement failed|medical blocked' -or
+            $tries -cmatch 'bought=[1-9]|remains=False|can=True|buys=True|refused=False|unchanged=False' -or
+            @($rows -cmatch $intent).Count -gt 1) {
+            Report 失败 "$label D$day 购买或隔离异常"
+            continue
+        }
+        if ($before.Count -ne 1 -or $tries.Count -ne 2 -or @($rows -cmatch $intent).Count -ne 1 -or
+            @($rows -cmatch ' withdrawn=True ').Count -ne 2 -or @($rows -cmatch ' done=').Count -ne 1 -or
+            $before[0] -cnotmatch ' before budget=(\d+) med=True narc=True (cash=\d+ native=-?\d+ favor=\d+ mask=\d+ early=\d+ last=\d+ line=\S* inspection=\S+)$') {
+            Report 无法判定 "$label D$day 购买探针证据不全"
+            continue
+        }
+        $budget,$state = $Matches[1],$Matches[2]
+        $result = '通过'
+        for ($i=0;$i -lt 2;$i++) {
+            if ($tries[$i] -cnotmatch " attempt=$i hits=$($i+1) sameFrame=True refused=True buys=False can=False budget=(\d+) bought=0 remains=True other=\S+ unchanged=True (cash=.+)$") {
+                $result = '无法判定'
+            } elseif ($Matches[1] -cne $budget -or $Matches[2] -cne $state) {
+                $result = '失败'
+                break
+            }
+        }
+        Report $result "$label D$day 同帧两次拒售及状态比对"
+    }
+}
+
 function Test-M2Replay($lines, $label) {
     # Compare only the fixed three-visit smoke test, never infer UI or settlement.
     $pattern = '^\[M2\] f=(\d+) slot=(\d+) (menu=\d+ .+)$'
@@ -226,18 +258,20 @@ function Test-Session([string[]]$lines,$name,$offset) {
         return
     }
     if (!$VisitsOnly) {
-        $missing = foreach ($token in '^\[Plot Expansion\]: Init：Plot Expansion v','^\[Plot Expansion\]: OnEnable：加载成功','^\[Plot Expansion\]: OnEnable：状态服务已创建','^\[Plot Expansion\]: OnEnable：已订阅生命周期','^\[ModLoader\]\s+Initialized: Plot Expansion v') {
+        $missing = foreach ($token in '^\[Plot Expansion\]: Init：Plot Expansion v','^\[Plot Expansion\]: OnEnable：加载成功','^\[Plot Expansion\]: OnEnable：状态服务已创建','^\[Plot Expansion\]: OnEnable：已订阅(?:生命周期|\s*OnGameLoadedNormal / OnNewGameStarted 与 M3 调度钩子)','^\[ModLoader\]\s+Initialized: Plot Expansion v') {
             $hits = @($lines -match $token).Count
             if ($hits -ne 1) { "$token ($hits)" }
         }
         if ($missing) { Report 无法判定 "$label 加载初始化缺失或重复 $($missing -join '，')" }
         else { Report 通过 "$label 加载与初始化标记齐全" }
+        if ($lines -cmatch '^\[P0\] D11 target=') { Test-PurchaseProbe $lines $label; return }
         if ($M2Replay) { Test-M2Replay $lines $label; return }
         $routes = @{ '预算耗尽'='buy bought=\d+ done=True '; '购买按铃'='buy bought=\d+ done=False '; '普通顾客'='normal bound ' }
         foreach ($route in $routes.Keys) {
             if (!($lines -match ('^\[S01\] f=\d+ n=\d+ ' + $routes[$route]))) { Report 无法判定 "$label 缺场景 $route" }
         }
     }
+    if ($lines -cmatch '^\[P0\] D11 target=') { Test-PurchaseProbe $lines $label; return }
     if ($M2Replay) { Test-M2Replay $lines $label; return }
     foreach ($id in $visits.Keys) { Test-Visit $visits[$id] "$label n=$id" }
     if (!$visits.Count) { Report 无法判定 "$label 无来访证据" }

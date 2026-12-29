@@ -1,0 +1,44 @@
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0
+[P0] D11 target=officerLunVisit present=True next=True cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D11 before budget=50 med=True narc=True cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D11 inspection-intent-only cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D11 attempt=0 hits=1 sameFrame=True refused=True buys=False can=False budget=50 bought=0 remains=True other=nurseMinor2 unchanged=True cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D11 withdrawn=True cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D11 attempt=1 hits=2 sameFrame=True refused=True buys=False can=False budget=50 bought=0 remains=True other=nurseMinor2 unchanged=True cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D11 withdrawn=True cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D11 done=officerLunVisit cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[M3] day=12 queued=officerLunShot line= favor=0 native=0 count=5
+[P0] D12 target=officerLunShot present=True next=True cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 before budget=100 med=True narc=True cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 refusal-start=True cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 attempt=0 hits=1 sameFrame=True refused=True buys=False can=False budget=100 bought=0 remains=True other=nurseMinor2 unchanged=True cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 withdrawn=True cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 attempt=1 hits=2 sameFrame=True refused=True buys=False can=False budget=100 bought=0 remains=True other=nurseMinor2 unchanged=True cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 withdrawn=True cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[M3] day=12 trade=officerLunShot credited=True native=0
+[P0] D12 sold=caffeine_pill bought=1 budget=88 spoken=True medical=True cash=562 native=0 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[P0] D12 sold=bandage_item bought=2 budget=79 spoken=True medical=True cash=571 native=0 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[P0] D12 done=officerLunShot cash=571 native=0 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[M3] day=16 queued=officerLunBackOnDuty line= favor=10 native=0 count=5
+[P0] D16 target=officerLunBackOnDuty present=True next=True cash=571 native=0 favor=10 mask=1 early=16 last=0 line= inspection=False/6/0
+[P0] D16 before budget=94 med=True narc=True cash=571 native=0 favor=10 mask=1 early=16 last=0 line= inspection=False/6/0
+[P0] D16 inspection-intent-only cash=571 native=0 favor=10 mask=1 early=16 last=0 line= inspection=False/6/0
+[P0] D16 attempt=0 hits=1 sameFrame=True refused=True buys=False can=False budget=94 bought=0 remains=True other=nurseMinor2 unchanged=True cash=571 native=0 favor=10 mask=1 early=16 last=0 line= inspection=False/6/0
+[P0] D16 withdrawn=True cash=571 native=0 favor=10 mask=1 early=16 last=0 line= inspection=False/6/0
+[P0] D16 attempt=1 hits=2 sameFrame=True refused=True buys=False can=False budget=94 bought=0 remains=True other=nurseMinor2 unchanged=True cash=571 native=0 favor=10 mask=1 early=16 last=0 line= inspection=False/6/0
+[P0] D16 withdrawn=True cash=571 native=0 favor=10 mask=1 early=16 last=0 line= inspection=False/6/0
+[P0] D16 done=officerLunBackOnDuty cash=571 native=0 favor=10 mask=1 early=16 last=0 line= inspection=False/6/0
+[M3] day=23 queued=plotlun_d23 line= favor=10 native=0 count=5
+[P0] D23 target=plotlun_d23 present=True next=True cash=571 native=0 favor=10 mask=1 early=23 last=0 line= inspection=False/6/0
+[P0] D23 before budget=100 med=True narc=True cash=571 native=0 favor=10 mask=1 early=23 last=0 line= inspection=False/6/0
+[P0] D23 inspection-intent-only cash=571 native=0 favor=10 mask=1 early=23 last=0 line= inspection=False/6/0
+[P0] D23 attempt=0 hits=1 sameFrame=True refused=True buys=False can=False budget=100 bought=0 remains=True other=nurseMinor2 unchanged=True cash=571 native=0 favor=10 mask=1 early=23 last=0 line= inspection=False/6/0
+[P0] D23 withdrawn=True cash=571 native=0 favor=10 mask=1 early=23 last=0 line= inspection=False/6/0
+[P0] D23 attempt=1 hits=2 sameFrame=True refused=True buys=False can=False budget=100 bought=0 remains=True other=nurseMinor2 unchanged=True cash=571 native=0 favor=10 mask=1 early=23 last=0 line= inspection=False/6/0
+[P0] D23 withdrawn=True cash=571 native=0 favor=10 mask=1 early=23 last=0 line= inspection=False/6/0
+[M3] day=23 split=white native=0 favor=10
+[P0] D23 done=plotlun_d23 cash=571 native=0 favor=10 mask=1 early=23 last=0 line=white inspection=False/6/0
+[M2] f=13071 slot=16 menu=0 created route=white rank=0
+[M2] f=13071 slot=16 menu=0 arrival day=26 favor=10
+[M3] day=26 queued=plotlun_fri line=white favor=10 native=0 count=5
+[P0] D26 white-queue cash=571 native=0 favor=10 mask=1 early=23 last=26 line=white inspection=False/6/0

@@ -1,6 +1,6 @@
 # 全局变量与数值说明
 
-> D-64–77 所需的跨日、首次、自然周和来访状态见[存档契约](../specs/len-interaction-review.md#存档契约)。字段名待编码核定。
+> D-64–77 所需的跨日、首次、自然周和来访状态见[存档契约](../specs/len-interaction-review.md#存档契约)。M3 09fc704 已有 d12RefusalSpoken、d12MedicalSold，勿重复增字段。D-78 初次定线不留 thanksPending。D-79 仅保留可归因于举报的成功事实，D-81 按实际否认、完成介绍去重。O-15/16 未生效，不预增待定路线字段。
 
 > **2026-12-25 更新**：成瘾度每个自然周累计增加上限 +2（D-61，原三源合计最多 +3 撤回）；购买物品分类、化学成品检测、欣快度/成瘾度、毒性死亡阈值、移除掺药水；游戏实际物品 identifier 为裸 ID（`pink_injector` 等），旧写法 `item_xxx` 只是本地化键前缀，详见 `../specs/len-v0.1-implementation-spec.md` §4.1。
 > 这份文档回答“某个数是什么、范围多少、怎么变、什么时候结算”。规则背景见 [`../character/len.md`](../character/len.md) 与 [`../character/butcher.md`](../character/butcher.md)。

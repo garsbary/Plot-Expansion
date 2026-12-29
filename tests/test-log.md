@@ -1,6 +1,16 @@
 # 游戏内验证记录
 
-[伦警官新增交互验收矩阵](../docs/specs/len-interaction-review.md#编码顺序与验收矩阵) 记录 D-64–77 的待测范围。原有通过项不自动覆盖新行为。
+[伦警官新增交互验收矩阵](../docs/specs/len-interaction-review.md#编码顺序与验收矩阵) 记录 D-64–82 的验收范围。原有通过项不自动覆盖新行为。
+
+### 2026-12-30 分支实机证据索引
+
+以下为分支报告复核，未新增实机执行。旧批次结果限于各自构建。
+
+| 路径 | 状态 | 实机边界 |
+|---|---|---|
+| [M3 补测](https://github.com/garsbary/Plot-Expansion/blob/09fc704728a6af67d5c2f2e6e90a9fed7ff5a563/tests/reports/m3-schedule/final.md) | 验证中 | D12 跳日柜台交易、按铃，工厂 D16 和 D23 定灰，默认构建跨进程 D27 读回 mask=2、early=23、last=26。未证明后增医疗和周字段或自然周 |
+| [S-09-A](https://github.com/garsbary/Plot-Expansion/blob/ca55deaada95e9cf0130bda48791650187ce226f/tests/reports/s09-s08/purchase.md) | 通过 | 仅限隔离探针。首轮中断原版盘查出现空引用，修后四日八次拒售、D12 两件实售只加一次好感。未覆盖实际议价竞争和普通客完整实售 |
+| [S-08-B](https://github.com/garsbary/Plot-Expansion/blob/ca55deaada95e9cf0130bda48791650187ce226f/tests/reports/s09-s08/inspection.md) | 通过 | 仅限无处罚同客模拟。初版结算漏调，改节点后 D26 查无、D33 查获各结算一次。未证明真实扫描、罚款、逮捕或购买出口 |
 
 > 当前开发进度见[项目状态](../PROJECT-STATUS.md)。
 

@@ -1,0 +1,48 @@
+namespace PlotExpansion.Core
+{
+    internal static class LunSchedule
+    {
+        internal const string Shot = "officerLunShot";
+        internal const string Duty = "officerLunBackOnDuty";
+        internal const string Medical = "plotlun_d23";
+        internal const string Friday = "plotlun_fri";
+
+        internal static bool Suppress(int day, string id) => day >= 19 &&
+            (id == "officerLunSurplus" || id == "officerLunInspection");
+
+        private static int Bit(int day) => day == 12 ? 1 : day == 16 ? 2 : day == 23 ? 4 : 0;
+
+        internal static string Due(LunState state, int day)
+        {
+            if (state.LunDead || state.DeathPending || day <= state.LastVisitDay) return null;
+            if (state.Phase == LunPhases.Pre)
+            {
+                if ((state.EarlyTradeMask & Bit(day)) != 0) return null;
+                return day == 12 ? Shot : day == 16 ? Duty : day == 23 ? Medical : null;
+            }
+            if (state.Phase != LunPhases.Post || day < 26 || (day - 26) % 7 != 0 ||
+                (state.Line != LunLines.White && state.Line != LunLines.Grey)) return null;
+            return Friday;
+        }
+
+        internal static bool Trade(LunState state, int day)
+        {
+            int bit = Bit(day);
+            if (bit == 0 || state.LastVisitDay != day || state.Phase != LunPhases.Pre ||
+                (state.EarlyTradeMask & bit) != 0) return false;
+            state.EarlyTradeMask |= bit;
+            state.Favor = LunRules.ApplyFavorDelta(state.Favor, 10);
+            return true;
+        }
+
+        // D23 closing boundary, or catch up when loading a later day.
+        internal static bool Split(LunState state, int day, bool closing, int nativeAddiction)
+        {
+            if (state.Phase != LunPhases.Pre || day < 23 || (day == 23 && !closing)) return false;
+            state.Addiction = System.Math.Min(12, System.Math.Max(0, nativeAddiction));
+            state.Line = state.Addiction > 0 ? LunLines.Grey : LunLines.White;
+            state.Phase = LunPhases.Post;
+            return true;
+        }
+    }
+}

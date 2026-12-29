@@ -67,7 +67,11 @@ namespace PlotExpansion.Core
         [JsonProperty("pendingReport")]
         public PendingReport PendingReport { get; set; }
 
-        /// <summary>上次周五定访日；0 = 还没有定访。</summary>
+        /// <summary>D12、D16、D23 已成交位，最低位对应 D12。</summary>
+        [JsonProperty("earlyTradeMask")]
+        public int EarlyTradeMask { get; set; }
+
+        /// <summary>最近已排入队列的前期交易或周五定访日。0 表示尚未调度。</summary>
         [JsonProperty("lastVisitDay")]
         public int LastVisitDay { get; set; }
 

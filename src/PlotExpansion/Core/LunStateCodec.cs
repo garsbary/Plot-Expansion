@@ -42,7 +42,7 @@ namespace PlotExpansion.Core
         private static readonly HashSet<string> TopLevelFields = new HashSet<string>(StringComparer.Ordinal)
         {
             "schema", "phase", "line", "favor", "addiction", "exposure", "frozenUntilDay",
-            "lastExposureTickDay", "rank", "opps", "pendingReport", "lastVisitDay", "visit",
+            "lastExposureTickDay", "rank", "opps", "pendingReport", "earlyTradeMask", "lastVisitDay", "visit",
             "pendingAddictionDelta", "pendingAddictionReduction", "thanksPending",
             "lowPotencyFeedbackPending", "inspectionReplaceArmed", "evidenceRemoveDay",
             "stashDeliveries", "contrabandTotal", "inspection", "routineReview", "reviewFlags",
@@ -352,6 +352,11 @@ namespace PlotExpansion.Core
                 s.PendingReport = report;
             }
 
+            if (TryGetProperty(root, "earlyTradeMask", out t))
+            {
+                if (!TryInt(t, "earlyTradeMask", 0, 7, out int bits, out error)) return false;
+                s.EarlyTradeMask = bits;
+            }
             if (TryGetProperty(root, "lastVisitDay", out t))
             {
                 if (!TryInt(t, "lastVisitDay", 0, int.MaxValue, out int v, out error))

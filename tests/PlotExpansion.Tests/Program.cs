@@ -23,8 +23,9 @@ namespace PlotExpansion.Tests
         private const string SanapusId = "item_black_injector";
         private const string LiquidNomoreId = "liquid_nomore";
 
-        private static int Main()
+        private static int Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "--read-week") return ReadWeek();
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
@@ -71,6 +72,7 @@ namespace PlotExpansion.Tests
             TestPanelSessionTransition();
             TestLunVisit();
             TestSchedule();
+            TestWeekly();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -414,7 +416,7 @@ namespace PlotExpansion.Tests
             Check("灰线：结算前 addiction 仍 8（未直接改）", 8, grey.Addiction);
 
             LunRules.CommitPendingAddiction(grey);
-            Check("对话结束结算：8+3=11", 11, grey.Addiction);
+            Check("D-61 对话结束结算：8+2=10", 10, grey.Addiction);
             Check("对话结束结算：line 保持 grey", LunLines.Grey, grey.Line);
             Check("对话结束结算：pendingAddictionDelta 清空为 0", 0, grey.PendingAddictionDelta);
             Check("对话结束结算：pendingAddictionReduction 清空为 0", 0, grey.PendingAddictionReduction);
@@ -693,7 +695,7 @@ namespace PlotExpansion.Tests
             LunRules.CommitPendingAddiction(contrabandPlusOverreachWins);
             Check("上缴+越权 + 赛纳普斯：只结算 +2 → 10（减少不生效）", 10, contrabandPlusOverreachWins.Addiction);
 
-            // ── 三源全触发 + 全部减少：只结算 +3，封顶 12 ──
+            // 三源全触发，周增量封顶 2
             var allThreeWins = GreyPost(8, 0.0);
             allThreeWins.Visit = new VisitSnapshot();
             LunRules.TryAccrueAddiction(allThreeWins, AddictionSource.Purchase);
@@ -702,7 +704,7 @@ namespace PlotExpansion.Tests
             LunRules.TryAddAddictionReduction(allThreeWins, SanapusId, 0.0);
             LunRules.TryAddAddictionReduction(allThreeWins, PinkId, 45.0);
             LunRules.CommitPendingAddiction(allThreeWins);
-            Check("三源全触发 + 全部减少：只结算 +3 → 11（减少不生效）", 11, allThreeWins.Addiction);
+            Check("三源全触发 + 全部减少：只结算 +2 → 10（减少不生效）", 10, allThreeWins.Addiction);
             Check("三源全触发：pendingReduction 清空为 0", 0, allThreeWins.PendingAddictionReduction);
 
             var allThreeCap = GreyPost(11, 0.0);
@@ -713,7 +715,7 @@ namespace PlotExpansion.Tests
             LunRules.TryAddAddictionReduction(allThreeCap, SanapusId, 0.0);
             LunRules.TryAddAddictionReduction(allThreeCap, PinkId, 45.0);
             LunRules.CommitPendingAddiction(allThreeCap);
-            Check("三源全触发 + 减少：11+3 夹到 12（不是被治疗药拉低）", 12, allThreeCap.Addiction);
+            Check("三源全触发 + 减少：11+2 夹到 12", 12, allThreeCap.Addiction);
             Check("三源封顶后：仍灰线", LunLines.Grey, allThreeCap.Line);
 
             var overreachCap = GreyPost(12, 0.0);
@@ -1020,7 +1022,7 @@ namespace PlotExpansion.Tests
 
         private const string AllTopLevelKeys =
             "schema,phase,line,favor,addiction,exposure,frozenUntilDay,lastExposureTickDay,rank,opps,pendingReport," +
-            "earlyTradeMask,lastEarlyDay,d12RefusalSpoken,d12MedicalSold,lastVisitDay,visit,pendingAddictionDelta,pendingAddictionReduction,thanksPending,lowPotencyFeedbackPending," +
+            "earlyTradeMask,lastEarlyDay,addictionWeek,weeklyAddictionGained,d12RefusalSpoken,d12MedicalSold,lastVisitDay,visit,pendingAddictionDelta,pendingAddictionReduction,thanksPending,lowPotencyFeedbackPending," +
             "inspectionReplaceArmed,evidenceRemoveDay,stashDeliveries,contrabandTotal,inspection,routineReview," +
             "reviewFlags,patrolOpp7,deathPending,lunDead";
 
@@ -1043,7 +1045,7 @@ namespace PlotExpansion.Tests
                 names.Add(p.Name);
             }
 
-            Check("A-01 顶层字段数量", 31, names.Count);
+            Check("A-01 顶层字段数量", 33, names.Count);
             Check("A-01 顶层字段名称与顺序（§5.1）", AllTopLevelKeys, string.Join(",", names));
 
             bool dok = LunStateCodec.TryDeserialize(defaultJson, out LunState parsedDefault, out string derr);
@@ -1128,7 +1130,7 @@ namespace PlotExpansion.Tests
             string fullAgain = LunStateCodec.TrySerialize(back, out string fullJson2, out _) ? fullJson2 : "<失败>";
             Check("A-02 全字段状态往返后再次序列化逐字符一致", fullJson, fullAgain);
 
-            CheckTypeJsonProperty(typeof(LunState), 31, AllTopLevelKeys);
+            CheckTypeJsonProperty(typeof(LunState), 33, AllTopLevelKeys);
             CheckTypeJsonProperty(typeof(Opportunity), 2, "state,day");
             CheckTypeJsonProperty(typeof(PendingReport), 2, "oppId,weekday");
             CheckTypeJsonProperty(typeof(VisitSnapshot), 13,

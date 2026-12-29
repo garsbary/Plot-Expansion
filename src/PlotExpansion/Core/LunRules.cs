@@ -38,7 +38,28 @@ namespace PlotExpansion.Core
         /// <summary>每次晋升完成的好感奖励（不受每周 +20 上限约束）。</summary>
         public const int AdvancementFavorGain = 20;
 
-        /// <summary>每次来访由三个正向来源累计的成瘾最多 +3（购买 / 交违禁品 / 越权各一次）。</summary>
+        public const int WeeklyAddictionCap = 2;
+
+        // D-75。调用方只传入已实际收取的上缴物品，逐件使用到店档位。
+        internal static bool KeepsHandoff(string line, int tier, string id) =>
+            line == LunLines.Grey && tier >= 1 && tier <= 3 &&
+            (id == "dream_dust" || (tier >= 2 && id == "fanta_pill"));
+
+        // D-58/59。仅针对实际私用的梦尘、芬太片，反馈与毒性独立，出口留待裁决。
+        private const int EffectiveEuphoria = 1000;
+        internal static (bool Effective, bool Weak, bool Toxic) ChemicalEffects(int euphoria, int toxicity) =>
+            (euphoria >= EffectiveEuphoria, euphoria >= 750 && euphoria < EffectiveEuphoria, toxicity >= 750);
+
+        // D-76。只在实际收取后调用，没收与成交共用购买来源。
+        internal static bool RecordChemicalPurchase(LunState state, string id, bool seized, int euphoria)
+        {
+            int tier = state.Visit?.TierAtArrival ?? 0;
+            if (tier < 1 || tier > 3 || euphoria < EffectiveEuphoria) return false;
+            if (seized ? id != "fanta_pill" || tier != 3 : id != "dream_dust") return false;
+            return TryAccrueAddiction(state, AddictionSource.Purchase);
+        }
+
+        /// <summary>待结算可记录三个来源，实际增量另受自然周限制。</summary>
         public const int MaxAddictionGainPerVisit = 3;
 
         /// <summary>赛纳普斯物品 ID（成瘾减少 −10，不受纯度参数影响）。</summary>
@@ -272,7 +293,7 @@ namespace PlotExpansion.Core
         /// <summary>
         /// 尝试记一次本次来访的正向成瘾来源（购买 / 交违禁品 / 越权）。
         /// 仅灰线、且存在当前到访快照时有效；三个来源各自独立、每个来源每次来访只成功一次（各 +1），
-        /// 三源合计最多 +3；购买与上缴绝不按物品数量或物品 ID 累加。
+        /// 三源最多记录三次，D-61 每周实际最多 +2。
         /// 成功时把 +1 累计到 `pendingAddictionDelta`（对话结束才并入 `addiction`）。
         /// 任一来访来源成功都会在 `CommitPendingAddiction` 触发「成瘾增加优先于减少」。
         /// </summary>
@@ -445,9 +466,20 @@ namespace PlotExpansion.Core
 
             if (string.Equals(state.Line, LunLines.Grey, StringComparison.Ordinal))
             {
-                long delta = hasIncrease ? gain : -reduction;
+                // D1 是周一。旧快照缺日期沿用已有周，过期回调不能刷新额度。
+                int day = visit?.Day ?? 0;
+                int week = day > 0 ? (day - 1) / 7 + 1 : Math.Max(1, state.AddictionWeek);
+                if (week < state.AddictionWeek) return;
+                if (week > state.AddictionWeek)
+                {
+                    state.AddictionWeek = week;
+                    state.WeeklyAddictionGained = 0;
+                }
+                int remaining = Math.Max(0, WeeklyAddictionCap - state.WeeklyAddictionGained);
+                long delta = hasIncrease ? Math.Min(gain, remaining) : -reduction;
                 long sum = (long)state.Addiction + delta;
                 int next = sum < AddictionMin ? AddictionMin : (sum > AddictionMax ? AddictionMax : (int)sum);
+                if (next > state.Addiction) state.WeeklyAddictionGained += next - state.Addiction;
                 if (next <= 0)
                 {
                     state.Addiction = 0;

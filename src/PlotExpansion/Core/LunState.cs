@@ -74,6 +74,12 @@ namespace PlotExpansion.Core
         [JsonProperty("lastEarlyDay")]
         public int LastEarlyDay { get; set; }
 
+        [JsonProperty("addictionWeek")]
+        public int AddictionWeek { get; set; }
+
+        [JsonProperty("weeklyAddictionGained")]
+        public int WeeklyAddictionGained { get; set; }
+
         [JsonProperty("d12RefusalSpoken")]
         public bool D12RefusalSpoken { get; set; }
 

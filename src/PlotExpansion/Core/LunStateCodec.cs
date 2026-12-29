@@ -43,6 +43,7 @@ namespace PlotExpansion.Core
         {
             "schema", "phase", "line", "favor", "addiction", "exposure", "frozenUntilDay",
             "lastExposureTickDay", "rank", "opps", "pendingReport", "earlyTradeMask", "lastEarlyDay",
+            "addictionWeek", "weeklyAddictionGained",
             "d12RefusalSpoken", "d12MedicalSold", "lastVisitDay", "visit",
             "pendingAddictionDelta", "pendingAddictionReduction", "thanksPending",
             "lowPotencyFeedbackPending", "inspectionReplaceArmed", "evidenceRemoveDay",
@@ -357,6 +358,17 @@ namespace PlotExpansion.Core
             {
                 if (!TryInt(t, "earlyTradeMask", 0, 7, out int bits, out error)) return false;
                 s.EarlyTradeMask = bits;
+            }
+            if (TryGetProperty(root, "addictionWeek", out t))
+            {
+                if (!TryInt(t, "addictionWeek", 0, (int.MaxValue - 1) / 7 + 1, out int week, out error)) return false;
+                s.AddictionWeek = week;
+            }
+            if (TryGetProperty(root, "weeklyAddictionGained", out t))
+            {
+                int limit = s.AddictionWeek == 0 ? 0 : LunRules.WeeklyAddictionCap;
+                if (!TryInt(t, "weeklyAddictionGained", 0, limit, out int gained, out error)) return false;
+                s.WeeklyAddictionGained = gained;
             }
             if (TryGetProperty(root, "lastEarlyDay", out t))
             {

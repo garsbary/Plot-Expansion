@@ -1,0 +1,126 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using PlotExpansion.Core;
+
+namespace PlotExpansion.Tests
+{
+    internal static partial class Program
+    {
+        private static int ReadWeek()
+        {
+            if (!LunStateCodec.TryDeserialize(Console.In.ReadToEnd(), out var s, out _) ||
+                s.AddictionWeek != 4 || s.WeeklyAddictionGained != 2 || s.Addiction != 11 ||
+                !s.D12MedicalSold || s.D12RefusalSpoken || s.EarlyTradeMask != 1 ||
+                s.LastEarlyDay != 23 || s.LastVisitDay != 26) return 1;
+            s.Visit = new VisitSnapshot { Day = 28, Kind = "fri" };
+            s.PendingAddictionReduction = 10;
+            if (!LunRules.TryAccrueAddiction(s, AddictionSource.Purchase)) return 2;
+            LunRules.CommitPendingAddiction(s);
+            return s.Addiction == 11 && s.PendingAddictionReduction == 0 ? 0 : 3;
+        }
+
+        private static void TestWeekly()
+        {
+            foreach (int value in new[] { 4, 5, 8, 9 })
+            {
+                int tier = LunRules.GetAddictionTier(LunLines.Grey, value);
+                Check("tier " + value, value == 4 ? 1 : value == 9 ? 3 : 2, tier);
+                foreach (string id in new[] { "dream_dust", "fanta_pill", "other" })
+                {
+                    Check("white public " + id, false, LunRules.KeepsHandoff(LunLines.White, tier, id));
+                    Check("grey " + value + id, id == "dream_dust" || (value >= 5 && id == "fanta_pill"),
+                        LunRules.KeepsHandoff(LunLines.Grey, tier, id));
+                }
+            }
+            foreach (int e in new[] { 749, 750, 999, 1000 })
+            foreach (int t in new[] { 749, 750 })
+                Check("actual " + e + "/" + t, (e == 1000, e == 750 || e == 999, t == 750),
+                    LunRules.ChemicalEffects(e, t));
+
+            var mixed = GreyPost(4, 0);
+            mixed.Visit = new VisitSnapshot { Day = 26, TierAtArrival = 1 };
+            int publicCount = 0;
+            foreach (string id in new[] { "fanta_pill", "dream_dust", "other", "dream_dust" })
+            {
+                if (LunRules.KeepsHandoff(mixed.Line, mixed.Visit.TierAtArrival, id))
+                    LunRules.TryAccrueAddiction(mixed, AddictionSource.Contraband);
+                else publicCount++;
+            }
+            Check("mixed public and private", (2, 1), (publicCount, mixed.PendingAddictionDelta));
+            Check("no tier one seizure", false, LunRules.RecordChemicalPurchase(mixed, "fanta_pill", true, 1000));
+            LunRules.CommitPendingAddiction(mixed);
+            mixed.Visit = new VisitSnapshot { Day = 27, TierAtArrival = 2 };
+            LunRules.TryAccrueAddiction(mixed, AddictionSource.Purchase);
+            LunRules.TryAccrueAddiction(mixed, AddictionSource.Overreach);
+            LunRules.CommitPendingAddiction(mixed);
+            Check("two visits share one cap", (6, 2), (mixed.Addiction, mixed.WeeklyAddictionGained));
+
+            foreach (bool forcedFirst in new[] { false, true })
+            {
+                var s = GreyPost(9, 0);
+                s.Visit = new VisitSnapshot { Day = 26, TierAtArrival = 3, Kind = "fri" };
+                bool Acquire(bool forced, int potency) =>
+                    LunRules.RecordChemicalPurchase(s, forced ? "fanta_pill" : "dream_dust", forced, potency);
+                Check("weak seized", false, Acquire(true, 999));
+                Check("first purchase source", true, Acquire(forcedFirst, 1000));
+                Check("shared purchase source", false, Acquire(!forcedFirst, 1000));
+                Check("handoff independent", true, LunRules.TryAccrueAddiction(s, AddictionSource.Contraband));
+                Check("overreach independent", true, LunRules.TryAccrueAddiction(s, AddictionSource.Overreach));
+                Check("pending", 3, s.PendingAddictionDelta);
+                LunRules.CommitPendingAddiction(s);
+                LunRules.CommitPendingAddiction(s);
+                Check("weekly cap", (11, 4, 2), (s.Addiction, s.AddictionWeek, s.WeeklyAddictionGained));
+                s.Visit = null;
+                s.EarlyTradeMask = 1;
+                s.D12MedicalSold = true;
+                s.LastEarlyDay = 23;
+                s.LastVisitDay = 26;
+                Check("week save", true, LunStateCodec.TrySerialize(s, out var json, out _));
+                if (forcedFirst)
+                {
+                    var start = new ProcessStartInfo(Environment.ProcessPath)
+                        { UseShellExecute = false, RedirectStandardInput = true };
+                    if (string.Equals(Path.GetFileNameWithoutExtension(start.FileName), "dotnet", StringComparison.OrdinalIgnoreCase))
+                        start.ArgumentList.Add(typeof(Program).Assembly.Location);
+                    start.ArgumentList.Add("--read-week");
+                    using var process = Process.Start(start);
+                    process.StandardInput.Write(json);
+                    process.StandardInput.Close();
+                    process.WaitForExit();
+                    Check("fresh process Sunday suppresses reduction", 0, process.ExitCode);
+                }
+                s.Visit = new VisitSnapshot { Day = 29 };
+                LunRules.TryAccrueAddiction(s, AddictionSource.Purchase);
+                LunRules.TryAccrueAddiction(s, AddictionSource.Contraband);
+                LunRules.CommitPendingAddiction(s);
+                Check("Monday counts actual gain", (12, 5, 1), (s.Addiction, s.AddictionWeek, s.WeeklyAddictionGained));
+                s.Visit = new VisitSnapshot { Day = 28 };
+                s.PendingAddictionReduction = 10;
+                LunRules.CommitPendingAddiction(s);
+                Check("stale day", (12, 5, 1), (s.Addiction, s.AddictionWeek, s.WeeklyAddictionGained));
+            }
+            Check("legacy", true, LunStateCodec.TryDeserialize("{}", out var old, out _));
+            Check("legacy budget", (0, 0), (old.AddictionWeek, old.WeeklyAddictionGained));
+            foreach (string json in new[] { "{\"addictionWeek\":true}", "{\"weeklyAddictionGained\":1}",
+                "{\"addictionWeek\":4,\"weeklyAddictionGained\":3}", "{\"weeklyAddictionGained\":\"0\"}" })
+                Check("reject " + json, false, LunStateCodec.TryDeserialize(json, out _, out _));
+
+            var guard = new SaveSessionGuard();
+            var a = GreyPost(5, 0);
+            a.AddictionWeek = 4;
+            a.WeeklyAddictionGained = 2;
+            var first = guard.BeginSession(a, "one", 1);
+            foreach (int slot in new[] { 2, 1 })
+            {
+                var fresh = GreyPost(5, 0);
+                guard.BeginSession(fresh, "new" + slot, slot);
+                Check("reject previous run " + slot, false, guard.IsCurrent(first, fresh, "new" + slot));
+                fresh.Visit = new VisitSnapshot { Day = 26 };
+                LunRules.TryAccrueAddiction(fresh, AddictionSource.Purchase);
+                LunRules.CommitPendingAddiction(fresh);
+                Check("isolated " + slot, (1, 2), (fresh.WeeklyAddictionGained, a.WeeklyAddictionGained));
+            }
+        }
+    }
+}

@@ -10,6 +10,13 @@
     模板见 local.props.example。
   -->
   <Import Project="local.props" Condition="Exists('local.props')" />
+  <PropertyGroup Condition="'$(P0Batch)' == 'true'">
+    <DefineConstants>$(DefineConstants);P0_BATCH</DefineConstants>
+    <SkipModInstall>true</SkipModInstall>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(P0Batch)' == 'true'">
+    <AssemblyMetadata Include="P0Test" Value="$(P0Test)" />
+  </ItemGroup>
 
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>

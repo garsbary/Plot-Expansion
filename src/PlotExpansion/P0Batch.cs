@@ -1,0 +1,142 @@
+#if P0_BATCH
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using PlotExpansion.Core;
+using UnityEngine;
+
+namespace PlotExpansion
+{
+    // Opt-in, disposable D1 runs only. Local assembly metadata is never logged.
+    internal sealed partial class LunScheduler
+    {
+        private SaveSessionToken batch;
+        private int counter;
+        private string scenario;
+        private void StartBatch(SaveSessionToken token)
+        {
+            batch = null;
+            if (token == null || StoreStation.GetDayCounter() != 1 || string.IsNullOrEmpty(token.RunId)) return;
+            var config = typeof(LunScheduler).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .Single(x => x.Key == "P0Test").Value;
+            var key = token.SlotId + "/" + token.RunId + "/";
+            var entry = config?.Split(',').SingleOrDefault(x => x.StartsWith(key,StringComparison.Ordinal));
+            if (entry == null) return;
+            batch = token;
+            scenario = entry.Substring(key.Length);
+            DialogUIManager.Instance.StartCoroutine(BatchRun(token));
+        }
+
+        private bool Valid(SaveSessionToken t) => batch == t && service.IsTokenCurrent(t);
+        private void Record(string label)
+        {
+            if (!Valid(batch) || !service.TryCopyState(batch,out var s,out _)) return;
+            var p = PlayerStore.Instance;
+            var m = p.storeClientManager;
+            Debug.Log($"[P0] D{StoreStation.GetDayCounter()} {label} cash={p.playerCash} native={p.storeClientData.lunAddictionLevel} favor={s.Favor} mask={s.EarlyTradeMask} early={s.LastEarlyDay} last={s.LastVisitDay} line={s.Line} inspection={m.inspectionSeeded}/{m.dayUntilInspection}/{m.daySinceInspection}");
+        }
+
+        private IEnumerator BatchRun(SaveSessionToken t)
+        {
+            yield return new WaitForSecondsRealtime(2);
+            var p = PlayerStore.Instance;
+            if (!Valid(t) || p.storeState != PlayerStore.StoreState.MORNING || p.endlessMode ||
+                StoreStation.GetDayCounter()!=1 || p.currentClientInstance != null) yield break;
+            if (scenario == "factory")
+            {
+                var real = p.storeClientManager;
+                try
+                {
+                    foreach (int d in new[]{12,16,20,23,24,26})
+                    {
+                        StoreStation.Instance.dayCounter=d;
+                        var m = new StoreClientManager();
+                        p.storeClientManager=m;
+                        m.CheckStoryLineOfficerLun();
+                        var control = new StoreClient {identifier="control"};
+                        m.clientStack.Add(control);
+                        Record("before="+string.Join(",",m.clientStack.Select(x=>x.identifier)));
+                        BeforeStory(m);
+                        Generate(m);
+                        Generate(m);
+                        Record("after="+string.Join(",",m.clientStack.Select(x=>x.identifier)));
+                        if(d==16)
+                        {
+                            var c=m.clientStack.Single(x=>x.identifier==LunSchedule.Duty);
+                            foreach(var id in new[]{"pink_injector","pure_white_injector"})
+                            {
+                                var item=DirectoryMaster.Item(id);
+                                c.OnItemBought(item,1);
+                                Record("callback="+id);
+                                c.OnItemBought(item,1);
+                                Record("duplicate="+id);
+                            }
+                        }
+                        Close();
+                    }
+                }
+                finally { p.storeClientManager=real; }
+                if (!Valid(t)) yield break;
+                StoreStation.Instance.dayCounter=27;
+                Record("fixture-save");
+                p.SaveGame();
+                yield break;
+            }
+            if (scenario!="medical") yield break;
+            counter++;
+            StoreStation.Instance.dayCounter=12;
+            Record("open-shutter case="+counter);
+        }
+
+        private void BatchQueue(StoreClientManager m, StoreClient c, SaveSessionToken t)
+        {
+            if (!Valid(t) || scenario!="medical" || c.identifier!=LunSchedule.Shot) return;
+            m.clientStack.Remove(c);
+            m.clientStack.Insert(0,c);
+            var end=c.mainDialogue;
+            while(end.nextDialogue!=null) end=end.nextDialogue;
+            end.endAction+=()=>DialogUIManager.Instance.StartCoroutine(CounterTest(t,c));
+        }
+
+        private IEnumerator CounterTest(SaveSessionToken t, StoreClient c)
+        {
+            yield return new WaitForSecondsRealtime(0.5f);
+            var p=PlayerStore.Instance;
+            bool Active()=>Valid(t) && p.currentClientInstance?.GetClientBlueprint()==c;
+            if(!Active() || EmporiumEntry.Instance.backInvinvElement.childItems.Count!=0) yield break;
+            if(counter==1)
+            {
+                Record("bell-before");
+                p.TryPlayerDismissCurrentClient(false);
+                yield return new WaitForSecondsRealtime(3);
+                if(Valid(t)) Record("bell-return active="+Active());
+                yield break;
+            }
+            foreach(var id in new[]{"cat_bar","caffeine_pill","salve"})
+            {
+                if(!Active()) yield break;
+                var item=DirectoryMaster.Item(id);
+                GeneralHelper.SetItemOwned(item,true);
+                var table=EmporiumEntry.Instance.backInvinvElement;
+                GraphUtils.TryAcceptAll(table,item,-1);
+                if(!table.childItems.Contains(item)) yield break;
+                yield return new WaitForSecondsRealtime(0.5f);
+                if(!Active() || !table.childItems.Contains(item)) yield break;
+                p.currentNegociatedItem=item;
+                bool ok=p.CanSellThisItem(item,false);
+                Record($"placed={id} accepted={ok} med={item.IsGameItemType("MEDICAL")} narc={item.IsGameItemType("NARCOTIC")} budget={c.GetBudget()}");
+                if(id=="cat_bar" ? ok : !ok) yield break;
+                p.SellItemFromTable();
+                Record($"sale-attempt={id} remains={table.childItems.Contains(item)} budget={c.GetBudget()}");
+                if(table.childItems.Contains(item))
+                {
+                    if(ok) yield break;
+                    item.Destroy();
+                }
+                yield return new WaitForSecondsRealtime(2);
+            }
+        }
+    }
+}
+#endif

@@ -117,7 +117,7 @@ namespace PlotExpansion
                 testModeGate);
 
             Log.Log("OnEnable：状态服务已创建（命名空间=" + LunStateService.ModDataNamespace + "，键=" + LunStateService.StateKey
-                + "）；仅写当前存档对象内存，不自动保存；测试模式门禁默认关闭（IsEnabled=" + testModeGate.IsEnabled + "，仅内存、不持久化）。");
+                + "）；日程变更随原版保存；测试模式门禁默认关闭（IsEnabled=" + testModeGate.IsEnabled + "，仅内存、不持久化）。");
         }
 
         private void SubscribeLifecycleHooks()

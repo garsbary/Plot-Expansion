@@ -1,0 +1,53 @@
+--- a ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0
+[P0] D12 open-shutter case=1 cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[M3] day=12 queued=officerLunShot line= favor=0 native=0 count=4
+[P0] D12 bell-before cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 bell-return active=False cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0
+[P0] D12 open-shutter case=2 cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[M3] day=12 queued=officerLunShot line= favor=0 native=0 count=4
+[P0] D12 placed=cat_bar accepted=False med=False narc=False budget=100 cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 sale-attempt=cat_bar remains=True budget=100 cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D12 placed=caffeine_pill accepted=True med=True narc=False budget=100 cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[M3] day=12 trade=officerLunShot credited=True native=0
+[P0] D12 sale-attempt=caffeine_pill remains=False budget=88 cash=562 native=0 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[P0] D12 placed=salve accepted=False med=True narc=False budget=88 cash=562 native=0 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[P0] D12 sale-attempt=salve remains=True budget=88 cash=562 native=0 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0
+[P0] D12 before=officerLunShot,control cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[M3] day=12 queued=officerLunShot line= favor=0 native=0 count=2
+[P0] D12 after=officerLunShot,control cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[P0] D16 before=officerLunBackOnDuty,control cash=550 native=0 favor=0 mask=0 early=12 last=0 line= inspection=False/6/0
+[M3] day=16 queued=officerLunBackOnDuty line= favor=0 native=0 count=2
+[P0] D16 after=officerLunBackOnDuty,control cash=550 native=0 favor=0 mask=0 early=16 last=0 line= inspection=False/6/0
+[M3] day=16 trade=officerLunBackOnDuty credited=True native=2
+[P0] D16 callback=pink_injector cash=550 native=2 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[P0] D16 duplicate=pink_injector cash=550 native=2 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[P0] D16 callback=pure_white_injector cash=550 native=4 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[P0] D16 duplicate=pure_white_injector cash=550 native=4 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[P0] D20 before=officerLunSurplus,control cash=550 native=4 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[M3] day=20 suppressed=officerLunSurplus
+[M3] day=20 no visit
+[M3] day=20 no visit
+[P0] D20 after=control cash=550 native=4 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[P0] D23 before=control cash=550 native=4 favor=10 mask=2 early=16 last=0 line= inspection=False/6/0
+[M3] day=23 queued=plotlun_d23 line= favor=10 native=4 count=2
+[M3] day=23 no visit
+[P0] D23 after=control,plotlun_d23 cash=550 native=4 favor=10 mask=2 early=23 last=0 line= inspection=False/6/0
+[M3] day=23 split=grey native=4 favor=10
+[P0] D24 before=officerLunInspection,control cash=550 native=4 favor=10 mask=2 early=23 last=0 line=grey inspection=False/6/0
+[M3] day=24 suppressed=officerLunInspection
+[M3] day=24 no visit
+[M3] day=24 no visit
+[P0] D24 after=control cash=550 native=4 favor=10 mask=2 early=23 last=0 line=grey inspection=False/6/0
+[P0] D26 before=control cash=550 native=4 favor=10 mask=2 early=23 last=0 line=grey inspection=False/6/0
+[M2] f=21490 slot=16 menu=0 created route=grey rank=0
+[M2] f=21490 slot=16 menu=0 arrival day=26 favor=10
+[M3] day=26 queued=plotlun_fri line=grey favor=10 native=4 count=2
+[M3] day=26 no visit
+[P0] D26 after=control,plotlun_fri cash=550 native=4 favor=10 mask=2 early=23 last=26 line=grey inspection=False/6/0
+[P0] D27 fixture-save cash=550 native=4 favor=10 mask=2 early=23 last=26 line=grey inspection=False/6/0
+[M3] day=27 staged for native save
+--- b ---
+[M3] day=27 loaded line=grey favor=10 last=26 mask=2 early=23

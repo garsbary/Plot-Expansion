@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace PlotExpansion
 {
-    internal sealed class LunScheduler
+    internal sealed partial class LunScheduler
     {
         private readonly LunStateService service;
         private SaveSessionToken dirty, jump;
@@ -21,7 +21,10 @@ namespace PlotExpansion
             tracking = null;
             if (loaded && service.TryCopyState(service.CurrentToken, out var s, out _))
             {
-                Trace($"loaded line={s.Line} favor={s.Favor} last={s.LastVisitDay} mask={s.EarlyTradeMask}");
+                Trace($"loaded line={s.Line} favor={s.Favor} last={s.LastVisitDay} mask={s.EarlyTradeMask} early={s.LastEarlyDay}");
+#if P0_BATCH
+                StartBatch(service.CurrentToken);
+#endif
                 // Native loads do not reconstruct a live dialogue or the customer queue.
                 if (s.Visit?.Kind == "fri") Change(service.CurrentToken, current => current.Visit = null);
             }
@@ -142,6 +145,9 @@ namespace PlotExpansion
                 }
                 scheduled = client;
                 if (id != LunSchedule.Friday) BindTrade(client,store,day,token);
+#if P0_BATCH
+                BatchQueue(manager, client, token);
+#endif
                 if (jump == token && service.IsTestModeEnabled(token))
                 {
 #if M3_REPLAY

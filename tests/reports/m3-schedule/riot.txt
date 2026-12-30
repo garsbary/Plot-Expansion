@@ -1,0 +1,48 @@
+--- F ---
+[riot] duration=1 cooldown=8 old=2/0
+[riot] D52 queued=1 same=False duration=3 cool=True unrest=25 rev=0 revolver=240/240 small_pistol_ammo=20/20 silencer=55/55 cat_bar=15/15
+[riot] D53 queued=1 same=False duration=3 cool=True unrest=25 rev=0 revolver=240/240 small_pistol_ammo=20/20 silencer=55/55 cat_bar=15/15
+[riot] D54 queued=1 same=False duration=3 cool=True unrest=25 rev=0 revolver=240/240 small_pistol_ammo=20/20 silencer=55/55 cat_bar=15/15
+[riot] D55 queued=1 same=False duration=3 cool=True unrest=25 rev=0 revolver=240/240 small_pistol_ammo=20/20 silencer=55/55 cat_bar=15/15
+[riot] D56 queued=0 same=True duration=3 cool=True unrest=25 rev=0 revolver=240/360 small_pistol_ammo=20/30 silencer=55/55 cat_bar=15/20
+[riot] D57 queued=0 same=True duration=2 cool=True unrest=25 rev=0 revolver=240/360 small_pistol_ammo=20/30 silencer=55/55 cat_bar=15/20
+[riot] D58 queued=0 same=True duration=1 cool=True unrest=25 rev=0 revolver=240/360 small_pistol_ammo=20/30 silencer=55/55 cat_bar=15/20
+[riot] D59 queued=0 same=False duration=0 cool=True unrest=25 rev=0 revolver=240/240 small_pistol_ammo=20/20 silencer=55/55 cat_bar=15/15
+[riot] candidates=1 table=True
+[riot] reward=1 active=False seen=False cashDelta=278 remains=False
+[riot] first=True repeat=False before=16 after=0 confirmed=True next=16
+DSError: TrackItem received null parameter
+[riot] sold=revolver weapon=True ammo=False marked=False
+[riot] D56 cashDelta=240 closed=False failure=False
+DSError: TrackItem received null parameter
+[riot] sold=silencer weapon=False ammo=False marked=False
+[riot] D57 cashDelta=55 closed=False failure=False
+DSError: TrackItem received null parameter
+[riot] sold=small_pistol_ammo weapon=False ammo=True marked=True
+[riot] D58 cashDelta=20 closed=False failure=False
+DSError: TrackItem received null parameter
+[riot] sold=revolver weapon=True ammo=False marked=False
+[riot] D59 cashDelta=240 closed=True failure=True
+[riot] D56 state=OPEN active=True end=False queue=supplier,inventorStorage,scavGeneral,scavBlood,merchant,landlord,stub56
+--- G ---
+[riot] duration=1 cooldown=8 old=2/0
+[riot] D52 queued=1 same=False duration=3 cool=True unrest=25 rev=0 revolver=240/240 small_pistol_ammo=20/20 silencer=55/55 cat_bar=15/15
+[riot] D53 queued=1 same=False duration=3 cool=True unrest=25 rev=0 revolver=240/240 small_pistol_ammo=20/20 silencer=55/55 cat_bar=15/15
+[riot] D54 queued=1 same=False duration=3 cool=True unrest=25 rev=0 revolver=240/240 small_pistol_ammo=20/20 silencer=55/55 cat_bar=15/15
+[riot] D55 queued=1 same=False duration=3 cool=True unrest=25 rev=0 revolver=240/240 small_pistol_ammo=20/20 silencer=55/55 cat_bar=15/15
+[riot] D56 queued=0 same=True duration=3 cool=True unrest=25 rev=0 revolver=240/360 small_pistol_ammo=20/30 silencer=55/55 cat_bar=15/20
+[riot] D57 queued=0 same=True duration=2 cool=True unrest=25 rev=0 revolver=240/360 small_pistol_ammo=20/30 silencer=55/55 cat_bar=15/20
+[riot] D58 queued=0 same=True duration=1 cool=True unrest=25 rev=0 revolver=240/360 small_pistol_ammo=20/30 silencer=55/55 cat_bar=15/20
+[riot] D59 queued=0 same=False duration=0 cool=True unrest=25 rev=0 revolver=240/240 small_pistol_ammo=20/20 silencer=55/55 cat_bar=15/15
+[riot] candidates=1 table=True
+[riot] reward=1 active=False seen=False cashDelta=278 remains=False
+[riot] first=True repeat=False before=16 after=0 confirmed=True next=16
+[riot] sold=revolver weapon=True ammo=False marked=False
+[riot] D56 buyer=touristWeaponSouvenirBuyer cashDelta=240 closed=False failure=False
+[riot] sold=silencer weapon=False ammo=False marked=False
+[riot] D57 buyer=touristWeaponSouvenirBuyer cashDelta=55 closed=False failure=False
+[riot] sold=small_pistol_ammo weapon=False ammo=True marked=True
+[riot] D58 buyer=touristWeaponSouvenirBuyer cashDelta=20 closed=False failure=False
+[riot] sold=revolver weapon=True ammo=False marked=False
+[riot] D59 buyer=touristWeaponSouvenirBuyer cashDelta=240 closed=True failure=True
+[riot] D56 state=OPEN active=True end=False queue=supplier,inventorStorage,spacerAmenityVariety,pettyThief,merchant,landlord,stub56

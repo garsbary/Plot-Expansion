@@ -76,6 +76,7 @@ namespace PlotExpansion.Tests
             TestOffers();
             TestReports();
             TestServiceLab();
+            TestPeaceLab();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");

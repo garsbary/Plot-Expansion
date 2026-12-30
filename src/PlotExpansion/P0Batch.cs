@@ -43,12 +43,34 @@ namespace PlotExpansion
             var p = PlayerStore.Instance;
             if (!Valid(t) || p.storeState != PlayerStore.StoreState.MORNING || p.endlessMode ||
                 StoreStation.GetDayCounter()!=1 || p.currentClientInstance != null) yield break;
+            if (scenario == "memory")
+            {
+                // Morning-only persistence fixture. Simulated prior facts, no actual arrest.
+                StoreStation.Instance.dayCounter=16;
+                if (!Change(t,s=>{
+                    s.D12RefusalSpoken=true;
+                    s.D12MedicalSold=true;
+                    s.AssailantReported=true;
+                    s.LastEarlyDay=12;
+                    s.EarlyTradeMask=1;
+                    s.Favor=10;
+                })) yield break;
+                Dawn();
+                Record("synthetic D12-13 facts before save");
+                p.SaveGame();
+                yield break;
+            }
+            if (scenario == "budget")
+            {
+                yield return BudgetTest(t,p);
+                yield break;
+            }
             if (scenario == "story" || scenario == "no-sale")
             {
                 yield return StoryTest(t,p);
                 yield break;
             }
-            if (scenario == "queue")
+            if (scenario == "queue" || scenario == "interrupt")
             {
                 StoreStation.Instance.dayCounter = LunSchedule.ThirdDay;
                 var m = p.storeClientManager;
@@ -56,6 +78,12 @@ namespace PlotExpansion
                 {
                     if (!Valid(t) || actual != m) return;
                     Record("final=" + string.Join(",",m.clientStack.Select(x=>x.identifier + (x.isWanted ? "(wanted)" : ""))));
+                    if (scenario == "interrupt" && !m.clientStack.Any(x=>x.isWanted))
+                    {
+                        var candidate = m.GetRandomValidWantedClient();
+                        if (candidate != null) m.AddClient(candidate);
+                        Record($"wanted fixture={candidate?.identifier} joined={candidate!=null && m.clientStack.Contains(candidate)} lun={m.clientStack.Contains(scheduled)}");
+                    }
                     var standin = Medical();
                     standin.identifier = "probe_butcher_standin";
                     var before = m.clientStack.ToArray();
@@ -73,6 +101,11 @@ namespace PlotExpansion
                     var c = p.currentClientInstance?.GetClientBlueprint();
                     Record("served=" + c?.identifier);
                     if (c == null || !c.dismissable) yield break;
+                    if (scenario=="interrupt" && c.identifier==LunSchedule.Medical)
+                    {
+                        yield return InterruptTest(t,p,c);
+                        yield break;
+                    }
                     p.TryPlayerDismissCurrentClient(false);
                     yield return new WaitForSecondsRealtime(4);
                     if (!Valid(t) || p.currentClientInstance != null) yield break;

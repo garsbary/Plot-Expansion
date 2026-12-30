@@ -73,6 +73,7 @@ namespace PlotExpansion.Tests
             TestLunVisit();
             TestSchedule();
             TestWeekly();
+            TestOffers();
 
             Console.WriteLine();
             Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -1022,7 +1023,7 @@ namespace PlotExpansion.Tests
 
         private const string AllTopLevelKeys =
             "schema,phase,line,favor,addiction,exposure,frozenUntilDay,lastExposureTickDay,rank,opps,pendingReport," +
-            "earlyTradeMask,lastEarlyDay,addictionWeek,weeklyAddictionGained,d12RefusalSpoken,d12MedicalSold,assailantReported,lastVisitDay,visit,pendingAddictionDelta,pendingAddictionReduction,thanksPending,lowPotencyFeedbackPending," +
+            "earlyTradeMask,lastEarlyDay,addictionWeek,weeklyAddictionGained,d12RefusalSpoken,d12MedicalSold,assailantReported,sanapusSeen,sanapusDenied,okomoxiIntroduced,lastVisitDay,visit,pendingAddictionDelta,pendingAddictionReduction,thanksPending,lowPotencyFeedbackPending," +
             "inspectionReplaceArmed,evidenceRemoveDay,stashDeliveries,contrabandTotal,inspection,routineReview," +
             "reviewFlags,patrolOpp7,deathPending,lunDead";
 
@@ -1045,7 +1046,7 @@ namespace PlotExpansion.Tests
                 names.Add(p.Name);
             }
 
-            Check("A-01 顶层字段数量", 34, names.Count);
+            Check("A-01 顶层字段数量", 37, names.Count);
             Check("A-01 顶层字段名称与顺序（§5.1）", AllTopLevelKeys, string.Join(",", names));
 
             bool dok = LunStateCodec.TryDeserialize(defaultJson, out LunState parsedDefault, out string derr);
@@ -1130,7 +1131,7 @@ namespace PlotExpansion.Tests
             string fullAgain = LunStateCodec.TrySerialize(back, out string fullJson2, out _) ? fullJson2 : "<失败>";
             Check("A-02 全字段状态往返后再次序列化逐字符一致", fullJson, fullAgain);
 
-            CheckTypeJsonProperty(typeof(LunState), 34, AllTopLevelKeys);
+            CheckTypeJsonProperty(typeof(LunState), 37, AllTopLevelKeys);
             CheckTypeJsonProperty(typeof(Opportunity), 2, "state,day");
             CheckTypeJsonProperty(typeof(PendingReport), 2, "oppId,weekday");
             CheckTypeJsonProperty(typeof(VisitSnapshot), 13,

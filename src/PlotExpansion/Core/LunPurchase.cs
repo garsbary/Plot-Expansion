@@ -1,0 +1,111 @@
+namespace PlotExpansion.Core
+{
+    internal enum Offer
+    {
+        Refuse, Buy, RefuseMedical, RefusePill, Warn, Inspect, Seize, FakeLabel, LowPurity, MissingData
+    }
+
+    // Immutable arrival facts. Eligibility never implies a sale or a treatment.
+    internal sealed class LunPurchase
+    {
+        internal readonly int Day, Rank, Tier;
+        internal readonly string Line;
+        private bool longReaction;
+        internal LunPurchase(int day, string line, int rank, int tier)
+        {
+            Day = day;
+            Line = line;
+            Rank = rank;
+            Tier = tier;
+        }
+
+        internal static bool Strong(string id) =>
+            id == "dream_dust" || id == "pink_injector" || id == "pure_white_injector";
+
+        internal bool CanPlayLong(string id) => !longReaction && Tier == 0 &&
+            (Day == 16 || Day == LunSchedule.ThirdDay) && Strong(id);
+
+        internal bool BeginLongReaction(string id)
+        {
+            if (!CanPlayLong(id)) return false;
+            return longReaction = true;
+        }
+
+        internal Offer Decide(string id, bool medical, bool food, bool smoke, bool alcohol,
+            bool? labelMatches = null, double? purity = null, double? dustMinimum = null)
+        {
+            bool early = Day == 12 || Day == 16 || Day == LunSchedule.ThirdDay;
+            bool grey = !early && Line == LunLines.Grey;
+            bool white = !early && Line == LunLines.White;
+            if (id == "fanta_pill")
+            {
+                if (Day == 12) return Offer.RefusePill;
+                if (Day == 11 || early || (white && Rank <= 1)) return Offer.Inspect;
+                if (white) return Offer.Warn;
+                return grey && Tier == 3 ? Offer.Seize : Offer.Refuse;
+            }
+            if (!early && !white && !grey) return Offer.Refuse;
+            switch (id)
+            {
+                case "mini_bottle": case "small_bottled_water": case "bottled_water":
+                case "large_bottled_water": case "water_pitcher": case "water_jug": case "water_tank":
+                    return Offer.Refuse;
+                case "black_injector":
+                    return grey || (early && Day != 12 && Tier > 0) ? Offer.Buy : Offer.Refuse;
+                case "pink_injector": case "pure_white_injector":
+                    return white ? Offer.Refuse : Offer.Buy;
+                case "dream_dust":
+                    if (white) return Rank <= 1 ? Offer.Inspect : Offer.Warn;
+                    goto case "pink_alt_injector";
+                case "pink_alt_injector":
+                    if (labelMatches == false) return Offer.FakeLabel;
+                    if (!labelMatches.HasValue || !(purity >= 0 && purity <= 100)) return Offer.MissingData;
+                    // The D-60 treatment threshold is not a purchase threshold.
+                    if (id == "dream_dust" && (purity == 0 || purity < dustMinimum)) return Offer.LowPurity;
+                    return Offer.Buy;
+            }
+            if (early) return Day != 16 && medical ? Offer.Buy : Offer.Refuse;
+            if (alcohol) return grey ? Offer.Buy : Offer.Refuse;
+            if (medical) return grey ? Offer.RefuseMedical : Offer.Buy;
+            return smoke || food ? Offer.Buy : Offer.Refuse;
+        }
+    }
+
+    // One instance per visit, shared across menu transitions. A logical operation
+    // keeps its number until removal/replacement, including all duplicate callbacks.
+    internal sealed class VisitInspection
+    {
+        internal enum Result { Ignore, Scan, Exit }
+        private long last;
+        internal bool Scanning { get; private set; }
+        internal bool Cleared { get; private set; }
+        internal bool Closed { get; private set; }
+        internal bool HandoffLocked { get; private set; }
+        private bool handoff;
+
+        internal Result Begin(long operation, bool fromHandoff)
+        {
+            if (Closed || Scanning || operation <= last || (fromHandoff && HandoffLocked)) return Result.Ignore;
+            last = operation;
+            if (Cleared) { Closed = true; return Result.Exit; }
+            Scanning = true;
+            handoff = fromHandoff;
+            return Result.Scan;
+        }
+
+        internal bool Resolve(long operation, bool found)
+        {
+            if (!Scanning || operation != last) return false;
+            Scanning = false;
+            Closed = found;
+            Cleared = !found;
+            HandoffLocked = handoff;
+            return true;
+        }
+
+        internal enum Movement { Cancel, TakeIllegal, AutoReturnIllegal, Legal, Rearrange, Cleanup, Accepted }
+        internal static bool Violation(string line, int rank, Movement action) =>
+            line == LunLines.White && (rank == 0 || rank == 1) &&
+            ((rank == 0 && action == Movement.Cancel) || action == Movement.TakeIllegal || action == Movement.AutoReturnIllegal);
+    }
+}

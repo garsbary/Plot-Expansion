@@ -1,0 +1,115 @@
+--- d ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=21 tick=21 line= exposure=0
+[M3] day=21 queued=plotlun_medical line= favor=0 native=0 count=3
+[P0] D21 final=supplier,conspiracyMinor,plotlun_medical,shadyMerchant,scavCrate,merchant,landlord cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 wanted fixture=wanted1 joined=True lun=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 standin=True retained=True count=9 cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+--- e ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=21 tick=21 line= exposure=0
+[M3] day=21 queued=plotlun_medical line= favor=0 native=0 count=2
+[P0] D21 final=supplier,plotlun_medical,miner,thief,merchant,landlord cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 wanted fixture=wanted2 joined=True lun=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 standin=True retained=True count=8 cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 served=supplier cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 departed=supplier cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 served=plotlun_medical cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 intro eligible=True purity=52.975 ordinary=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 neg-before=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 locked same=True neg=False accepts=False cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[M3] day=21 introduction complete
+[P0] D21 replaced prompt= resumed=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[M3] day=21 trade=plotlun_medical credited=True native=0
+[P0] D21 sold budget=88 cash=562 native=0 favor=10 mask=4 early=21 last=0 line= inspection=False/6/0
+[P0] D21 scan=Scan repeat=Ignore same=True neg=False cash=562 native=0 favor=10 mask=4 early=21 last=0 line= inspection=False/6/0
+[P0] D21 clear same=True budget=88 can=True duplicate=Ignore cash=562 native=0 favor=10 mask=4 early=21 last=0 line= inspection=False/6/0
+[P0] D21 second=Exit repeat=Ignore budget=79 cash=571 native=0 favor=10 mask=4 early=21 last=0 line= inspection=False/6/0
+[M3] day=21 split=white native=0 favor=10
+[P0] D21 forced exit cash=571 native=0 favor=10 mask=4 early=21 last=0 line=white inspection=False/6/0
+[P0] D21 control can=True budget=152 cash=571 native=0 favor=10 mask=4 early=21 last=0 line=white inspection=False/6/0
+[P0] D21 control remains=False budget=132 cash=591 native=0 favor=10 mask=4 early=21 last=0 line=white inspection=False/6/0
+[P0] D21 control gone=True cash=591 native=0 favor=10 mask=4 early=21 last=0 line=white inspection=False/6/0
+--- f ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=26 split=white native=0 favor=0
+[M3] day=26 tick=26 line=white exposure=0
+[M2] f=1488 slot=16 menu=0 created route=white rank=0
+[M2] f=1488 slot=16 menu=0 arrival day=26 favor=0
+[M3] day=26 queued=plotlun_fri line=white favor=0 native=0 count=2
+[M2] f=2909 slot=16 menu=0 buy
+[M3] day=26 friday=buy
+[P0] D26 over price=10 budget=9 can=False ignoreBudget=True cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[P0] D26 decline prompt=False count=0 budget=9 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[P0] D26 accept frame=4130 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M2] f=4130 slot=16 menu=0 bought=9 budget=0
+[P0] D26 callback frame=4130 count=1 budget=0 paid=9 cash=550 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[P0] D26 same frame=4130 count=1 budget=0 remains=False cash=559 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M3] day=26 friday=nearness
+[M2] f=4241 slot=16 menu=1 shown help=False handoff=True
+[P0] D26 after choices=2 count=1 cash=559 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+[M2] f=5120 slot=16 menu=1 exit
+[M2] f=5417 slot=16 menu=1 dismiss
+[M3] day=26 friday=cleared
+[P0] D26 budget exit=True cash=559 native=0 favor=0 mask=0 early=0 last=26 line=white inspection=False/6/0
+--- g ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=16 tick=16 line= exposure=0
+[P0] D16 synthetic D12-13 facts before save cash=550 native=0 favor=10 mask=1 early=12 last=0 line= inspection=False/6/0
+[M3] day=16 staged for native save
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=21 tick=21 line= exposure=0
+[M3] day=21 queued=plotlun_medical line= favor=0 native=0 count=2
+[P0] D21 final=supplier,plotlun_medical,addictGeneralBarter,revolutionaryBuyer,merchant,landlord cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 wanted fixture=wanted6 joined=True lun=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 standin=True retained=True count=8 cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 served=supplier cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 departed=supplier cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 served=plotlun_medical cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 intro eligible=True purity=57.275 ordinary=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 neg-before=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[M3] day=21 introduction interrupted
+[P0] D21 aborted introduced=False unlocked=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 locked same=True neg=False accepts=False cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[M3] day=21 introduction interrupted
+[P0] D21 replaced prompt=1 resumed=False cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 cannot resume cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+--- h ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=21 tick=21 line= exposure=0
+[M3] day=21 queued=plotlun_medical line= favor=0 native=0 count=2
+[P0] D21 final=supplier,plotlun_medical,scavInspectable,addictGeneralBarter,merchant,landlord cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 wanted fixture=wanted2 joined=True lun=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 standin=True retained=True count=8 cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 served=supplier cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 departed=supplier cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 served=plotlun_medical cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 intro eligible=True purity=55.775 ordinary=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 neg-before=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[M3] day=21 introduction interrupted
+[P0] D21 aborted introduced=False unlocked=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[P0] D21 locked same=True neg=False accepts=False cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[M3] day=21 introduction complete
+[P0] D21 replaced prompt= resumed=True cash=550 native=0 favor=0 mask=0 early=21 last=0 line= inspection=False/6/0
+[M3] day=21 trade=plotlun_medical credited=True native=0
+[P0] D21 sold budget=88 cash=562 native=0 favor=10 mask=4 early=21 last=0 line= inspection=False/6/0
+[P0] D21 scan=Scan repeat=Ignore same=True neg=False cash=562 native=0 favor=10 mask=4 early=21 last=0 line= inspection=False/6/0
+[P0] D21 clear same=True budget=88 can=True duplicate=Ignore cash=562 native=0 favor=10 mask=4 early=21 last=0 line= inspection=False/6/0
+[P0] D21 second=Exit repeat=Ignore budget=79 cash=571 native=0 favor=10 mask=4 early=21 last=0 line= inspection=False/6/0
+[M3] day=21 split=white native=0 favor=10
+[P0] D21 forced exit cash=571 native=0 favor=10 mask=4 early=21 last=0 line=white inspection=False/6/0
+[P0] D21 control can=True budget=162 cash=571 native=0 favor=10 mask=4 early=21 last=0 line=white inspection=False/6/0
+[P0] D21 control remains=False budget=142 cash=591 native=0 favor=10 mask=4 early=21 last=0 line=white inspection=False/6/0
+[P0] D21 control gone=True cash=591 native=0 favor=10 mask=4 early=21 last=0 line=white inspection=False/6/0
+--- i ---
+[M3] day=16 loaded line= favor=10 last=0 mask=1 early=12 tick=16 exposure=0
+[M3] day=16 memory spoken=True drug=True report=True introduced=False

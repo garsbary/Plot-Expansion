@@ -31,14 +31,17 @@ namespace PlotExpansion
             var weighted = c.onItemAddedToWeighted;
             var front = c.onItemAddedToClient;
             var showcase = c.OnItemAddedToShowcase;
-            bool Current() => service.IsTokenCurrent(t) && scheduled == c && StoreStation.GetDayCounter() == 12 &&
+            int day = StoreStation.GetDayCounter();
+            bool Current() => service.IsTokenCurrent(t) && scheduled == c && StoreStation.GetDayCounter() == day &&
                 store.currentClientInstance?.GetClientBlueprint() == c;
             c.onItemAddedToClient = item => { if (item?.identifier != pill) front?.Invoke(item); };
             c.OnItemAddedToShowcase = item => { if (item?.identifier != pill) showcase?.Invoke(item); };
             c.onItemAddedToWeighted = item =>
             {
                 if (item?.identifier != pill) { weighted?.Invoke(item); return; }
-                if (!Current() || !service.TryCopyState(t,out var s,out _) || s.D12RefusalSpoken) return;
+                if (!Current()) return;
+                if (day == 11) { Trace("intent only=Inspect"); return; }
+                if (!service.TryCopyState(t,out var s,out _) || s.D12RefusalSpoken) return;
                 var line = new Dialogue().SetText(c.displayName,"[不感兴趣，拒收芬太片]");
                 line.SetStartAction(() =>
                 {

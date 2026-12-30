@@ -89,6 +89,15 @@ namespace PlotExpansion.Core
         [JsonProperty("assailantReported")]
         public bool AssailantReported { get; set; }
 
+        [JsonProperty("sanapusSeen")]
+        public bool SanapusSeen { get; set; }
+
+        [JsonProperty("sanapusDenied")]
+        public bool SanapusDenied { get; set; }
+
+        [JsonProperty("okomoxiIntroduced")]
+        public bool OkomoxiIntroduced { get; set; }
+
         /// <summary>最近已调度的周五定访日。0 表示尚未定访。</summary>
         [JsonProperty("lastVisitDay")]
         public int LastVisitDay { get; set; }

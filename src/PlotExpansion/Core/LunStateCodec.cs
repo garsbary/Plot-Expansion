@@ -44,7 +44,8 @@ namespace PlotExpansion.Core
             "schema", "phase", "line", "favor", "addiction", "exposure", "frozenUntilDay",
             "lastExposureTickDay", "rank", "opps", "pendingReport", "earlyTradeMask", "lastEarlyDay",
             "addictionWeek", "weeklyAddictionGained",
-            "d12RefusalSpoken", "d12MedicalSold", "assailantReported", "lastVisitDay", "visit",
+            "d12RefusalSpoken", "d12MedicalSold", "assailantReported",
+            "sanapusSeen", "sanapusDenied", "okomoxiIntroduced", "lastVisitDay", "visit",
             "pendingAddictionDelta", "pendingAddictionReduction", "thanksPending",
             "lowPotencyFeedbackPending", "inspectionReplaceArmed", "evidenceRemoveDay",
             "stashDeliveries", "contrabandTotal", "inspection", "routineReview", "reviewFlags",
@@ -394,6 +395,21 @@ namespace PlotExpansion.Core
             {
                 if (!TryBool(t, "assailantReported", out bool reported, out error)) return false;
                 s.AssailantReported = reported;
+            }
+            if (TryGetProperty(root, "sanapusSeen", out t))
+            {
+                if (!TryBool(t, "sanapusSeen", out bool seen, out error)) return false;
+                s.SanapusSeen = seen;
+            }
+            if (TryGetProperty(root, "sanapusDenied", out t))
+            {
+                if (!TryBool(t, "sanapusDenied", out bool denied, out error)) return false;
+                s.SanapusDenied = denied;
+            }
+            if (TryGetProperty(root, "okomoxiIntroduced", out t))
+            {
+                if (!TryBool(t, "okomoxiIntroduced", out bool introduced, out error)) return false;
+                s.OkomoxiIntroduced = introduced;
             }
             if (TryGetProperty(root, "lastVisitDay", out t))
             {

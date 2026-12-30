@@ -22,6 +22,7 @@ namespace PlotExpansion
             if (loaded && service.TryCopyState(service.CurrentToken, out var s, out _))
             {
                 Trace($"loaded line={s.Line} favor={s.Favor} last={s.LastVisitDay} mask={s.EarlyTradeMask} early={s.LastEarlyDay} tick={s.LastExposureTickDay} exposure={s.Exposure}");
+                Trace($"memory spoken={s.D12RefusalSpoken} drug={s.D12MedicalSold} report={s.AssailantReported} introduced={s.OkomoxiIntroduced}");
 #if P0_BATCH
                 StartBatch(service.CurrentToken);
 #endif
@@ -126,7 +127,17 @@ namespace PlotExpansion
                     if (state.Visit?.Kind == "fri") Change(token, s => s.Visit = null);
                     return;
                 }
-                if (manager == null || day < 12 || store.storeClientData.officerLunArrested) return;
+                if (manager == null || day < 11 || store.storeClientData.officerLunArrested) return;
+                if (day == 11)
+                {
+                    var first = manager.clientStack.Find(x=>x?.identifier=="officerLunVisit");
+                    if (first != null && scheduled != first)
+                    {
+                        scheduled = first;
+                        BindRefusal(first,store,token);
+                    }
+                    return;
+                }
                 string id = LunSchedule.Due(state, day);
                 var queue = manager.clientStack;
                 if (day == 13 && state.Phase == LunPhases.Pre && !state.AssailantReported)
@@ -172,6 +183,8 @@ namespace PlotExpansion
                     return;
                 }
                 scheduled = client;
+                BindOffers(client,token,new LunPurchase(day,state.Line,day == 26 ? 0 : state.Rank,
+                    id == LunSchedule.Friday ? LunRules.GetAddictionTier(state) : LunRules.GetAddictionTier(LunLines.Grey,level)));
                 if (id != LunSchedule.Friday) BindTrade(client,store,day,token);
                 if (day == 12) BindRefusal(client,store,token);
                 if (day == 16) BindDuty(client,store,token,state);
@@ -262,13 +275,7 @@ namespace PlotExpansion
         private static void Purchase(StoreClient c, string route, int day, int rank)
         {
             c.SetBudget(UnityEngine.Random.Range(10,51) + 2 * day + 25 * rank);
-            c.clientBuyingTagList.Add("FOOD");
-            if (route == LunLines.Grey)
-            {
-                c.clientBuyingIdList.Add("black_injector");
-                c.clientBuyingIdList.Add("pink_injector");
-                c.clientBuyingIdList.Add("pure_white_injector");
-            }
+            c.AcceptingContrabandOverride = route == LunLines.Grey;
         }
 
         internal void Jump(int day)

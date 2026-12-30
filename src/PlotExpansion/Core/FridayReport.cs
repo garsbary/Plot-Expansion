@@ -46,16 +46,29 @@ namespace PlotExpansion.Core
         internal IEnumerable<string> Lines()
         {
             if (Thanks) yield return "[戒瘾感谢]";
-            int n = 0;
+            int count = 0;
+            for (int bits = Batch; bits != 0; bits &= bits - 1) count++;
+            bool main = true;
             foreach (int id in Priority)
             {
                 if ((Batch & (1 << (id-1))) == 0) continue;
-                n++;
-                if (n <= 3) yield return (n == 1 ? "[主要贡献 " : "[次要贡献 ") + Names[id] + "]";
-                else if (n == 4) yield return "[其他贡献概括]";
+                yield return (main ? "[主要贡献 " : "[次要贡献 ") + Names[id] + "]";
+                if (count >= 4)
+                {
+                    yield return "还有些事，我就不一件件说了。";
+                    yield return "总之，这段时间你可帮了我不少忙。";
+                    break;
+                }
+                main = false;
             }
             if (Rank <= Previous) yield break;
-            yield return (Rank-Previous > 1 ? "[集中表彰 " : "[晋升 ") + Rank + "级]";
+            if (Rank == 5)
+            {
+                if (Previous < 4) yield return "[集中表彰前两句]";
+                yield return "[晋升 5级 D12遇袭回忆]";
+            }
+            else if (Rank-Previous > 1) yield return "[集中表彰 " + Rank + "级]";
+            else yield return (Line == LunLines.Grey ? "[灰线晋升 " : "[白线晋升 ") + Rank + "级]";
             for (int i = Previous+1; i <= Rank; i++) yield return "[介绍 " + Abilities[i] + "]";
         }
 

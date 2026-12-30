@@ -29,6 +29,42 @@ namespace PlotExpansion.Tests
             r.Confirm(s);
             return s;
         }
+        private static void CheckHistoryBatch(int mask,int history)
+        {
+            var s=Promotions(history);
+            s.ReportedMask=history;
+            int previous=s.Rank;
+            int pending=mask & ~history;
+            var ids=new[]{6,3,2,1,4,5}.Where(i=>(pending & (1<<(i-1)))!=0).ToArray();
+            foreach(int id in ids)
+            {
+                s.Opps[id-1].State="open";
+                Check("later completion",true,LunRules.CompleteOpportunity(s,id,40+id));
+            }
+            string label=mask+"/"+history;
+            var r=new FridayReport(s,61);
+            r.Freeze(s);
+            var lines=r.Lines().ToArray();
+            Check("snapshot "+label,(pending,previous,history),(r.Batch,r.Previous,s.ReportedMask));
+            string[] names={"","值夜班","换电池","累计上缴","举报商人","退休派对","社区维稳"};
+            var expected=ids.Take(ids.Length>=4?1:3).Select((id,index)=>
+                (index==0?"[主要贡献 ":"[次要贡献 ")+names[id]+"]");
+            Check("details "+label,string.Join("|",expected),string.Join("|",lines.Where(x=>x.Contains("贡献"))));
+            Check("summary "+label,ids.Length>=4?2:0,lines.Count(x=>x.EndsWith("。")));
+            Check("rank "+label,s.Rank>previous?1:0,lines.Count(x=>x.Contains("级")));
+            Check("abilities "+label,s.Rank-previous,lines.Count(x=>x.StartsWith("[介绍")));
+            Check("memory "+label,s.Rank==5 && previous<5,lines.Any(x=>x.Contains("D12")));
+            Check("commendation "+label,s.Rank-previous>1,lines.Any(x=>x.Contains("集中表彰")));
+            if(s.Rank==5 && previous<4)
+                Check("sequence "+label,true,string.Concat(lines).Contains("[集中表彰前两句][晋升 5级 D12遇袭回忆]"));
+            var retry=new FridayReport(s,61);
+            retry.Freeze(s);
+            Check("interrupt "+label,string.Concat(lines),string.Concat(retry.Lines()));
+            Check("consume "+label,true,retry.Confirm(s));
+            Check("replay "+label,false,retry.Confirm(s));
+            Check("next "+label,(mask,0),(s.ReportedMask,new FridayReport(s,68).Batch));
+        }
+
         private static void TestReports()
         {
             TestRetirementIsolation();
@@ -40,7 +76,12 @@ namespace PlotExpansion.Tests
                 var lines=r.Lines().ToArray();
                 Check("priority "+mask,string.Join("|",lines),string.Join("|",new FridayReport(Promotions(mask,true),47).Lines()));
                 Check("before "+mask,(Math.Min(count,5),Math.Min(count*20,100),mask),(s.Rank,s.Favor,r.Batch));
-                Check("size "+mask,Math.Min(4,count)+(count>0?1:0)+s.Rank,lines.Length);
+                Check("size "+mask,Math.Min(3,count)+(count>0?1:0)+(count>=5?1:0)+s.Rank,lines.Length);
+                for(int history=mask;;history=(history-1)&mask)
+                {
+                    CheckHistoryBatch(mask,history);
+                    if(history==0) break;
+                }
                 r.Freeze(s);
                 Check("confirm",true,r.Confirm(s));
                 Check("duplicate",false,r.Confirm(s));
@@ -48,8 +89,10 @@ namespace PlotExpansion.Tests
                 Check("persist",true,LunStateCodec.TryDeserialize(SerializeOrNull(s),out var copy,out _));
                 Check("reload",mask,copy.ReportedMask);
             }
-            Check("all","[主要贡献 社区维稳][次要贡献 累计上缴][次要贡献 换电池][其他贡献概括]",
-                string.Concat(new FridayReport(Promotions(63),33).Lines().Take(4)));
+            Check("all","[主要贡献 社区维稳]还有些事，我就不一件件说了。总之，这段时间你可帮了我不少忙。",
+                string.Concat(new FridayReport(Promotions(63),33).Lines().Take(3)));
+            Check("grey single","[灰线晋升 1级]",new FridayReport(Promotions(1,false,"grey"),33).Lines().ElementAt(1));
+            Check("white single","[白线晋升 1级]",new FridayReport(Promotions(1),33).Lines().ElementAt(1));
             Check("145","[主要贡献 值夜班][次要贡献 举报商人][次要贡献 退休派对]",
                 string.Concat(new FridayReport(Promotions(25),33).Lines().Take(3)));
             foreach (int old in Enumerable.Range(0,6))

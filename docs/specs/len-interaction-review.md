@@ -1,8 +1,29 @@
 # 伦警官前期与定访交互审查
 
-[决定 D-64–86 与待定 O-10、12–14](../decisions/decisions.md) · [实现规格](len-v0.1-implementation-spec.md) · [时间线](../story/timeline.md)
+[决定 D-87–91 与待定 O-17–20](../decisions/decisions.md) · [实现规格](len-v0.1-implementation-spec.md) · [时间线](../story/timeline.md)
 
-**2026-12-30 更新**　先看下节第二轮复核。下方首轮资料和原验收矩阵保留作证据索引，重复覆盖项不重跑。
+## 晋升复核
+
+[剧情 01d527a](https://github.com/garsbary/Plot-Expansion/blob/01d527af488678b671250e3538b327d5ca0a1c63/docs/specs/len-dialogue.md) 表内 119 个唯一 ID，D29 七项已选。后续周五草案的末件规则由 D-88–90 替代，逐字稿仍归剧情窗口。灰线普通医疗品已有 LEN-G-BUY-MED-REFUSE，D29 普通错物改用 LEN-D29-WRONG。
+
+**状态核查**　55c2f1b 的 LunRules.CompleteOpportunity 仅认①–⑥ open，写 done/day、+20、即时重算 rank，尚未维护待播集合。LunState.PendingReport 仅 oppId 和 weekday，LunStateCodec 严格校验单项；opps.day 可说明完成日，不能证明是否已播或区分同日开场前后。LunSchedule.Queued 在排队就固定等级（D26 强制 0），排队至到店之间可能完成④⑤。必须复核实际开场与购买预算、预警、菜单使用一致的快照。未消费不能以 lastVisitDay 代替。
+
+**迁移建议**　新档复用 done 及已播集合，差集生成待播（逻辑上也可用未播集合）。旧档若历史不足，单个 pendingReport 只能证明该有效项待报；禁止将全部 done 重播，也不能把 pending 之外的全部默认为已播。仅对有可靠旧记录的项自动迁移。来源不明时保留原始状态、记录歧义并阻止破坏性回写，先检查是否存在真实可达旧档。缺失历史不能凭星期或自然周恢复。上次已报等级可从已确认批次推导，若中途可保存须分离模块进度与等级确认。不得在清空批次时丢掉同帧新完成项。
+
+**增量验收**　离线枚举六项 64 个子集，调换同日完成顺序，含一次到六项及概括消费；①④⑤→①主、④⑤短；全部→⑥主、③②短、①④⑤概括。验本周五③归下批、跳过两次周五、跨槽与旧档、在主句/概括/报级/介绍中断读回、已播不重复，4→5 两项与 5→5。白线 0/1/2→3、2→4/5 均只排一次，灰线及已办不重排，O-17 单列。周五开场排周六评查，周五结束判清查，周六评查、周日纸条、下周三督察互不取消。核周六评查与其他专访并存。白 1 建议隐藏无服务入口，灰 1 核越权及返回。D29 混放、双击、取消与强离用专访独立交易门禁。
+
+### S-05 退休烧烤派对（静态复核，未改触发值）
+
+本机 102-REV2，Assembly-CSharp.dll SHA256 EF911B18E4A8E918078A73750544035380C96FAF4BAC3D828C209FCCC89CDE59。核对简中、英文及共享本地化表。以下为程序集依据，不算实机通过。
+
+- StoreRequestList.LunRetirementParty：unique_lun_retirement，FACTION_SECURITY。request_lun_retirement_title 为「退休烧烤派对」。request_lun_snackbar_requester 为伦警官。request_lun_retirement_desc 为「我们正在凑钱，想为布歇警官办一场像样的退休烧烤派对。」英文为 Officer Boucher。只要一份 raw_meat（生肉（标准）），不是 small_raw_meat。未给出布歇与伦的私交、现场桥段或专属答谢。
+- NetworkUpgrade.IsMarketplaceRequestsUnlocked 检查 MARKETPLACE_REQUESTS。解锁回调设置 marketplaceUnlockedDay，缺失负值时 HandleMinorScriptedRequest 用当日补锚。StartDay 正常未跳教程时要求日数 >8，市场委托已解锁；该脚本队列排除 endlessMode。令 U 为解锁锚点，D−U ≥31 才有资格。例如 U=10 则最早 D41，U=35 则最早 D66。没有本项独立随机抽签。每日调用扫描有序表，尚未到门槛即返回；已见或活跃则继续，遇首个可激活者即发一件并返回。积压会推迟。
+- StoreRequest..cctor 中本项为第九项，前项 CrowbarSawyer +26，后项 LandlordSpecial3 +36、UpperCitizenPetMeat +42。直接把 31 调高可能阻塞后两项。CanActivateRequest 查 seenRequest 和同 ID 活跃项，ActivateRequest 生成即记已见。duration 初值 14，StoreStation.HandleStoreRequests 先减旧单，≤0 移除，再生成。正常连续处理下生成日 G 至 G+13 有效；不能无限保留，过期不会自然重发。调试生成与强制激活不视作自然样品。已有活跃单保留剩余天数，不补发、不撤销。
+- StoreRequestElement.OnClick → FillRequest 按 ID 和锁定状态检查，CheckDeliveredItem 保留错标、赃物及违禁检查，扣物后 DispenseReward 支付 int(159×1.75×1)=278 信用点，治安部基础声望 +2，移除委托并刷新 PC。在该程序集内，unique_lun_retirement 字符串的直接引用仅见任务工厂。未见本委托专属完成对白或直接推进章节的调用，不能排除通用经济、声望和委托里程碑的间接影响。看见、点击、消失、过期、余额变化均不能单独认定完成。核目标实例成功履约后只记一次⑤，不能重复发原版奖励。正常入口外仍需防重复回调和旧档误判。
+- **O-18 建议，未实施**：在原有资格之外只过滤目标 ID，未放行时继续扫描后项，保持每日一项与原优先次序。建议 D62 起可生成，最早 D68 播；若要求严格隔开未接待造成的积压，另需等待 D61 或之后首次实际开场已结清前批，代价是一直不见伦就一直不开。仅用日期允许合并。不要把 D61 当相对偏移，也不要改共享解锁锚点。未见直接独立 ModHook，是否可安全挂接仍待试验。若同日竞争，不承诺所有其他委托绝对日期不变。保留原版方案直至确认。
+- **S-05 只读/测试槽验证**：早晚解锁、前项积压、同日竞争、旧档活跃/已见/已过期、存读档、锁定肉与小份、正确交付及到期对照。核其他委托次序、原版经济和主线影响，先证实成功回调能可靠区分，再接入⑤。不得未经确认改实际日值或重置 seenRequest。
+
+下方保留前期审查与既有证据。新增结论以 D-87–91 为准。
 
 这是实现与验收要求。未标为既有证据的项目均待验证。基线 main 570c98d，以下链接固定到所审提交，不要求合并探针。
 

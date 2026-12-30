@@ -31,6 +31,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\PlotExpansion\Core\LunVisit.cs" Link="Core\LunVisit.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\LunSchedule.cs" Link="Core\LunSchedule.cs" />
+    <Compile Include="..\..\src\PlotExpansion\Core\FridayReport.cs" Link="Core\FridayReport.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\LunPurchase.cs" Link="Core\LunPurchase.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\LunState.cs" Link="Core\LunState.cs" />
     <Compile Include="..\..\src\PlotExpansion\Core\LunRules.cs" Link="Core\LunRules.cs" />

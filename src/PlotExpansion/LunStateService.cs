@@ -270,6 +270,11 @@ namespace PlotExpansion
                 string error;
                 if (LunStateCodec.TryDeserialize(raw, out parsed, out error) && parsed != null)
                 {
+                    if (parsed.PendingReport != null && FridayReport.Done(parsed) == 0)
+                    {
+                        LockWithError("旧档待播记录没有对应完成事实，保留原文并禁止回写", raw, rawTextPresence);
+                        return;
+                    }
                     state = parsed;
                     status = LunStateLoadStatus.Loaded;
                     dirty = false;

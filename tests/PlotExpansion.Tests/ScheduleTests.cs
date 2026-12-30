@@ -69,12 +69,12 @@ namespace PlotExpansion.Tests
                 for (int d = 1; d <= 48; d++)
                 {
                     string id = d == 12 ? "officerLunShot" : d == 16 ? "officerLunBackOnDuty" :
-                        d == 21 ? "plotlun_medical" : d == 26 || d == 33 || d == 40 || d == 47 ? "plotlun_fri" : null;
+                        d == 21 ? "plotlun_medical" : d == 29 ? "plotlun_night" : d == 26 || d == 33 || d == 40 || d == 47 ? "plotlun_fri" : null;
                     Check(key + d + " 日程", id, LunSchedule.Due(s,d));
                     if (id != null)
                     {
                         LunSchedule.Queued(s,d);
-                        Check(key + d + " 周五记录", d < 26 ? 0 : d,s.LastVisitDay);
+                        Check(key + d + " 周五记录", d < 26 ? 0 : d == 29 ? 26 : d,s.LastVisitDay);
                         Check(key + d + " 去重", null, LunSchedule.Due(s,d));
                         if (d < 26 && (mask & (d == 12 ? 1 : d == 16 ? 2 : 4)) != 0)
                         {

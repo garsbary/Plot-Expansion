@@ -15,7 +15,8 @@ namespace PlotExpansion
         private readonly string run;
         private readonly StoreClient client;
         private readonly LunVisit visit = new LunVisit();
-        private readonly int rank;
+        private int rank;
+        private bool helpAvailable = true;
         private Action<string> reportPhase;
         private StoreClientInstance instance;
         private bool retired;
@@ -76,13 +77,50 @@ namespace PlotExpansion
             }
         }
 
-        internal static StoreClient CreateFriday(PlayerStore store, string route, int rank, int day, int favor,
-            Action<StoreClient, string, int, int> purchase, Action<string> reportPhase)
+        internal static StoreClient CreateFriday(PlayerStore store, string route,
+            Func<StoreClient,FridayReport> arrive, Action<FridayReport> confirm, Action<string> reportPhase)
         {
-            var visitor = new LunVisitor(store, route, rank, (c, line) => purchase(c,line,day,rank));
+            var visitor = new LunVisitor(store, route, 0, (c, line) => c.SetBudget(1));
             visitor.reportPhase = reportPhase;
-            visitor.Trace($"arrival day={day} favor={favor}");
-            return visitor.client;
+            var c = visitor.client;
+            FridayReport report = null;
+            var opening = c.mainDialogue;
+            opening.SetEndAction(null);
+            opening.SetStartAction(() =>
+            {
+                if (!visitor.Owns() || report != null) return;
+                report = arrive(c);
+                if (report == null) return;
+                visitor.rank = report.Rank;
+                visitor.helpAvailable = report.Help;
+                visitor.Trace($"arrival day={report.Day} favor={report.Favor} rank={report.Rank} batch={report.Batch} budget={c.GetBudget()}");
+                var tail = opening;
+                bool first = true;
+                void Append(string text)
+                {
+                    if (!first) tail = tail.NextDialogue();
+                    first = false;
+                    tail.SetText(c.displayName,text);
+                }
+                foreach (var text in report.Lines()) Append(text);
+                if (report.Warn)
+                {
+                    var m = store.storeClientManager;
+                    Append(m.inspectionSeeded && store.secData.GetTotalTraffickingCrimes() >= 50 ?
+                        "[盘查预警 剩余 " + m.dayUntilInspection + " 天]" : "[最近你的店没什么问题]");
+                }
+                if (report.Day == 26) Append(report.Line == LunLines.Grey ? "[灰线开场]" : "[白线开场]");
+                bool prior = !first;
+                Append(report.Line == LunLines.Grey ? "[灰线购买需求]" : "[白线购买需求]");
+                if (prior) tail.SetStartAction(() => { if (visitor.Owns()) confirm(report); });
+                tail.SetEndAction(() =>
+                {
+                    if (!visitor.Owns() || !visitor.visit.Open()) return;
+                    visitor.Trace("buy");
+                    reportPhase("buy");
+                });
+            });
+            return c;
         }
 
         private LunVisitor(PlayerStore store, string route, int rank, Action<StoreClient, string> purchase)
@@ -92,6 +130,7 @@ namespace PlotExpansion
             slot = store.saveSlotId;
             run = store.runID;
             this.rank = rank;
+            helpAvailable = rank > 0;
             client = new StoreClient { identifier = "plotlun_fri", displayName = "伦警官",
                 spriteName = "officer_lun", bubbleColor = "sec", clientIntent = StoreClient.ClientIntent.BUY };
             ModHelper.SetClientSource(client, Main.ModId);
@@ -154,7 +193,7 @@ namespace PlotExpansion
                 if (number == 1) reportPhase?.Invoke("nearness");
                 client.clientIntent = StoreClient.ClientIntent.DIALOGUE;
                 NegociationUIManager.Instance?.CloseUI();
-                if (visit.CanOfferHelp(rank)) AddBranch(menu, number, LunVisit.Step.Help);
+                if (helpAvailable && visit.CanOfferHelp(rank)) AddBranch(menu, number, LunVisit.Step.Help);
                 if (!visit.HandoffUsed) AddBranch(menu, number, LunVisit.Step.Handoff);
                 var goodbye = Line("[离场]").SetEndAction(() => {
                     if (Owns() && visit.Phase == LunVisit.Step.Exit)
@@ -162,7 +201,7 @@ namespace PlotExpansion
                 });
                 Choice(menu, "cup_noodle", "没事", goodbye,
                     () => { if (Owns() && visit.Leave(number)) Trace("exit"); });
-                Trace($"shown help={visit.CanOfferHelp(rank)} handoff={!visit.HandoffUsed}");
+                Trace($"shown help={helpAvailable && visit.CanOfferHelp(rank)} handoff={!visit.HandoffUsed}");
             });
         }
 
@@ -173,7 +212,7 @@ namespace PlotExpansion
             var child = Line("[" + name + " · 演示，无结算]");
             Choice(menu, help ? "cat_bar" : "dream_dust", name, child, () => {
                 if (!Owns()) return;
-                if (help ? visit.BeginHelp(number, rank) : visit.BeginHandoff(number)) Trace("enter " + step);
+                if (help ? helpAvailable && visit.BeginHelp(number, rank) : visit.BeginHandoff(number)) Trace("enter " + step);
             });
             void Return(bool accept)
             {

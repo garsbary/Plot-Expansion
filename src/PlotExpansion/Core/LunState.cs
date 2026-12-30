@@ -67,6 +67,12 @@ namespace PlotExpansion.Core
         [JsonProperty("pendingReport")]
         public PendingReport PendingReport { get; set; }
 
+        [JsonProperty("reportedMask")]
+        public int ReportedMask { get; set; }
+
+        [JsonProperty("thirdReachedGrey")]
+        public bool ThirdReachedGrey { get; set; }
+
         /// <summary>D12、D16、D21 已成交位，最低位对应 D12。</summary>
         [JsonProperty("earlyTradeMask")]
         public int EarlyTradeMask { get; set; }
@@ -197,7 +203,7 @@ namespace PlotExpansion.Core
         public int Day { get; set; }
     }
 
-    /// <summary>§5.1 待下周五开场解释的晋升（一周多件只讲最后一件）。</summary>
+    /// <summary>旧档单项记录，仅用于迁移。D-89 使用已完成与已播集合的差集。</summary>
     public sealed class PendingReport
     {
         [JsonProperty("oppId")]

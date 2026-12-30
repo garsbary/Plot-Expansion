@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+
+namespace PlotExpansion.Core
+{
+    // Native saves are blocked during a conversation. Only the confirmed set
+    // survives it. Later completions must never enter an already playing batch.
+    internal sealed class FridayReport
+    {
+        private static readonly int[] Priority = { 6, 3, 2, 1, 4, 5 };
+        private static readonly string[] Abilities = { "", "自动预警", "盘查替换", "收缴物资", "证据消除", "治安部物资" };
+        private static readonly string[] Names = { "", "值夜班", "换电池", "累计上缴", "举报商人", "退休派对", "社区维稳" };
+        internal readonly int Day, Rank, Tier, Favor, Previous, Batch;
+        internal readonly string Line;
+        internal readonly bool Thanks, Warn, Help;
+        private readonly int priorMask;
+        private readonly bool review;
+        private bool confirmed;
+
+        internal static int Done(LunState s)
+        {
+            int bits = 0;
+            for (int i = 0; i < 6; i++)
+                if (s.Opps[i].State == OpportunityStates.Done) bits |= 1 << i;
+            return bits;
+        }
+
+        internal FridayReport(LunState s, int day)
+        {
+            Day = day;
+            Line = s.Line;
+            Favor = s.Favor;
+            Tier = LunRules.GetAddictionTier(s);
+            Rank = day == 26 ? 0 : s.Rank;
+            priorMask = s.ReportedMask;
+            for (int bits = priorMask; bits > 0; bits &= bits - 1) Previous++;
+            Previous = Math.Min(5,Previous);
+            if (day == 26) return;
+            Batch = Done(s) & ~priorMask;
+            Thanks = s.ThanksPending;
+            Warn = Rank >= 1 && Favor >= 30;
+            Help = Rank >= 2 || (Rank == 1 && Line == LunLines.Grey && Tier >= 1);
+            review = Line == LunLines.White && Previous < 3 && Rank >= 3 && !s.ThirdReachedGrey;
+        }
+
+        internal IEnumerable<string> Lines()
+        {
+            if (Thanks) yield return "[戒瘾感谢]";
+            int n = 0;
+            foreach (int id in Priority)
+            {
+                if ((Batch & (1 << (id-1))) == 0) continue;
+                n++;
+                if (n <= 3) yield return (n == 1 ? "[主要贡献 " : "[次要贡献 ") + Names[id] + "]";
+                else if (n == 4) yield return "[其他贡献概括]";
+            }
+            if (Rank <= Previous) yield break;
+            yield return (Rank-Previous > 1 ? "[集中表彰 " : "[晋升 ") + Rank + "级]";
+            for (int i = Previous+1; i <= Rank; i++) yield return "[介绍 " + Abilities[i] + "]";
+        }
+
+        internal void Freeze(LunState s)
+        {
+            s.Visit = new VisitSnapshot { Kind="fri", Day=Day, RankAtArrival=Rank,
+                TierAtArrival=Tier, FavorAtArrival=Favor };
+        }
+
+        internal bool Confirm(LunState s)
+        {
+            if (confirmed || Day <= 26 || (Day-26)%7 != 0 || s.Visit?.Kind != "fri" ||
+                s.Visit.Day != Day || priorMask != s.ReportedMask || (Done(s) & Batch) != Batch) return false;
+            confirmed = true;
+            s.ReportedMask |= Batch;
+            if (Thanks) s.ThanksPending = false;
+            if (review && s.RoutineReview?.Done != true && s.RoutineReview?.Applied != true &&
+                (s.RoutineReview?.ScheduledDay ?? 0) == 0 && (s.ReviewFlags?.LunReviewedAtRank ?? 0) == 0)
+                s.RoutineReview = new RoutineReviewState { ScheduledDay = Day+1 };
+            return true;
+        }
+    }
+}

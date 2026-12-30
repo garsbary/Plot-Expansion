@@ -44,6 +44,7 @@ namespace PlotExpansion.Core
             "schema", "phase", "line", "favor", "addiction", "exposure", "frozenUntilDay",
             "lastExposureTickDay", "rank", "opps", "pendingReport", "earlyTradeMask", "lastEarlyDay",
             "addictionWeek", "weeklyAddictionGained",
+            "reportedMask", "thirdReachedGrey",
             "d12RefusalSpoken", "d12MedicalSold", "assailantReported",
             "sanapusSeen", "sanapusDenied", "okomoxiIntroduced", "lastVisitDay", "visit",
             "pendingAddictionDelta", "pendingAddictionReduction", "thanksPending",
@@ -571,6 +572,24 @@ namespace PlotExpansion.Core
                 s.LunDead = v;
             }
 
+            int done = FridayReport.Done(s);
+            if (TryGetProperty(root, "reportedMask", out t))
+            {
+                if (!TryInt(t,"reportedMask",0,63,out int mask,out error)) return false;
+                if ((mask & ~done) != 0) { error = "reportedMask 包含未完成事件"; return false; }
+                s.ReportedMask = mask;
+            }
+            else if (done != 0)
+            {
+                if (s.PendingReport == null || s.Rank != 1 || done != (1 << (s.PendingReport.OppId - 1)))
+                { error = "旧档晋升播报历史不完整，保留原文等待核对"; return false; }
+                s.PendingReport = null;
+            }
+            if (TryGetProperty(root,"thirdReachedGrey",out t))
+            {
+                if (!TryBool(t,"thirdReachedGrey",out bool grey,out error)) return false;
+                s.ThirdReachedGrey = grey;
+            }
             state = s;
             return true;
         }

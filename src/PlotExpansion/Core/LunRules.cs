@@ -570,6 +570,7 @@ namespace PlotExpansion.Core
             opp.Day = day;
             state.Favor = ApplyFavorDelta(state.Favor, AdvancementFavorGain);
             state.Rank = CalculateRank(opps);
+            if (state.Line == LunLines.Grey && state.Rank >= 3) state.ThirdReachedGrey = true;
             return true;
         }
 

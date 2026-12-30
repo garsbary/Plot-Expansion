@@ -108,6 +108,7 @@ namespace PlotExpansion
                 }
                 if (result == Offer.RefuseMedical)
                 {
+                    Trace("LEN-G-BUY-MED-REFUSE");
                     ui.StartDialogue(Line("不对不对，我不是要这种药。"),false);
                     return;
                 }

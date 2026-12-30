@@ -7,6 +7,16 @@ namespace PlotExpansion.Core
         internal const int ThirdDay = 21;
         internal const string Medical = "plotlun_medical";
         internal const string Friday = "plotlun_fri";
+        internal const string Night = "plotlun_night";
+
+        internal static bool MissNight(LunState state, int day, bool closing)
+        {
+            var opp = state.Opps[0];
+            if ((day < 29 || (day == 29 && !closing)) ||
+                (opp.State != OpportunityStates.Locked && opp.State != OpportunityStates.Open)) return false;
+            opp.State = OpportunityStates.Missed;
+            return true;
+        }
 
         internal static bool HealingSale(string item, bool medical) =>
             item != "fanta_pill" && (medical || item == "dream_dust" || item == "pink_injector" ||
@@ -28,6 +38,10 @@ namespace PlotExpansion.Core
                 if (day <= state.LastEarlyDay || (state.EarlyTradeMask & Bit(day)) != 0) return null;
                 return day == 12 ? Shot : day == 16 ? Duty : day == ThirdDay ? Medical : null;
             }
+            if (day == 29 && state.Phase == LunPhases.Post &&
+                (state.Line == LunLines.White || state.Line == LunLines.Grey) &&
+                state.Opps[0].State == OpportunityStates.Locked)
+                return Night;
             if (state.Phase != LunPhases.Post || day < 26 || (day - 26) % 7 != 0 ||
                 (state.Line != LunLines.White && state.Line != LunLines.Grey)) return null;
             return Friday;
@@ -37,6 +51,11 @@ namespace PlotExpansion.Core
         {
             var id = Due(state,day);
             if (id == null) return;
+            if (id == Night)
+            {
+                state.Opps[0].State = OpportunityStates.Open;
+                return;
+            }
             if (id != Friday)
             {
                 state.LastEarlyDay = day;

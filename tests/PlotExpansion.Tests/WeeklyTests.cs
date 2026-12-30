@@ -25,6 +25,9 @@ namespace PlotExpansion.Tests
                     loaded.D12MedicalSold != ((mask & 2) != 0) ||
                     loaded.AssailantReported != ((mask & 4) != 0)) return 4;
             }
+            if (!LunStateCodec.TryDeserialize(Console.ReadLine(),out var snapshot,out _) ||
+                snapshot.ReportedMask != 7 || snapshot.RoutineReview?.ScheduledDay != 34 ||
+                new FridayReport(snapshot,40).Batch != 8) return 5;
             return 0;
         }
 
@@ -101,6 +104,7 @@ namespace PlotExpansion.Tests
                         Check("D12-13 child fixture " + mask, true, LunStateCodec.TrySerialize(flags,out var line,out _));
                         process.StandardInput.WriteLine(line);
                     }
+                    process.StandardInput.WriteLine(SerializeOrNull(ReportFixture()));
                     process.StandardInput.Close();
                     process.WaitForExit();
                     Check("fresh process Sunday suppresses reduction", 0, process.ExitCode);

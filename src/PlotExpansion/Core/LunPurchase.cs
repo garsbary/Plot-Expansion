@@ -37,6 +37,13 @@ namespace PlotExpansion.Core
             bool early = Day == 12 || Day == 16 || Day == LunSchedule.ThirdDay;
             bool grey = !early && Line == LunLines.Grey;
             bool white = !early && Line == LunLines.White;
+            if (Day == 29)
+            {
+                if (id == "caffeine_pill") return Offer.Buy;
+                if (white && (id == "dream_dust" || id == "fanta_pill"))
+                    return Rank <= 1 ? Offer.Inspect : Offer.Warn;
+                return Offer.Refuse;
+            }
             if (id == "fanta_pill")
             {
                 if (Day == 12) return Offer.RefusePill;

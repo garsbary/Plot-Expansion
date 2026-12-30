@@ -120,6 +120,8 @@ namespace PlotExpansion
                     LunRules.ApplyDailyExposureTick(state,day);
                     Trace($"tick={state.LastExposureTickDay} line={state.Line} exposure={state.Exposure}");
                 }
+                if (LunSchedule.MissNight(state,day,closing) &&
+                    !Change(token,s=>LunSchedule.MissNight(s,day,closing))) return;
                 if (closing)
                 {
                     scheduled = null;
@@ -166,12 +168,16 @@ namespace PlotExpansion
                 }
                 if (id == null) { Trace("no visit"); return; }
                 var client = queue.Find(c => c?.identifier == id);
-                bool custom = id == LunSchedule.Medical || id == LunSchedule.Friday;
+                bool custom = id == LunSchedule.Medical || id == LunSchedule.Friday || id == LunSchedule.Night;
                 if (custom)
                 {
                     if (client != null) return;
-                    client = id == LunSchedule.Medical ? Medical() :
-                        LunVisitor.CreateFriday(store, state.Line, day == 26 ? 0 : state.Rank, day, state.Favor, Purchase,
+                    client = id == LunSchedule.Night ? Night(store,token,state) : id == LunSchedule.Medical ? Medical() :
+                        LunVisitor.CreateFriday(store, state.Line, c => Arrive(c,token,day),
+                            report => {
+                                if (service.IsTokenCurrent(token) && StoreStation.GetDayCounter()==day && day>26)
+                                    Change(token,s=>report.Confirm(s));
+                            },
                             phase => UpdateFriday(token,day,phase));
                     manager.AddClient(client);
                     if (!queue.Contains(client)) { Error("queue rejected " + id); return; }
@@ -183,8 +189,9 @@ namespace PlotExpansion
                     return;
                 }
                 scheduled = client;
-                BindOffers(client,token,new LunPurchase(day,state.Line,day == 26 ? 0 : state.Rank,
-                    id == LunSchedule.Friday ? LunRules.GetAddictionTier(state) : LunRules.GetAddictionTier(LunLines.Grey,level)));
+                if (id == LunSchedule.Night) { Trace("queued=" + id); return; }
+                if (id != LunSchedule.Friday)
+                    BindOffers(client,token,new LunPurchase(day,state.Line,state.Rank,LunRules.GetAddictionTier(LunLines.Grey,level)));
                 if (id != LunSchedule.Friday) BindTrade(client,store,day,token);
                 if (day == 12) BindRefusal(client,store,token);
                 if (day == 16) BindDuty(client,store,token,state);
@@ -206,6 +213,17 @@ namespace PlotExpansion
         }
 
         private StoreClient scheduled;
+
+        private FridayReport Arrive(StoreClient c, SaveSessionToken token, int day)
+        {
+            if (c != scheduled || StoreStation.GetDayCounter()!=day ||
+                !service.TryCopyState(token,out var state,out _) || state.LastVisitDay != day) return null;
+            var report = new FridayReport(state,day);
+            if (!Change(token,report.Freeze)) return null;
+            Purchase(c,report.Line,day,report.Rank);
+            BindOffers(c,token,new LunPurchase(day,report.Line,report.Rank,report.Tier));
+            return report;
+        }
 
         private void UpdateFriday(SaveSessionToken token, int day, string phase)
         {

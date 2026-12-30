@@ -1,0 +1,96 @@
+--- A ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=29 split=white native=0 favor=0
+[M3] day=29 tick=29 line=white exposure=0
+[M3] day=29 queued=plotlun_night
+[M3] day=29 LEN-D29-OPEN
+[M3] day=29 LEN-D29-NIGHT
+[M3] day=29 LEN-D29-W-ASK
+[M3] day=29 night ready=True
+[M3] day=29 LEN-D29-WRONG
+[P0] D29 night wrong=False target=True budget=100 cash=550 native=0 favor=0 mask=0 early=0 last=29 line=white inspection=False/6/0
+[M3] day=29 night paid=12 credited=True
+[M3] day=29 LEN-D29-OK
+[P0] D29 mixed remains=False/True repeatAllowed=False budget=88 cash=562 native=0 favor=20 mask=0 early=0 last=29 line=white inspection=False/6/0
+[P0] D29 night gone=True opp=done thanks=True rank=1 cash=562 native=0 favor=20 mask=0 early=0 last=29 line=white inspection=False/6/0
+[M3] day=33 tick=33 line=white exposure=0
+[M2] f=5971 slot=16 menu=0 created route=white rank=0
+[M3] day=33 queued=plotlun_fri line=white favor=20 native=0 count=5
+[M2] f=6342 slot=16 menu=0 arrival day=33 favor=60 rank=3 batch=25 budget=182
+[P0] D33 save guard=somebody is at the counter cash=562 native=0 favor=60 mask=0 early=0 last=33 line=white inspection=False/6/0
+[M2] f=7971 slot=16 menu=0 buy
+[M3] day=33 friday=buy
+[P0] D33 rank=4 frozen=3 phase=buy reported=25 review=34 thanks=False cash=562 native=0 favor=80 mask=0 early=0 last=33 line=white inspection=False/6/0
+[M2] f=10757 slot=16 menu=0 bell Buy
+[M3] day=33 friday=nearness
+[M2] f=10757 slot=16 menu=1 shown help=True handoff=True
+[P0] D33 menu=3 cash=562 native=0 favor=80 mask=0 early=0 last=33 line=white inspection=False/6/0
+[M2] f=11418 slot=16 menu=1 exit
+[M2] f=11714 slot=16 menu=1 dismiss
+[M3] day=33 friday=cleared
+--- B ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[P0] D1 factory=unique_lun_retirement item=raw_meat n=1 days=14 pay=278 rep=2 active=False seen=False cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[M3] day=13 tick=13 line= exposure=0
+[M3] day=13 no visit
+[P0] D13 D13 native seller=False cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+--- C ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[P0] D1 factory=unique_lun_retirement item=raw_meat n=1 days=14 pay=278 rep=2 active=False seen=False cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[M3] day=13 tick=13 line= exposure=0
+[M3] day=13 no visit
+[P0] D13 D13 native seller=False story=False cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D13 factory fallback cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D13 seller arrestable=True serious=False wanted=False intercept=False cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D13 goods=large_purple_injector grade= cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D13 goods=topical_bandage_item grade= cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D13 goods=topical_bandage_item grade= cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+--- D ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[P0] D1 factory=unique_lun_retirement item=raw_meat n=1 days=14 pay=278 rep=2 active=False seen=False cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D1 dust grade=CONTRABAND_LEVEL_MID serious=True cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[M3] day=9 tick=9 line= exposure=0
+[P0] D9 native seller=False story=False cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D9 factory fallback cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D9 seller arrestable=True serious=False wanted=False intercept=False cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D9 goods=salve grade= cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D9 goods=caffeine_pill grade= cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+[P0] D9 goods=caffeine_pill grade= cash=550 native=0 favor=0 mask=0 early=0 last=0 line= inspection=False/6/0
+--- E ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=29 split=white native=0 favor=0
+[M3] day=29 tick=29 line=white exposure=0
+[M3] day=29 queued=plotlun_night
+[M3] day=29 LEN-D29-OPEN
+[M3] day=29 LEN-D29-NIGHT
+[M3] day=29 LEN-D29-G-ASK
+[M3] day=29 night ready=True
+[M3] day=29 LEN-D29-WRONG
+[P0] D29 night wrong=False target=True budget=100 cash=550 native=0 favor=0 mask=0 early=0 last=0 line=grey inspection=False/6/0
+[M3] day=29 LEN-D29-LEAVE-NONE
+[P0] D29 night gone=True opp=open thanks=True rank=0 cash=550 native=0 favor=0 mask=0 early=0 last=0 line=grey inspection=False/6/0
+[M3] day=33 tick=33 line=grey exposure=1
+[M2] f=6391 slot=17 menu=0 created route=grey rank=0
+[M3] day=33 queued=plotlun_fri line=grey favor=0 native=0 count=4
+[M2] f=6763 slot=17 menu=0 arrival day=33 favor=0 rank=0 batch=0 budget=77
+[P0] D33 save guard=somebody is at the counter cash=550 native=0 favor=0 mask=0 early=0 last=33 line=grey inspection=False/6/0
+[M2] f=7132 slot=17 menu=0 buy
+[M3] day=33 friday=buy
+[P0] D33 rank=0 frozen=0 phase=buy reported=0 review= thanks=False cash=550 native=0 favor=0 mask=0 early=0 last=33 line=grey inspection=False/6/0
+[M2] f=11176 slot=17 menu=0 bell Buy
+[M3] day=33 friday=nearness
+[M2] f=11176 slot=17 menu=1 shown help=False handoff=True
+[P0] D33 menu=2 cash=550 native=0 favor=0 mask=0 early=0 last=33 line=grey inspection=False/6/0
+[M2] f=11838 slot=17 menu=1 exit
+[M2] f=12135 slot=17 menu=1 dismiss
+[M3] day=33 friday=cleared

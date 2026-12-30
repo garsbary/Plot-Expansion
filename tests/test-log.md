@@ -1,5 +1,9 @@
 # 游戏内验证记录
 
+## D29、晋升播报、S-05（2026-12-30）
+
+[专访与跨级评查](reports/m3-schedule/night.md) · [退休派对与早期商人](reports/m3-schedule/retirement.md) · [实机摘录](reports/m3-schedule/night.txt)。核心 5076、日志 39 通过。D33 额外贡献为模拟，未执行真实举报或委托交付。
+
 ## M4-A 与 S-09-B（2026-12-30）
 
 [商品资格、介绍中断修复、预算和跨进程读回](reports/m3-schedule/interrupt.md)。实售及普通客回归通过，盘查仅模拟。核心 4305 项、日志 39 项通过。

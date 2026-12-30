@@ -43,6 +43,16 @@ namespace PlotExpansion
             var p = PlayerStore.Instance;
             if (!Valid(t) || p.storeState != PlayerStore.StoreState.MORNING || p.endlessMode ||
                 StoreStation.GetDayCounter()!=1 || p.currentClientInstance != null) yield break;
+            if (scenario == "merchant" || scenario == "chemist")
+            {
+                yield return MerchantSample(t,p);
+                yield break;
+            }
+            if (scenario == "night" || scenario == "nightbell")
+            {
+                yield return NightTest(t,p,scenario == "nightbell");
+                yield break;
+            }
             if (scenario == "memory")
             {
                 // Morning-only persistence fixture. Simulated prior facts, no actual arrest.

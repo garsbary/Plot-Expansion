@@ -48,6 +48,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Include="0Harmony" Condition="'$(P0Batch)' == 'true'" HintPath="$(ManagedDir)\0Harmony.dll" Private="false" />
     <Reference Include="Assembly-CSharp">
       <HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath>
       <Private>false</Private>

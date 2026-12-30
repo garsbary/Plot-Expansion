@@ -1,0 +1,96 @@
+--- A ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[gate] D1 dev=False bed=True bell=True refuse=True map=True
+[M3] day=33 split=white native=0 favor=0
+[M3] day=33 tick=33 line=white exposure=0
+[gate] D33 morning bed=现在无法睡觉 endUI=False visit=False mapOpen=False
+[M2] f=1257 slot=16 menu=0 created route=white rank=0
+[M3] day=33 queued=plotlun_fri line=white favor=0 native=0 count=2
+[gate] D33 stack=inventor/True,plotlun_fri/True,scavGeneral/True,scavBlood/True
+[M3] day=33 no visit
+[gate] D33 repeat count=1
+[gate] D33 baseline can=True tip=遣散所有剩余顾客并结束本日营业 confirm=True state=OPEN
+[gate] D33 native landlord can=False tip=暂时无法结束营业，队列中还有重要人物 confirm=False state=OPEN
+[gate] D33 direct queued can=False tip=暂时无法结束营业，队列中还有重要人物 confirm=False state=OPEN
+[gate] D33 missing can=True tip=遣散所有剩余顾客并结束本日营业 confirm=True state=OPEN
+[gate] D33 scoped queued can=False tip=暂时无法结束营业，队列中还有重要人物 confirm=False state=OPEN
+[gate] D33 both can=False tip=暂时无法结束营业，队列中还有重要人物 confirm=False state=OPEN
+[gate] D33 only native can=False tip=暂时无法结束营业，队列中还有重要人物 confirm=False state=OPEN
+[gate] D33 stub=11 held=True orphanAllows=True
+[gate] D33 stub=12 held=True orphanAllows=True
+[gate] D33 stub=16 held=True orphanAllows=True
+[gate] D33 stub=21 held=True orphanAllows=True
+[gate] D33 stub=26 held=True orphanAllows=True
+[gate] D33 stub=29 held=True orphanAllows=True
+[gate] D33 stub=36 held=True orphanAllows=True
+[gate] D33 stub=41 held=True orphanAllows=True
+[gate] D33 stub=56 held=True orphanAllows=True
+[gate] D33 stub=61 held=True orphanAllows=True
+[M2] f=2452 slot=16 menu=0 arrival day=33 favor=0 rank=0 batch=0 budget=114
+[M2] f=2691 slot=16 menu=0 buy
+[M3] day=33 friday=buy
+[gate] D33 current baseline can=True tip=遣散所有剩余顾客并结束本日营业 confirm=True state=OPEN
+[gate] D33 direct current can=False tip=暂时无法结束营业，队列中还有重要人物 confirm=False state=OPEN
+[gate] D33 direct hits=0 dismissable=False bellLock=0
+[gate] D33 scoped current can=False tip=暂时无法结束营业，队列中还有重要人物 confirm=False state=OPEN
+[M2] f=3401 slot=16 menu=0 bell Buy
+[M3] day=33 friday=nearness
+[M2] f=3401 slot=16 menu=1 shown help=False handoff=True
+[gate] D33 scoped hits=1 menu=2 can=False
+[M2] f=3897 slot=16 menu=1 exit
+[M2] f=4193 slot=16 menu=1 dismiss
+[M3] day=33 friday=cleared
+[gate] D33 after exit can=True tip=遣散所有剩余顾客并结束本日营业 confirm=True state=OPEN
+[gate] D33 stub current can=False
+[gate] D33 forced release can=True tip=遣散所有剩余顾客并结束本日营业 confirm=True state=OPEN
+[gate] D33 detached
+--- B ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[gate] D1 dev=False bed=True bell=True refuse=True map=True
+[M3] day=33 split=white native=0 favor=0
+[M3] day=33 tick=33 line=white exposure=0
+[gate] D33 morning bed=现在无法睡觉 endUI=False visit=False mapOpen=False
+[M2] f=1565 slot=17 menu=0 created route=white rank=0
+[M3] day=33 queued=plotlun_fri line=white favor=0 native=0 count=2
+[gate] D33 stack=inventor/True,plotlun_fri/True,scavCrate/True,scavBlood/True
+[M3] day=33 no visit
+[gate] D33 repeat count=1
+[gate] D33 skip prompt=True
+[gate] D33 closed=CLOSED current=False queued=False
+[gate] D33 endUI=True
+[M3] day=34 tick=34 line=white exposure=0
+[M3] day=34 staged for native save
+[gate] D34 after sleep=MORNING
+[M3] day=40 tick=40 line=white exposure=0
+[gate] D40 morning bed=现在无法睡觉 endUI=False visit=False mapOpen=False
+[M2] f=5010 slot=17 menu=0 created route=white rank=0
+[M3] day=40 queued=plotlun_fri line=white favor=0 native=0 count=3
+[gate] D40 stack=serpico1/True,inventor/True,plotlun_fri/True,cluelessTouristBuyer/True,junker/True
+[M3] day=40 no visit
+[gate] D40 repeat count=1
+[gate] D40 skip prompt=True
+[gate] D40 closed=CLOSED current=False queued=False
+[gate] D40 endUI=True
+[M3] day=41 tick=41 line=white exposure=0
+[M3] day=41 staged for native save
+[gate] D41 after sleep=MORNING
+--- C ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[lab] target=2 history=1 pending=1 favor=90 goods=150
+[lab] target=3 history=3 pending=3 favor=70 goods=100
+[lab] target=4 history=7 pending=7 favor=40 goods=50
+[lab] target=5 history=15 pending=15 favor=0 goods=0
+[M3] day=61 split=white native=0 favor=0
+[M3] day=61 tick=61 line=white exposure=0
+[M3] day=61 staged for native save
+[lab] history=15 grey=B white=C line=white rank=3 reported=7 thirdGrey=True batch=0
+--- D ---
+[M3] day=61 loaded line=white favor=60 last=0 mask=0 early=0 tick=61 exposure=0
+[M3] day=61 memory spoken=False drug=False report=False introduced=False
+[lab] history=15 grey=B white=C line=white rank=3 reported=7 thirdGrey=True batch=0

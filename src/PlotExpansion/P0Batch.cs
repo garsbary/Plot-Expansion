@@ -17,7 +17,7 @@ namespace PlotExpansion
         private void StartBatch(SaveSessionToken token)
         {
             batch = null;
-            if (token == null || StoreStation.GetDayCounter() != 1 || string.IsNullOrEmpty(token.RunId)) return;
+            if (token == null || string.IsNullOrEmpty(token.RunId)) return;
             var config = typeof(LunScheduler).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
                 .Single(x => x.Key == "P0Test").Value;
             var key = token.SlotId + "/" + token.RunId + "/";
@@ -25,6 +25,12 @@ namespace PlotExpansion
             if (entry == null) return;
             batch = token;
             scenario = entry.Substring(key.Length);
+            if (scenario=="history" && StoreStation.GetDayCounter()==61)
+            {
+                CheckHistory(token);
+                return;
+            }
+            if (StoreStation.GetDayCounter()!=1) { batch=null; return; }
             DialogUIManager.Instance.StartCoroutine(BatchRun(token));
         }
 
@@ -43,6 +49,16 @@ namespace PlotExpansion
             var p = PlayerStore.Instance;
             if (!Valid(t) || p.storeState != PlayerStore.StoreState.MORNING || p.endlessMode ||
                 StoreStation.GetDayCounter()!=1 || p.currentClientInstance != null) yield break;
+            if (scenario=="history")
+            {
+                WriteHistory(t,p);
+                yield break;
+            }
+            if (scenario=="gate" || scenario=="skip")
+            {
+                yield return GateTest(t,p,scenario=="skip");
+                yield break;
+            }
             if (scenario == "merchant" || scenario == "chemist")
             {
                 yield return MerchantSample(t,p);

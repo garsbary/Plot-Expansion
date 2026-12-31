@@ -1,6 +1,8 @@
 # 伦警官前期与定访交互审查
 
-[决定 D-96–104 与待定表](../decisions/decisions.md) · [实现规格](len-v0.1-implementation-spec.md) · [时间线](../story/timeline.md) · [58bf18c 复核](len-service-shutter-review.md)
+[决定 D-96–105 与待定表](../decisions/decisions.md) · [实现规格](len-v0.1-implementation-spec.md) · [时间线](../story/timeline.md) · [b911ff9 复核](len-service-shutter-review.md)
+
+> D-105 取代原版逐件正增长，见 U-10。旧样本与历史说明保留取证用途，D16 原生 +2 必须限制为本访总计最多 +1。
 
 ## 晋升复核
 

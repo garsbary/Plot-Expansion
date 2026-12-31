@@ -8,8 +8,8 @@ namespace PlotExpansion.Core
     internal sealed class FridayReport
     {
         private static readonly int[] Priority = { 6, 3, 2, 1, 4, 5 };
-        private static readonly string[] Abilities = { "", "自动预警", "盘查替换", "收缴物资", "证据消除", "治安部物资" };
-        private static readonly string[] Names = { "", "值夜班", "换电池", "累计上缴", "举报商人", "退休派对", "社区维稳" };
+        private static readonly string[] Names={"","NIGHT","BATTERY","TURNIN","MERCHANT","PARTY","STABILITY"};
+        private readonly string high,low;
         internal readonly int Day, Rank, Tier, Favor, Previous, Batch;
         internal readonly string Line;
         internal readonly bool Thanks, Prior, Warn, Help, Weak;
@@ -37,6 +37,8 @@ namespace PlotExpansion.Core
             Previous = Math.Min(5,Previous);
             if (day == 26) return;
             Batch = Done(s) & ~priorMask;
+            high=LunRules.Introduction(s,Rank);
+            low=LunRules.Introduction(s,Rank-1);
             Thanks = s.ThanksPending;
             Prior = s.PriorPending || (Thanks && Line==LunLines.White && s.OverreachHistory!=0);
             Weak = s.LowPotencyFeedbackPending;
@@ -50,31 +52,32 @@ namespace PlotExpansion.Core
             if (Thanks) yield return "[LEN-FRI-RECOVER-THANKS]";
             if (Prior) yield return "[LEN-FRI-RECOVER-PRIOR]";
             if (Weak) yield return "[LEN-LOW-POTENCY]";
-            int count = 0;
-            for (int bits = Batch; bits != 0; bits &= bits - 1) count++;
-            bool main = true;
-            foreach (int id in Priority)
+            bool main=true;
+            foreach(int id in Priority)
             {
-                if ((Batch & (1 << (id-1))) == 0) continue;
-                yield return (main ? "[主要贡献 " : "[次要贡献 ") + Names[id] + "]";
-                if (count >= 4)
-                {
-                    yield return "还有些事，我就不一件件说了。";
-                    yield return "总之，这段时间你可帮了我不少忙。";
-                    break;
-                }
-                main = false;
+                if((Batch & (1<<(id-1)))==0) continue;
+                yield return "[LEN-FRI-"+Names[id]+(main?"-MAIN":"-SHORT")+(id==4?"-ALT":"")+"]";
+                main=false;
             }
-            if (Rank <= Previous) yield break;
-            if (Rank == 5)
+            if(Rank<=Previous) yield break;
+            bool two=Rank-Previous==2;
+            bool grey=Line==LunLines.Grey;
+            string route=grey?"G":"W";
+            yield return "[LEN-FRI-RANK-"+(two?"DOUBLE-":"")+route+"]";
+            if(two && Previous==0)
             {
-                if (Previous < 4) yield return "[集中表彰前两句]";
-                yield return "[晋升 5级 D12遇袭回忆]";
+                yield return "[LEN-FRI-PAIR12-"+route+"]";
+                yield break;
             }
-            else if (Rank-Previous > 1) yield return "[集中表彰 " + Rank + "级]";
-            else yield return (Line == LunLines.Grey ? "[灰线晋升 " : "[白线晋升 ") + Rank + "级]";
-            for (int i = Previous+1; i <= Rank; i++) yield return "[介绍 " + Abilities[i] + "]";
+            if(two) yield return "[LEN-FRI-RANK"+(Rank-1)+"-BRIEF"+(low=="B"?"-G-PRIOR":"")+"]";
+            string suffix=Rank==1 || high=="A" ? (grey?"INFO-G":"INFO") :
+                high=="unknown"?"GENERIC":route+"-PRIOR";
+            yield return "[LEN-FRI-RANK"+Rank+"-"+suffix+"]";
         }
+
+        internal string Lead(string id) => Previous==3 && Rank==5 && high=="A" &&
+            id.StartsWith("[LEN-FRI-RANK5-INFO",StringComparison.Ordinal) ?
+            (Line==LunLines.Grey?"另外，":"对了，"):"";
 
         internal void Freeze(LunState s)
         {

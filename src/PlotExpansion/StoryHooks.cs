@@ -59,6 +59,7 @@ namespace PlotExpansion
                 After(typeof(PlayerStore),"CanEndDay",nameof(CheckGate));
                 After(typeof(PlayerStore),"SellItem",nameof(AfterSale));
                 After(typeof(PlayerStore),"CreateStolenReportReward",nameof(AfterReport));
+                After(typeof(PlayerStore),"OnCustomerReported",nameof(AfterWanted));
                 After(typeof(StoreRequest),"CanActivateRequest",nameof(CheckRetirement));
                 After(typeof(StoreRequest),"DispenseReward",nameof(Paid));
                 After(typeof(StoreRequest),"FillRequest",nameof(Delivered));
@@ -135,16 +136,41 @@ namespace PlotExpansion
         {
             try
             {
-                if(__result==null || __instance!=PlayerStore.Instance || __0==null || __0.isWanted ||
-                    !__0.IsSellingContraband() || !Live(out var a,out var t)) return;
-                var reward=__result;
-                __result=()=>{
-                    reward();
-                    if(active==a && a.service.IsTokenCurrent(t))
-                        a.Change(t,s=>PromotionWindow.Record(s,4,StoreStation.GetDayCounter()));
-                };
+                if(__0!=null && !__0.isWanted)
+                    __result=TrackReward(__instance,__0,__result);
             }
             catch(Exception e) { Error("report observation "+e); }
+        }
+
+        // 102-REV2 IL_01e0: wanted success installs a separate closure. Fail closed
+        // if a game update changes that binding or a special NPC intercepts reporting.
+        private static void AfterWanted(PlayerStore __instance)
+        {
+            try
+            {
+                var field=AccessTools.Field(typeof(PlayerStore),"onSecAlarmLeftAction");
+                var action=field?.GetValue(__instance) as Action;
+                if(action?.Target==null || action.Method.Name!="<OnCustomerReported>b__0") return;
+                var client=AccessTools.Field(action.Target.GetType(),"storeClient")?.GetValue(action.Target) as StoreClient;
+                if(client==null || !client.isWanted) return;
+                var wrapped=TrackReward(__instance,client,action);
+                if(wrapped!=action) field.SetValue(__instance,wrapped);
+            }
+            catch(Exception e) { Error("wanted observation "+e); }
+        }
+
+        private static Action TrackReward(PlayerStore store,StoreClient client,Action reward)
+        {
+            if(reward==null || store!=PlayerStore.Instance ||
+               store.currentClientInstance?.GetClientBlueprint()!=client || !client.reported ||
+               !client.IsSellingContraband() || !Live(out var a,out var t)) return reward;
+            bool observed=false;
+            return ()=>{
+                reward();
+                if(observed || active!=a || !a.service.IsTokenCurrent(t)) return;
+                observed=true;
+                a.Change(t,s=>PromotionWindow.Record(s,4,StoreStation.GetDayCounter()));
+            };
         }
 
         private static void CheckRetirement(StoreRequest __0,ref bool __result)

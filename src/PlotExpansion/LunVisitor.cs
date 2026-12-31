@@ -107,7 +107,17 @@ namespace PlotExpansion
                         tail.SetStartAction(()=>{ if(visitor.Owns()) confirm(report,finished); });
                     previous=text;
                 }
-                foreach (var text in report.Lines()) Append(text);
+                foreach (var id in report.Lines())
+                {
+                    string lead=report.Lead(id);
+                    foreach(string line in FridayText.Resolve(id,report.Rank))
+                    {
+                        Append(lead+line);
+                        previous=null;
+                        lead="";
+                    }
+                    previous=id;
+                }
                 if (report.Warn)
                 {
                     var m = store.storeClientManager;

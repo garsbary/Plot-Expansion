@@ -21,6 +21,38 @@ namespace PlotExpansion.Tests
 
         private static void TestUnifiedWindow()
         {
+            foreach(var route in new[]{"white","grey"})
+            for(int old=0;old<=5;old++)
+            for(int n=1;n<=Math.Min(2,6-old);n++)
+            {
+                var model=Promotions((1<<old)-1,false,route);
+                model.ReportedMask=(1<<old)-1;
+                model.Favor=20;
+                for(int i=old;i<old+n;i++)
+                {
+                    model.Opps[i].State="open";
+                    LunRules.CompleteOpportunity(model,i+1,50);
+                }
+                var batch=W.Open(model,61);
+                var lines=batch.Lines().ToArray();
+                int delta=Math.Min(5,old+n)-old;
+                string suffix=route=="grey"?"G":"W";
+                Check("both grants",20+20*n,model.Favor);
+                Check("rank only once",delta>0?1:0,lines.Count(x=>x.StartsWith("[LEN-FRI-RANK-")));
+                if(delta>0) Check("rank route","[LEN-FRI-RANK-"+(delta==2?"DOUBLE-":"")+suffix+"]",lines[n]);
+                if(old==0 && n==2) Check("combined","[LEN-FRI-PAIR12-"+suffix+"]",lines.Last());
+                if(delta==2 && old>0) Check("brief",true,lines[n+1].Contains("BRIEF"));
+                if(old==3 && n==2) Check("lead",route=="grey"?"另外，":"对了，",batch.Lead(lines.Last()));
+                if(delta==0) Check("five",n,lines.Length);
+                batch.Confirm(model);
+                Check("D91",route=="white" && old<3 && old+n>=3?62:0,model.RoutineReview?.ScheduledDay??0);
+            }
+            var choice=Contributions((1,29),(3,26),(4,27));
+            Check("primary before night","[LEN-FRI-TURNIN-MAIN][LEN-FRI-NIGHT-SHORT]",
+                string.Concat(W.Open(choice,33).Lines().Take(2)));
+            var seller=Contributions((5,64),(4,63));
+            Check("primary before party","[LEN-FRI-MERCHANT-MAIN-ALT][LEN-FRI-PARTY-SHORT]",
+                string.Concat(W.Open(seller,68).Lines().Take(2)));
             for(int code=0;code<4096;code++)
             {
                 int paid=0,told=0,earned=0;

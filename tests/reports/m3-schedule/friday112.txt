@@ -1,0 +1,41 @@
+[M3] day=60 loaded line=white favor=10 last=56 mask=0 early=0 tick=60 exposure=0
+[M3] day=60 memory spoken=False drug=False report=False introduced=False
+[104] legacy day=60 peace=failed/7 third=earned report=earned rank=0 favor=10 thanks=True low=True paid=0 told=0 last=54 patrol=0
+[M3] day=61 tick=61 line=white exposure=0
+[M3] day=61 queued=plotlun_patrol
+[112] day=61 queued=True gate=False others=3
+[M3] day=61 confirmed=plotlun_patrol
+[104] after day=61 peace=patrolled/7 third=earned report=earned rank=0 favor=10 thanks=True low=True paid=0 told=0 last=54 patrol=61
+[112] day=61 bell=False leave=False released=True next=True
+[M3] day=68 tick=68 line=white exposure=0
+[M2] f=2775  menu=0 created route=white rank=0
+[M3] day=68 queued=plotlun_fri line=white favor=10 native=0 count=4
+[112] day=68 queued=True gate=False others=3
+[M2] f=3809  menu=0 arrival day=68 favor=50 rank=2 batch=20 budget=217
+[M2] f=4632  menu=0 buy
+[M3] day=68 friday=buy
+[104] buy day=68 peace=released/7 third=done report=earned rank=2 favor=50 thanks=False low=False paid=20 told=20 last=68 patrol=61
+[M2] f=4707  menu=0 bell Buy
+[M3] day=68 friday=nearness
+[M2] f=4707  menu=1 shown help=True handoff=True
+[M2] f=4782  menu=1 exit
+[M2] f=4933  menu=1 dismiss
+[M3] day=68 friday=cleared
+[104] after day=68 peace=released/7 third=done report=earned rank=2 favor=50 thanks=False low=False paid=20 told=20 last=68 patrol=61
+[112] day=68 bell=True leave=True released=True next=True
+[M3] day=75 tick=75 line=white exposure=0
+[M2] f=5007  menu=0 created route=white rank=0
+[M3] day=75 queued=plotlun_fri line=white favor=50 native=0 count=4
+[112] day=75 queued=True gate=False others=3
+[M2] f=6040  menu=0 arrival day=75 favor=70 rank=3 batch=8 budget=235
+[M2] f=6792  menu=0 buy
+[M3] day=75 friday=buy
+[104] buy day=75 peace=released/7 third=done report=done rank=3 favor=70 thanks=False low=False paid=28 told=28 last=75 patrol=61
+[M2] f=6867  menu=0 bell Buy
+[M3] day=75 friday=nearness
+[M2] f=6867  menu=1 shown help=True handoff=True
+[M2] f=6943  menu=1 exit
+[M2] f=7094  menu=1 dismiss
+[M3] day=75 friday=cleared
+[104] after day=75 peace=released/7 third=done report=done rank=3 favor=70 thanks=False low=False paid=28 told=28 last=75 patrol=61
+[112] day=75 bell=True leave=True released=True next=True

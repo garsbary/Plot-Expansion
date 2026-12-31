@@ -30,6 +30,13 @@ namespace PlotExpansion.Tests
                 snapshot.Rank != 3 || snapshot.Opps[3].State != OpportunityStates.Earned ||
                 new FridayReport(snapshot,40).Batch != 0 ||
                 PromotionWindow.Open(snapshot,40).Batch != 8 || snapshot.Rank != 4) return 5;
+            if(!LunStateCodec.TryDeserialize(Console.ReadLine(),out var retry,out _) ||
+               !retry.PriorPending || retry.ThanksPending || retry.Favor!=40 ||
+               PromotionWindow.Open(retry,33)!=null) return 6;
+            var resumed=PromotionWindow.Open(retry,40);
+            if(!resumed.Prior || resumed.Batch!=5 || retry.Favor!=40 || !resumed.Confirm(retry) ||
+               retry.PriorPending || retry.ReportedMask!=5) return 7;
+            if(PromotionWindow.Open(retry,47).Batch!=8 || retry.Favor!=60) return 8;
             return 0;
         }
 
@@ -107,6 +114,11 @@ namespace PlotExpansion.Tests
                         process.StandardInput.WriteLine(line);
                     }
                     process.StandardInput.WriteLine(SerializeOrNull(ReportFixture()));
+                    var retry=Contributions((1,29),(3,26),(4,27));
+                    retry.OverreachHistory=2;
+                    retry.ThanksPending=true;
+                    PromotionWindow.Open(retry,33).Progress(retry,"[LEN-FRI-RECOVER-THANKS]");
+                    process.StandardInput.WriteLine(SerializeOrNull(retry));
                     process.StandardInput.Close();
                     process.WaitForExit();
                     Check("fresh process Sunday suppresses reduction", 0, process.ExitCode);

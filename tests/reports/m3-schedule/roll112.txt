@@ -1,0 +1,31 @@
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[roll] day=51 plan=False active=False future=0 lock=False peace=idle store=MORNING cash=550
+[M3] day=51 split=white native=0 favor=0
+[M3] day=51 tick=51 line=white exposure=0
+[M3] day=52 tick=52 line=white exposure=0
+[M3] day=52 staged for native save
+[roll] day=52 plan=True active=False future=5 lock=False peace=idle store=MORNING cash=545
+[M3] day=53 tick=53 line=white exposure=0
+[M3] day=53 staged for native save
+[roll] day=53 plan=True active=False future=6 lock=False peace=idle store=MORNING cash=540
+[M3] day=54 tick=54 line=white exposure=0
+[M3] day=54 staged for native save
+[roll] day=54 plan=True active=False future=6 lock=False peace=idle store=MORNING cash=535
+[M3] day=55 tick=55 line=white exposure=0
+[M3] day=55 staged for native save
+[roll] day=55 plan=True active=False future=3 lock=False peace=idle store=MORNING cash=530
+[M3] day=56 tick=56 line=white exposure=0
+[M3] day=56 staged for native save
+[M3] day=56 riot active=True
+[roll] day=56 plan=False active=True future=2 lock=False peace=idle store=MORNING cash=525
+[M3] day=57 tick=57 line=white exposure=0
+[M3] day=57 staged for native save
+[roll] day=57 plan=False active=True future=2 lock=False peace=skipped store=MORNING cash=520
+[M3] day=58 tick=58 line=white exposure=0
+[M3] day=58 staged for native save
+[roll] day=58 plan=False active=True future=2 lock=False peace=skipped store=MORNING cash=515
+[M3] day=59 tick=59 line=white exposure=0
+[M3] day=59 staged for native save
+[roll] day=59 plan=False active=False future=2 lock=False peace=skipped store=MORNING cash=510

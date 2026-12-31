@@ -163,7 +163,7 @@ namespace PlotExpansion
         {
             if(reward==null || store!=PlayerStore.Instance ||
                store.currentClientInstance?.GetClientBlueprint()!=client || !client.reported ||
-               !client.IsSellingContraband() || !Live(out var a,out var t)) return reward;
+               !client.IsClientSelling() || !client.IsSellingContraband() || !Live(out var a,out var t)) return reward;
             bool observed=false;
             return ()=>{
                 reward();

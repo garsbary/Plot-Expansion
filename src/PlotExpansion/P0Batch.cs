@@ -25,6 +25,16 @@ namespace PlotExpansion
             if (entry == null) return;
             batch = token;
             scenario = entry.Substring(key.Length);
+            if(scenario=="report112" && StoreStation.GetDayCounter()==59)
+            {
+                DialogUIManager.Instance.StartCoroutine(ReportSample(token));
+                return;
+            }
+            if (scenario=="reachMax" && StoreStation.GetDayCounter()==60)
+            {
+                DialogUIManager.Instance.StartCoroutine(FridaySample(token));
+                return;
+            }
             if (scenario=="window" && StoreStation.GetDayCounter()==60)
             {
                 DialogUIManager.Instance.StartCoroutine(PatrolSample(token));
@@ -54,6 +64,11 @@ namespace PlotExpansion
             var p = PlayerStore.Instance;
             if (!Valid(t) || p.storeState != PlayerStore.StoreState.MORNING || p.endlessMode ||
                 StoreStation.GetDayCounter()!=1 || p.currentClientInstance != null) yield break;
+            if (scenario=="roll112")
+            {
+                yield return RolloverSample(t,p);
+                yield break;
+            }
             if (scenario=="window")
             {
                 WindowSample(t,p);

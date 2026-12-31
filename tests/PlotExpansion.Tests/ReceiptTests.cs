@@ -53,6 +53,21 @@ namespace PlotExpansion.Tests
             Check("valid handoff source",true,LunRules.TryAccrueAddiction(dual,AddictionSource.Contraband));
             LunRules.FinishFriday(dual);
             Check("D26 no overreach",(12,2),(dual.Addiction,dual.WeeklyAddictionGained));
+            foreach(bool handoff in new[]{false,true})
+            {
+                var sample=Fresh();
+                sample.Visit=null;
+                sample.Addiction=3;
+                var arrival=PromotionWindow.Open(sample,26);
+                Check("E arrival",(1,0,30,false),(arrival.Tier,arrival.Rank,arrival.Favor,arrival.Help));
+                LunRules.Received(sample,"pure_white_injector",false,0,false);
+                LunRules.Received(sample,"pure_white_injector",false,0,false);
+                if(handoff && LunRules.KeepsHandoff(sample.Line,arrival.Tier,"dream_dust"))
+                    LunRules.TryAccrueAddiction(sample,AddictionSource.Contraband);
+                LunRules.FinishFriday(sample);
+                var night=ReloadWindow(sample);
+                Check("E after load",handoff?(5,2):(4,1),(night.Addiction,night.WeeklyAddictionGained));
+            }
             var weak=Fresh();
             LunRules.Received(weak,"dream_dust",false,1,false);
             LunRules.FinishFriday(weak);

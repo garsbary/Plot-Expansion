@@ -184,3 +184,4 @@ Windows，1.0.2.2，独立新档 D1。两轮退出重进，原 DLL 和存档均�
 - 2026-12-31 [晋升延期及维稳分支](reports/m3-schedule/deferred.md)，纯规则核心 16599、日志 39 通过。
 - 2026-12-31 [D61 巡逻、关闸和跨进程兑现](reports/m3-schedule/window.md)，核心 17006、日志 39 通过。
 - 2026-12-31 [D29 三档增量 E](reports/m3-schedule/reach.md) 与 [D-96 至 D-99 无实罚回归](reports/m3-schedule/window.md)，核心 17074、日志 39 通过。
+- 2027-01-01 [D-105–112 统一兑现、存档隔离及实机](reports/m3-schedule/settlement112.md)，核心 49965、日志 39 通过。样本 E 到 D29 成瘾 4，D68/75 跳日播完，D52–59 原生日切，D112 无实罚模拟。

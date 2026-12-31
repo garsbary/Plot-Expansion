@@ -21,6 +21,46 @@ namespace PlotExpansion.Tests
 
         private static void TestUnifiedWindow()
         {
+            foreach(bool reverse in new[]{false,true})
+            foreach(int mask in Enumerable.Range(0,64))
+            {
+                var tied=Contributions(Enumerable.Range(1,6).Where(i=>(mask&(1<<(i-1)))!=0)
+                    .OrderBy(i=>reverse?-i:i).Select(i=>(i,29)).ToArray());
+                int expected=new[]{6,2,1,5,3,4}.Where(i=>(mask&(1<<(i-1)))!=0)
+                    .Take(2).Sum(i=>1<<(i-1));
+                Check("independent of callback order",expected,W.Open(tied,33).Batch);
+            }
+            foreach(int history in Enumerable.Range(0,16))
+            foreach(bool grey in new[]{false,true})
+            {
+                var oldThree=Promotions(7,false,grey?"grey":"white");
+                oldThree.ReportedMask=7;
+                oldThree.OverreachHistory=history;
+                W.Record(oldThree,5,63);
+                W.Record(oldThree,4,62);
+                var pair=W.Open(oldThree,68);
+                string[] ids=pair.Lines().ToArray();
+                Check("brief B",grey && (history&4)!=0,ids[3].EndsWith("G-PRIOR]"));
+                Check("full historical",(history&8)!=0,ids[4].EndsWith("-PRIOR]"));
+                Check("lead only A",(history&8)==0,pair.Lead(ids[4])!="");
+            }
+            var legacyHold=Contributions((3,54),(4,57));
+            legacyHold.Peace="hold";
+            legacyHold=ReloadWindow(legacyHold);
+            W.Boundary(legacyHold,60,false);
+            Check("no early release",0,legacyHold.Favor);
+            Check("old hold eligible",12,W.Open(legacyHold,61).Batch);
+            var returned=Promotions(7,false,"grey");
+            returned.ReportedMask=7;
+            returned.Line="white";
+            returned.ThanksPending=true;
+            returned.OverreachHistory=1;
+            var thanks=W.Open(returned,61);
+            thanks.Progress(returned,"[LEN-FRI-RECOVER-THANKS]");
+            W.Open(returned,68).Confirm(returned);
+            Check("O17 single review",62,returned.RoutineReview?.ScheduledDay??0);
+            Check("no invented prior",false,LunStateCodec.TryDeserialize("{\"priorPending\":true}",out _,out _));
+            Check("strict cursor",false,LunStateCodec.TryDeserialize("{\"priorPending\":1}",out _,out _));
             foreach(var route in new[]{"white","grey"})
             for(int old=0;old<=5;old++)
             for(int n=1;n<=Math.Min(2,6-old);n++)
@@ -96,6 +136,16 @@ namespace PlotExpansion.Tests
             var bad=Promotions(1);
             bad.Rank=5; bad.ReportedMask=1;
             Check("rank mismatch",false,LunStateCodec.TryDeserialize(JsonConvert.SerializeObject(bad),out _,out _));
+            foreach(var fixture in new[]{bad,Promotions(7)})
+            {
+                var ctx=new ServiceContext { Store=new GuardFakeStore { SlotId=1, RunId="unknown" } };
+                var service=ctx.CreateService();
+                ctx.Backend.Seed(LunStateService.ModDataNamespace,LunStateService.StateKey,
+                    JsonConvert.SerializeObject(fixture));
+                service.OnGameLoadedNormal();
+                Check("raw quarantine",false,service.TrySave(service.CurrentToken,out _));
+                Check("no overwrite",0,ctx.Backend.SetCalls);
+            }
             var zero=Contributions((1,29)); zero.Opps[0].Day=0;
             Check("missing day",false,LunStateCodec.TrySerialize(zero,out _,out _));
             foreach(int id in new[]{4,5})

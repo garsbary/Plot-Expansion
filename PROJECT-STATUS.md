@@ -1,6 +1,6 @@
 # 项目状态
 
-**当前任务**　剧情 [1dabe84](https://github.com/garsbary/Plot-Expansion/blob/1dabe84ad64410b78a839e45d89e46e5c3cdfd3a/docs/specs/len-dialogue.md) 对应 D-106–112。编码 b911ff9 仍是旧实现，D-105 未执行。按[合并任务单](docs/specs/len-friday-settlement.md)推进，不合入 main。
+**当前任务**　编码 966c1a3 已实施 D-105 与 D-106–112 的核心路径。[阶段复核与补测](tests/test-log.md#review966)接续[原任务单](docs/specs/len-friday-settlement.md)。O-24 与中断恢复保留复核边界，未整体验收，不合入 main。
 
 **M1 已由创作者正式验收。S-01 核心验证已通过，M2 基础交互已合入，M3 分支待复核。** M1 验收覆盖规则内核、存档防护、手动写入、原版落盘和跨进程读回。已知限制随验收保留。详见 [M1 验收记录](tests/reports/m1-c/m1-acceptance.md)。
 

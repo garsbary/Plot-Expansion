@@ -68,6 +68,7 @@ namespace PlotExpansion.Tests
         {
             TestRetirementIsolation();
             TestDeferral();
+            TestUnifiedWindow();
             for(int mask=0;mask<64;mask++)
             {
                 for(int history=mask;;history=(history-1)&mask)

@@ -629,6 +629,13 @@ namespace PlotExpansion.Core
                 { error = "旧档晋升播报历史不完整，保留原文等待核对"; return false; }
                 s.PendingReport = null;
             }
+            int pendingCount=0;
+            for(int bits=done & ~s.ReportedMask;bits!=0;bits&=bits-1) pendingCount++;
+            if(pendingCount>2)
+            {
+                error="O-24 旧档超过两项已付未播，保留原文等待核对";
+                return false;
+            }
             if (TryGetProperty(root,"thirdReachedGrey",out t))
             {
                 if (!TryBool(t,"thirdReachedGrey",out bool grey,out error)) return false;

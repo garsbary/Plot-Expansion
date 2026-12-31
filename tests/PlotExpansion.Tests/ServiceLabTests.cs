@@ -20,7 +20,7 @@ namespace PlotExpansion.Tests
             interrupted=ReloadWindow(interrupted);
             var resumed=PromotionWindow.Open(interrupted,40);
             Check("prior only",(false,true),(resumed.Thanks,resumed.Prior));
-            resumed.Confirm(interrupted);
+            resumed.Progress(interrupted,"[LEN-FRI-RECOVER-PRIOR]");
             Check("prior once",false,PromotionWindow.Open(interrupted,47).Prior);
             Check("pre-history",true,LunStateCodec.TryDeserialize("{}",out var old,out _));
             Check("unknown stays unknown","unknown",LunRules.Introduction(ReloadWindow(old),2));

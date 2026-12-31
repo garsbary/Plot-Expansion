@@ -28,9 +28,11 @@ namespace PlotExpansion
             bool grey = preview.Line == LunLines.Grey;
             if(preview.LowPotencyFeedbackPending)
                 night=night.NextDialogue().SetText(c.displayName,"[LEN-LOW-POTENCY]")
-                    .SetEndAction(()=>{ if(Current()) Change(token,s=>s.LowPotencyFeedbackPending=false); });
+                    .SetStartAction(()=>{ if(Current()) Trace("LEN-LOW-POTENCY"); });
             var ask = grey ? Say(night.NextDialogue(),"G-ASK","我来买点药。咖啡因药片。") :
                 Say(night.NextDialogue(),"W-ASK","你这儿有咖啡因药片吗？");
+            if(preview.LowPotencyFeedbackPending)
+                ask.startAction+=()=>{ if(Current()) Change(token,s=>s.LowPotencyFeedbackPending=false); };
             ask.NextDialogue().SetText(c.displayName,grey ? "……今晚得打起精神来。" : "我得想办法让自己清醒点。")
                 .SetEndAction(()=> {
                     if (!Current() || !service.TryCopyState(token,out var s,out _)) return;

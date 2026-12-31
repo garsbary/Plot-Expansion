@@ -21,6 +21,7 @@ namespace PlotExpansion.Tests
 
         private static void TestUnifiedWindow()
         {
+            TestInterruptions();
             foreach(bool reverse in new[]{false,true})
             foreach(int mask in Enumerable.Range(0,64))
             {

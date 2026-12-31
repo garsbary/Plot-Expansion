@@ -3,8 +3,7 @@ using System.Collections.Generic;
 
 namespace PlotExpansion.Core
 {
-    // Native saves are blocked during a conversation. Only the confirmed set
-    // survives it. Later completions must never enter an already playing batch.
+    // Award at arrival. Confirm only when the next module actually starts.
     internal sealed class FridayReport
     {
         private static readonly int[] Priority = { 6, 3, 2, 1, 4, 5 };
@@ -16,6 +15,7 @@ namespace PlotExpansion.Core
         private readonly int priorMask;
         private readonly bool review;
         private bool confirmed;
+        private readonly string lastPromotion;
 
         internal static int Done(LunState s)
         {
@@ -45,6 +45,7 @@ namespace PlotExpansion.Core
             Warn = Rank >= 1 && Favor >= 30;
             Help = LunRules.CanRequest(Rank,Tier,Line==LunLines.Grey,2);
             review = Line == LunLines.White && Rank >= 3 && (s.ThirdReachedGrey ? Thanks : Previous < 3);
+            if(Batch!=0) foreach(var id in Lines()) lastPromotion=id;
         }
 
         internal IEnumerable<string> Lines()
@@ -85,9 +86,18 @@ namespace PlotExpansion.Core
                 TierAtArrival=Tier, FavorAtArrival=Favor };
         }
 
+        internal bool Checkpoint(string id) => id!=null && (id==lastPromotion ||
+            id=="[LEN-FRI-RECOVER-THANKS]" || id=="[LEN-FRI-RECOVER-PRIOR]" ||
+            id=="[LEN-LOW-POTENCY]" || id.StartsWith("[LEN-FRI-RANK-",StringComparison.Ordinal));
+
         internal void Progress(LunState s,string finished)
         {
-            if(confirmed || s.Visit?.Day!=Day || s.Visit.Kind!="fri" || s.ReportedMask!=priorMask) return;
+            if(confirmed || !Checkpoint(finished) || s.Visit?.Day!=Day || s.Visit.Kind!="fri" ||
+               s.ReportedMask!=priorMask || s.LastOpening!=Day) return;
+            if(finished==lastPromotion) { Confirm(s); return; }
+            if(finished=="[LEN-LOW-POTENCY]" && Weak) s.LowPotencyFeedbackPending=false;
+            if(finished.StartsWith("[LEN-FRI-RANK-",StringComparison.Ordinal) && !s.ThirdReachedGrey)
+                ScheduleReview(s);
             if(finished=="[LEN-FRI-RECOVER-THANKS]" && Thanks && s.ThanksPending)
             {
                 s.ThanksPending=false;
@@ -103,10 +113,7 @@ namespace PlotExpansion.Core
                 s.Visit.Day != Day || priorMask != s.ReportedMask || (Done(s) & Batch) != Batch) return false;
             confirmed = true;
             s.ReportedMask |= Batch;
-            if (Thanks) s.ThanksPending = false;
-            if (Prior) s.PriorPending=false;
-            if (Weak) s.LowPotencyFeedbackPending = false;
-            ScheduleReview(s);
+            if(!s.ThirdReachedGrey) ScheduleReview(s);
             return true;
         }
 

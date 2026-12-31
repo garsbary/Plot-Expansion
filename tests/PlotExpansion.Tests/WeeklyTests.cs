@@ -34,9 +34,18 @@ namespace PlotExpansion.Tests
                !retry.PriorPending || retry.ThanksPending || retry.Favor!=40 ||
                PromotionWindow.Open(retry,33)!=null) return 6;
             var resumed=PromotionWindow.Open(retry,40);
+            resumed.Progress(retry,"[LEN-FRI-RECOVER-PRIOR]");
             if(!resumed.Prior || resumed.Batch!=5 || retry.Favor!=40 || !resumed.Confirm(retry) ||
                retry.PriorPending || retry.ReportedMask!=5) return 7;
             if(PromotionWindow.Open(retry,47).Batch!=8 || retry.Favor!=60) return 8;
+            foreach(bool warning in new[]{false,true})
+            {
+                if(!LunStateCodec.TryDeserialize(Console.ReadLine(),out var interrupted,out _) ||
+                   interrupted.Favor!=80 || interrupted.Rank!=4 || interrupted.ReportedMask!=(warning?15:3) ||
+                   interrupted.RoutineReview?.ScheduledDay!=62) return 9;
+                var follow=PromotionWindow.Open(interrupted,68);
+                if(follow.Batch!=(warning?16:12) || interrupted.Favor!=(warning?100:80)) return 10;
+            }
             return 0;
         }
 
@@ -119,6 +128,20 @@ namespace PlotExpansion.Tests
                     retry.ThanksPending=true;
                     PromotionWindow.Open(retry,33).Progress(retry,"[LEN-FRI-RECOVER-THANKS]");
                     process.StandardInput.WriteLine(SerializeOrNull(retry));
+                    foreach(bool warning in new[]{false,true})
+                    {
+                        var interrupted=Promotions(3);
+                        interrupted.ReportedMask=3;
+                        interrupted.Opps[2].State="open";
+                        LunRules.CompleteOpportunity(interrupted,3,54);
+                        PromotionWindow.Record(interrupted,4,57);
+                        var f=PromotionWindow.Open(interrupted,61);
+                        f.Progress(interrupted,"[LEN-FRI-RANK-DOUBLE-W]");
+                        if(warning) f.Progress(interrupted,"[LEN-FRI-RANK4-INFO]");
+                        LunRules.FinishFriday(interrupted);
+                        PromotionWindow.Record(interrupted,5,63);
+                        process.StandardInput.WriteLine(SerializeOrNull(interrupted));
+                    }
                     process.StandardInput.Close();
                     process.WaitForExit();
                     Check("fresh process Sunday suppresses reduction", 0, process.ExitCode);

@@ -191,7 +191,7 @@ namespace PlotExpansion
                         LunVisitor.CreateFriday(store, state.Line, c => Arrive(c,token,day),
                             (report,finished) => {
                                 if (service.IsTokenCurrent(token) && StoreStation.GetDayCounter()==day && day>26)
-                                    Change(token,s=>{ if(finished==null) report.Confirm(s); else report.Progress(s,finished); });
+                                    Change(token,s=>report.Progress(s,finished));
                             },
                             phase => UpdateFriday(token,day,phase));
                     manager.AddClient(client);

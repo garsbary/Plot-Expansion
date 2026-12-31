@@ -73,7 +73,9 @@ namespace PlotExpansion.Tests
             LunRules.FinishFriday(weak);
             var report=PromotionWindow.Open(weak,33);
             Check("weak survived",true,report.Weak);
-            Check("consume",true,report.Confirm(weak));
+            Check("no early consumption",true,weak.LowPotencyFeedbackPending);
+            report.Progress(weak,"[LEN-LOW-POTENCY]");
+            Check("independent consumption",false,weak.LowPotencyFeedbackPending);
             Check("no repeat",false,PromotionWindow.Open(weak,40).Weak);
         }
     }

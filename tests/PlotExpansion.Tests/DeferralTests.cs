@@ -31,7 +31,7 @@ namespace PlotExpansion.Tests
             Check("no retro",(9,40),(W.Open(prior,40).Batch,prior.Favor));
             var grey=Promotions(7,false,"grey");
             grey.Line="white"; grey.ThanksPending=true; grey.ReportedMask=7;
-            W.Open(grey,47).Confirm(grey);
+            W.Open(grey,47).Progress(grey,"[LEN-FRI-RECOVER-THANKS]");
             Check("return white",48,grey.RoutineReview?.ScheduledDay??0);
             foreach(bool opened in new[]{false,true})
             foreach(bool delivered in new[]{false,true})

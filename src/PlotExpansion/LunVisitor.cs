@@ -103,9 +103,11 @@ namespace PlotExpansion
                     first = false;
                     tail.SetText(c.displayName,text);
                     string finished=previous;
-                    if(finished=="[LEN-FRI-RECOVER-THANKS]" || finished=="[LEN-FRI-RECOVER-PRIOR]")
+                    // InterruptDialog executes endAction even on an unfinished line.
+                    // Only a successor starting proves the previous module completed.
+                    if(report.Checkpoint(finished))
                         tail.SetStartAction(()=>{ if(visitor.Owns()) confirm(report,finished); });
-                    previous=text;
+                    previous=null;
                 }
                 foreach (var id in report.Lines())
                 {
@@ -113,7 +115,6 @@ namespace PlotExpansion
                     foreach(string line in FridayText.Resolve(id,report.Rank))
                     {
                         Append(lead+line);
-                        previous=null;
                         lead="";
                     }
                     previous=id;
@@ -125,9 +126,7 @@ namespace PlotExpansion
                         "[盘查预警 剩余 " + m.dayUntilInspection + " 天]" : "[最近你的店没什么问题]");
                 }
                 if (report.Day == 26) Append(report.Line == LunLines.Grey ? "[灰线开场]" : "[白线开场]");
-                bool prior = !first;
                 Append(report.Line == LunLines.Grey ? "[灰线购买需求]" : "[白线购买需求]");
-                if (prior) tail.SetStartAction(() => { if (visitor.Owns()) confirm(report,null); });
                 tail.SetEndAction(() =>
                 {
                     if (!visitor.Owns() || !visitor.visit.Open()) return;

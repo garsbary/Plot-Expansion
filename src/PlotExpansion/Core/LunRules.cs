@@ -40,6 +40,29 @@ namespace PlotExpansion.Core
 
         public const int WeeklyAddictionCap = 2;
 
+        internal static void Received(LunState s,string id,bool seized,int effectLevel,bool toxic)
+        {
+            if(s.Visit?.Kind!="fri" || s.Visit.Day<26 || (s.Visit.Day-26)%7!=0 || s.Line!=LunLines.Grey || s.DeathPending ||
+               s.LunDead || (seized && (id!="fanta_pill" || s.Visit.TierAtArrival!=3))) return;
+            if(id=="pink_injector" || id=="pure_white_injector")
+            {
+                TryAccrueAddiction(s,AddictionSource.Purchase);
+                return;
+            }
+            if(id!="dream_dust" && !seized) return;
+            if(toxic) { s.DeathPending=true; s.LowPotencyFeedbackPending=false; return; }
+            if(effectLevel==1) s.LowPotencyFeedbackPending=true;
+            if(effectLevel>=2) TryAccrueAddiction(s,AddictionSource.Purchase);
+        }
+
+        internal static void FinishFriday(LunState s)
+        {
+            if(s.Visit?.Kind!="fri") return;
+            if(!s.DeathPending && !s.LunDead) CommitPendingAddiction(s);
+            else { s.PendingAddictionDelta=0; s.PendingAddictionReduction=0; }
+            s.Visit=null;
+        }
+
         // Called on the transaction copy after all service debits and the effect are staged.
         internal static bool MarkAccepted(LunState s,int target,int paidFavor,int submitted,bool eligible,bool effectStaged)
         {

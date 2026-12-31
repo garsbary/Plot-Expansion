@@ -78,10 +78,36 @@ namespace PlotExpansion.Core
         }
     }
 
+    // A placement lasts until the actual item leaves the table. No economic writes here.
+    internal sealed class TobaccoPlacement<T> where T:class
+    {
+        private readonly System.Collections.Generic.HashSet<T> present =
+            new System.Collections.Generic.HashSet<T>();
+
+        internal (int Reputation,int Favor,bool Speak) Observe(T instance,bool onTable,
+            bool mismatchedTobacco,bool nativeCharged,bool nativeSpoke)
+        {
+            if(instance==null) return default;
+            if(!onTable) { present.Remove(instance); return default; }
+            if(!present.Add(instance) || !mismatchedTobacco) return default;
+            // 102-REV2 StoreClient.ClientExposeFeature, not the bargaining penalty.
+            const int exposure=-4;
+            return (nativeCharged?0:exposure,exposure,!nativeSpoke);
+        }
+    }
+
     // One instance per visit, shared across menu transitions. A logical operation
     // keeps its number until removal/replacement, including all duplicate callbacks.
     internal sealed class VisitInspection
     {
+        // D-96: a cleared inspection never pays or charges reputation.
+        internal bool TakeNativeLoss()
+        {
+            if(!lossPending) return false;
+            lossPending=false;
+            return true;
+        }
+        private bool lossPending;
         internal enum Result { Ignore, Scan, Exit }
         private long last;
         internal bool Scanning { get; private set; }
@@ -105,6 +131,7 @@ namespace PlotExpansion.Core
             if (!Scanning || operation != last) return false;
             Scanning = false;
             Closed = found;
+            lossPending = found;
             Cleared = !found;
             HandoffLocked = handoff;
             return true;

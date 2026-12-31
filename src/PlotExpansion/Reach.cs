@@ -37,7 +37,7 @@ namespace PlotExpansion
                     for(int i=0;i<12 && c.GetBudget()>0;i++)
                     {
                         bool sold=false;
-                        foreach(var model in pool.OrderBy(x=>day==12 && i==0 && x.identifier=="pink_injector"?0:1))
+                        foreach(var model in pool.OrderBy(x=>scenario=="reach" && day==12 && i==0 && x.identifier=="pink_injector"?0:1))
                         {
                             var x=DirectoryMaster.Item(model.identifier);
                             if(x.identifier=="dream_dust" && (ChemicalFeedbackHelper.IsToxic(x) ||
@@ -68,6 +68,12 @@ namespace PlotExpansion
                     Close();
                 }
                 if(service.TryCopyState(t,out var s,out _)) Debug.Log($"[reach] split={s.Addiction} tier={LunRules.GetAddictionTier(s)}");
+                if(scenario!="reachMax") return;
+                StoreStation.Instance.dayCounter=29;
+                p.storeClientManager=new StoreClientManager();
+                Generate(p.storeClientManager);
+                if(service.TryCopyState(t,out var night,out _))
+                    Debug.Log($"[reach] D29 queued={scheduled?.identifier} addiction={night.Addiction} tier={LunRules.GetAddictionTier(night)} weekGain={night.WeeklyAddictionGained}");
             }
             finally { p.currentClientInstance=null; p.storeClientManager=old; }
         }

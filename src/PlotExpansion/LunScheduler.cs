@@ -30,7 +30,7 @@ namespace PlotExpansion
                 StartBatch(service.CurrentToken);
 #endif
                 // Native loads do not reconstruct a live dialogue or the customer queue.
-                if (s.Visit?.Kind == "fri") Change(service.CurrentToken, current => current.Visit = null);
+                if (s.Visit?.Kind == "fri") Change(service.CurrentToken,LunRules.FinishFriday);
             }
         }
 
@@ -138,7 +138,7 @@ namespace PlotExpansion
                     gates.Clear();
                     scheduled = null;
                     jump = null;
-                    if (state.Visit?.Kind == "fri") Change(token, s => s.Visit = null);
+                    if (state.Visit?.Kind == "fri") Change(token,LunRules.FinishFriday);
                     return;
                 }
                 if (manager == null || day < 11 || store.storeClientData.officerLunArrested) return;
@@ -251,7 +251,7 @@ namespace PlotExpansion
                 state.Visit?.Kind != "fri" || state.Visit.Day != day) return;
             if (Change(token, s =>
             {
-                if (phase == null) s.Visit = null;
+                if (phase == null) LunRules.FinishFriday(s);
                 else s.Visit.Phase = phase;
             })) Trace("friday=" + (phase ?? "cleared"));
         }

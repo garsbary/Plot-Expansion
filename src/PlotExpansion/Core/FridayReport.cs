@@ -12,7 +12,7 @@ namespace PlotExpansion.Core
         private static readonly string[] Names = { "", "值夜班", "换电池", "累计上缴", "举报商人", "退休派对", "社区维稳" };
         internal readonly int Day, Rank, Tier, Favor, Previous, Batch;
         internal readonly string Line;
-        internal readonly bool Thanks, Warn, Help;
+        internal readonly bool Thanks, Warn, Help, Weak;
         private readonly int priorMask;
         private readonly bool review;
         private bool confirmed;
@@ -38,6 +38,7 @@ namespace PlotExpansion.Core
             if (day == 26) return;
             Batch = Done(s) & ~priorMask;
             Thanks = s.ThanksPending;
+            Weak = s.LowPotencyFeedbackPending;
             Warn = Rank >= 1 && Favor >= 30;
             Help = Rank >= 2 || (Rank == 1 && Line == LunLines.Grey && Tier >= 1);
             review = Line == LunLines.White && Rank >= 3 && (s.ThirdReachedGrey ? Thanks : Previous < 3);
@@ -46,6 +47,7 @@ namespace PlotExpansion.Core
         internal IEnumerable<string> Lines()
         {
             if (Thanks) yield return "[戒瘾感谢]";
+            if (Weak) yield return "[LEN-LOW-POTENCY]";
             int count = 0;
             for (int bits = Batch; bits != 0; bits &= bits - 1) count++;
             bool main = true;
@@ -86,6 +88,7 @@ namespace PlotExpansion.Core
             confirmed = true;
             s.ReportedMask |= Batch;
             if (Thanks) s.ThanksPending = false;
+            if (Weak) s.LowPotencyFeedbackPending = false;
             if (review && s.RoutineReview?.Done != true && s.RoutineReview?.Applied != true &&
                 (s.RoutineReview?.ScheduledDay ?? 0) == 0 && (s.ReviewFlags?.LunReviewedAtRank ?? 0) == 0)
                 s.RoutineReview = new RoutineReviewState { ScheduledDay = Day+1 };

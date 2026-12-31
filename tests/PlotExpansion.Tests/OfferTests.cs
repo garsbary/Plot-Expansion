@@ -77,11 +77,14 @@ namespace PlotExpansion.Tests
             clear.Begin(1,true);
             clear.Resolve(1,false);
             Check("handoff locked",true,clear.HandoffLocked);
+            Check("no reputation on clear",false,clear.TakeNativeLoss());
             Check("disabled",Result.Ignore,clear.Begin(2,true));
             var found = new VisitInspection();
             found.Begin(1,false);
             found.Resolve(1,true);
             Check("force exit",true,found.Closed);
+            Check("loss once",(true,false,false),(found.TakeNativeLoss(),found.Resolve(1,true),found.TakeNativeLoss()));
+            TestReceipts();
             Check("no second scan",Result.Ignore,found.Begin(2,false));
         }
     }

@@ -1,0 +1,86 @@
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=12 tick=12 line= exposure=0
+[M3] day=12 queued=officerLunShot line= favor=0 native=0 count=1
+[reach] D12 buyer=officerLunShot variety=False budget=100 native=0
+[reach] D12 pink_injector accepted=True narc=True price=50 purity=0 effect=0 toxic=False budget=100 native=0
+[reach] D12 pure_white_injector accepted=True narc=True price=30 purity=0 effect=0 toxic=False budget=100 native=0
+[reach] D12 dream_dust accepted=True narc=True price=18 purity=67.85 effect=2 toxic=False budget=100 native=0
+[reach] D12 pink_alt_injector accepted=True narc=False price=28 purity=46.05 effect=0 toxic=False budget=100 native=0
+[reach] D12 fanta_pill accepted=False narc=True price=12 purity=72.8 effect=4 toxic=False budget=100 native=0
+[reach] D12 salve accepted=True narc=False price=80 purity=0 effect=0 toxic=False budget=100 native=0
+[reach] D12 offer=dream_dust allowed=True price=33 purity=62.55 effect=2 toxic=False budget=100 native=0
+[M3] day=12 trade=officerLunShot credited=True native=1
+[reach] D12 sale=dream_dust delta=33 removed=True same=True budget=67 native=1
+[reach] D12 repeat budget=67 native=1
+[reach] D12 offer=dream_dust allowed=True price=33 purity=76.9 effect=2 toxic=False budget=67 native=1
+[reach] D12 sale=dream_dust delta=33 removed=True same=True budget=34 native=2
+[reach] D12 repeat budget=34 native=2
+[reach] D12 offer=dream_dust allowed=True price=33 purity=67.55 effect=2 toxic=False budget=34 native=2
+[reach] D12 sale=dream_dust delta=33 removed=True same=True budget=1 native=3
+[reach] D12 repeat budget=1 native=3
+[reach] D12 offer=dream_dust allowed=False price=33 purity=65.3 effect=2 toxic=False budget=1 native=3
+[reach] D12 offer=pure_white_injector allowed=False price=34 purity=0 effect=0 toxic=False budget=1 native=3
+[reach] D12 offer=pink_injector allowed=False price=57 purity=0 effect=0 toxic=False budget=1 native=3
+[M3] day=16 tick=16 line= exposure=0
+[M3] day=16 queued=officerLunBackOnDuty line= favor=10 native=3 count=1
+[reach] D16 buyer=officerLunBackOnDuty variety=False budget=94 native=3
+[reach] D16 pink_injector accepted=True narc=True price=50 purity=0 effect=0 toxic=False budget=94 native=3
+[reach] D16 pure_white_injector accepted=True narc=True price=30 purity=0 effect=0 toxic=False budget=94 native=3
+[reach] D16 dream_dust accepted=True narc=True price=18 purity=74.7 effect=2 toxic=False budget=94 native=3
+[reach] D16 pink_alt_injector accepted=True narc=False price=28 purity=46.775 effect=0 toxic=False budget=94 native=3
+[reach] D16 fanta_pill accepted=False narc=True price=12 purity=64.4 effect=4 toxic=False budget=94 native=3
+[reach] D16 salve accepted=False narc=False price=80 purity=0 effect=0 toxic=False budget=94 native=3
+[reach] D16 offer=dream_dust allowed=True price=33 purity=69.05 effect=2 toxic=False budget=94 native=3
+[M3] day=16 trade=officerLunBackOnDuty credited=True native=5
+[reach] D16 sale=dream_dust delta=33 removed=True same=True budget=61 native=5
+[reach] D16 repeat budget=61 native=5
+[reach] D16 offer=dream_dust allowed=True price=33 purity=71.75 effect=2 toxic=False budget=61 native=5
+[reach] D16 sale=dream_dust delta=33 removed=True same=True budget=28 native=7
+[reach] D16 repeat budget=28 native=7
+[reach] D16 offer=dream_dust allowed=False price=33 purity=62.8 effect=2 toxic=False budget=28 native=7
+[reach] D16 offer=pure_white_injector allowed=False price=34 purity=0 effect=0 toxic=False budget=28 native=7
+[reach] D16 offer=pink_injector allowed=False price=57 purity=0 effect=0 toxic=False budget=28 native=7
+[M3] day=21 tick=21 line= exposure=0
+[M3] day=21 queued=plotlun_medical line= favor=20 native=7 count=1
+[reach] D21 buyer=plotlun_medical variety=False budget=100 native=7
+[reach] D21 pink_injector accepted=True narc=True price=50 purity=0 effect=0 toxic=False budget=100 native=7
+[reach] D21 pure_white_injector accepted=True narc=True price=30 purity=0 effect=0 toxic=False budget=100 native=7
+[reach] D21 dream_dust accepted=True narc=True price=18 purity=63.85 effect=2 toxic=False budget=100 native=7
+[reach] D21 pink_alt_injector accepted=True narc=False price=28 purity=51.775 effect=0 toxic=False budget=100 native=7
+[reach] D21 fanta_pill accepted=False narc=True price=12 purity=69.6 effect=4 toxic=False budget=100 native=7
+[reach] D21 salve accepted=True narc=False price=80 purity=0 effect=0 toxic=False budget=100 native=7
+[reach] D21 offer=dream_dust allowed=True price=33 purity=61.55 effect=2 toxic=False budget=100 native=7
+[M3] day=21 trade=plotlun_medical credited=True native=8
+[reach] D21 sale=dream_dust delta=33 removed=True same=True budget=67 native=8
+[reach] D21 repeat budget=67 native=8
+[reach] D21 offer=dream_dust allowed=True price=33 purity=76.3 effect=2 toxic=False budget=67 native=8
+[reach] D21 sale=dream_dust delta=33 removed=True same=True budget=34 native=9
+[reach] D21 repeat budget=34 native=9
+[reach] D21 offer=dream_dust allowed=True price=33 purity=69.15 effect=2 toxic=False budget=34 native=9
+[reach] D21 sale=dream_dust delta=33 removed=True same=True budget=1 native=10
+[reach] D21 repeat budget=1 native=10
+[reach] D21 offer=dream_dust allowed=False price=33 purity=75.8 effect=2 toxic=False budget=1 native=10
+[reach] D21 offer=pure_white_injector allowed=False price=34 purity=0 effect=0 toxic=False budget=1 native=10
+[reach] D21 offer=pink_injector allowed=False price=57 purity=0 effect=0 toxic=False budget=1 native=10
+[M3] day=21 split=grey native=10 favor=30
+[M3] day=26 tick=26 line=grey exposure=2
+[M3] day=26 queued=plotlun_fri line=grey favor=30 native=10 count=1
+[reach] D26 buyer=plotlun_fri variety=False budget=91 native=10
+[reach] D26 pink_injector accepted=True narc=True price=50 purity=0 effect=0 toxic=False budget=91 native=10
+[reach] D26 pure_white_injector accepted=True narc=True price=30 purity=0 effect=0 toxic=False budget=91 native=10
+[reach] D26 dream_dust accepted=False narc=True price=18 purity=79.2 effect=2 toxic=False budget=91 native=10
+[reach] D26 pink_alt_injector accepted=True narc=False price=28 purity=45.35 effect=0 toxic=False budget=91 native=10
+[reach] D26 fanta_pill accepted=False narc=True price=12 purity=69.6 effect=4 toxic=False budget=91 native=10
+[reach] D26 salve accepted=False narc=False price=80 purity=0 effect=0 toxic=False budget=91 native=10
+[reach] D26 offer=pure_white_injector allowed=True price=34 purity=0 effect=0 toxic=False budget=91 native=10
+[reach] D26 sale=pure_white_injector delta=34 removed=True same=True budget=57 native=10
+[reach] D26 offer=pure_white_injector allowed=True price=34 purity=0 effect=0 toxic=False budget=57 native=10
+[reach] D26 sale=pure_white_injector delta=34 removed=True same=True budget=23 native=10
+[reach] D26 offer=pure_white_injector allowed=False price=34 purity=0 effect=0 toxic=False budget=23 native=10
+[reach] D26 offer=pink_injector allowed=False price=57 purity=0 effect=0 toxic=False budget=23 native=10
+[reach] split=11 tier=3
+[M3] day=29 tick=29 line=grey exposure=4
+[M3] day=29 queued=plotlun_night
+[reach] D29 queued=plotlun_night addiction=11 tier=3 weekGain=1

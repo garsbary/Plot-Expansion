@@ -59,7 +59,7 @@ namespace PlotExpansion
                 WindowSample(t,p);
                 yield break;
             }
-            if (scenario=="reach")
+            if (scenario=="reach" || scenario=="reachMax")
             {
                 Reach(t,p);
                 yield break;

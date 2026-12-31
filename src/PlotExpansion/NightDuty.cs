@@ -26,6 +26,9 @@ namespace PlotExpansion
             var open = Say(c.mainDialogue,"OPEN","你好，又是我。");
             var night = Say(open.NextDialogue(),"NIGHT","今晚轮到我值夜班了。刚才等着换岗，差点儿睡过去。");
             bool grey = preview.Line == LunLines.Grey;
+            if(preview.LowPotencyFeedbackPending)
+                night=night.NextDialogue().SetText(c.displayName,"[LEN-LOW-POTENCY]")
+                    .SetEndAction(()=>{ if(Current()) Change(token,s=>s.LowPotencyFeedbackPending=false); });
             var ask = grey ? Say(night.NextDialogue(),"G-ASK","我来买点药。咖啡因药片。") :
                 Say(night.NextDialogue(),"W-ASK","你这儿有咖啡因药片吗？");
             ask.NextDialogue().SetText(c.displayName,grey ? "……今晚得打起精神来。" : "我得想办法让自己清醒点。")

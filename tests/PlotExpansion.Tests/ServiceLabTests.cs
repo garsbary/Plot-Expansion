@@ -1,9 +1,14 @@
+using PlotExpansion.Core;
 namespace PlotExpansion.Tests
 {
     internal static partial class Program
     {
         private static void TestServiceLab()
         {
+            Check("pre-history",true,LunStateCodec.TryDeserialize("{}",out var old,out _));
+            Check("unknown stays unknown","unknown",LunRules.Introduction(ReloadWindow(old),2));
+            foreach(var raw in new[]{"-1","16","true","1.2","\"1\""})
+                Check("bad history",false,LunStateCodec.TryDeserialize("{\"overreachHistory\":"+raw+"}",out _,out _));
             foreach(var raw in new[]{"-1","16","2.5","0.0","false","01","1 ",""})
                 Check("lab reject "+raw,false,ServiceLab.Parse(raw,out _));
             ServiceLab.Parse(null,out var legacy);
@@ -11,6 +16,23 @@ namespace PlotExpansion.Tests
             for(int mask=0;mask<16;mask++)
             {
                 var x=new ServiceLab();
+                var state=new LunState {Line="grey"};
+                for(int target=2;target<=5;target++)
+                {
+                    state.Visit=new VisitSnapshot{Day=61,Kind="fri",RankAtArrival=target-1,TierAtArrival=1};
+                    int fee=LunRules.GetServiceFavorCost(target);
+                    Check("rollback",false,LunRules.MarkAccepted(state,target,fee,50,true,false));
+                    Check("invalid fee",false,LunRules.MarkAccepted(state,target,0,50,true,true));
+                    Check("missing goods",false,LunRules.MarkAccepted(state,target,fee,0,true,true));
+                    bool accepted=(mask & (1<<(target-2)))!=0;
+                    Check("official history",accepted,LunRules.MarkAccepted(state,target,fee,50,accepted,true));
+                    Check("grey intro",accepted?"B":"A",LunRules.Introduction(state,target));
+                }
+                state=ReloadWindow(state);
+                state.Line="white";
+                Check("white history",mask,state.OverreachHistory);
+                for(int target=2;target<=5;target++)
+                    Check("white intro",(mask & (1<<(target-2)))!=0?"C":"A",LunRules.Introduction(state,target));
                 for(int i=2;i<=5;i++)
                 {
                     bool expected=(mask & (1<<(i-2)))!=0;

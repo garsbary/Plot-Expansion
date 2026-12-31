@@ -17,6 +17,9 @@ namespace PlotExpansion
         internal void ResetSession(bool loaded)
         {
             dirty = jump = null;
+            gates.Clear();
+            paidRequest=null;
+            paidToken=null;
             scheduled = null;
             tracking = null;
             if (loaded && service.TryCopyState(service.CurrentToken, out var s, out _))
@@ -33,21 +36,27 @@ namespace PlotExpansion
 
         internal void Start()
         {
+            AttachHooks();
             ModHook.OnGenerateCustomerEarly += BeforeStory;
             ModHook.OnGenerateCustomerNormal += Generate;
             ModHook.OnGoingSleepEarly += Close;
             ModHook.OnGameLoadedLate += Dawn;
             ModHook.OnWakingUpEarly += Dawn;
+            ModHook.OnWakingUpLate += Riot;
+            ModHook.OnGameLoadedLate += Riot;
             ModHook.OnGameSaving += Save;
         }
 
         internal void Stop()
         {
+            DetachHooks();
             ModHook.OnGenerateCustomerEarly -= BeforeStory;
             ModHook.OnGenerateCustomerNormal -= Generate;
             ModHook.OnGoingSleepEarly -= Close;
             ModHook.OnGameLoadedLate -= Dawn;
             ModHook.OnWakingUpEarly -= Dawn;
+            ModHook.OnWakingUpLate -= Riot;
+            ModHook.OnGameLoadedLate -= Riot;
             ModHook.OnGameSaving -= Save;
         }
 
@@ -122,8 +131,11 @@ namespace PlotExpansion
                 }
                 if (LunSchedule.MissNight(state,day,closing) &&
                     !Change(token,s=>LunSchedule.MissNight(s,day,closing))) return;
+                if (PromotionWindow.Boundary(state,day,closing) &&
+                    !Change(token,s=>PromotionWindow.Boundary(s,day,closing))) return;
                 if (closing)
                 {
+                    gates.Clear();
                     scheduled = null;
                     jump = null;
                     if (state.Visit?.Kind == "fri") Change(token, s => s.Visit = null);
@@ -137,6 +149,7 @@ namespace PlotExpansion
                     {
                         scheduled = first;
                         BindRefusal(first,store,token);
+                        Protect(first,token,day);
                     }
                     return;
                 }
@@ -168,11 +181,13 @@ namespace PlotExpansion
                 }
                 if (id == null) { Trace("no visit"); return; }
                 var client = queue.Find(c => c?.identifier == id);
-                bool custom = id == LunSchedule.Medical || id == LunSchedule.Friday || id == LunSchedule.Night;
+                bool shortVisit = id==LunSchedule.Emergency || id==LunSchedule.Patrol;
+                bool custom = shortVisit || id == LunSchedule.Medical || id == LunSchedule.Friday || id == LunSchedule.Night;
                 if (custom)
                 {
                     if (client != null) return;
-                    client = id == LunSchedule.Night ? Night(store,token,state) : id == LunSchedule.Medical ? Medical() :
+                    client = shortVisit ? Brief(store,token,state,day,id) :
+                        id == LunSchedule.Night ? Night(store,token,state) : id == LunSchedule.Medical ? Medical() :
                         LunVisitor.CreateFriday(store, state.Line, c => Arrive(c,token,day),
                             report => {
                                 if (service.IsTokenCurrent(token) && StoreStation.GetDayCounter()==day && day>26)
@@ -189,7 +204,8 @@ namespace PlotExpansion
                     return;
                 }
                 scheduled = client;
-                if (id == LunSchedule.Night) { Trace("queued=" + id); return; }
+                Protect(client,token,day);
+                if (shortVisit || id == LunSchedule.Night) { Trace("queued=" + id); return; }
                 if (id != LunSchedule.Friday)
                     BindOffers(client,token,new LunPurchase(day,state.Line,state.Rank,LunRules.GetAddictionTier(LunLines.Grey,level)));
                 if (id != LunSchedule.Friday) BindTrade(client,store,day,token);
@@ -218,8 +234,12 @@ namespace PlotExpansion
         {
             if (c != scheduled || StoreStation.GetDayCounter()!=day ||
                 !service.TryCopyState(token,out var state,out _) || state.LastVisitDay != day) return null;
-            var report = new FridayReport(state,day);
-            if (!Change(token,report.Freeze)) return null;
+            FridayReport report=null;
+            if (!Change(token,s=>report=PromotionWindow.Open(s,day)) || report==null)
+            {
+                ReleaseGate(c,"opening failed");
+                return null;
+            }
             Purchase(c,report.Line,day,report.Rank);
             BindOffers(c,token,new LunPurchase(day,report.Line,report.Rank,report.Tier));
             return report;

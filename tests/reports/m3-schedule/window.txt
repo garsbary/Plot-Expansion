@@ -1,0 +1,35 @@
+--- C ---
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=54 split=white native=0 favor=0
+[M3] day=54 tick=54 line=white exposure=0
+[104] fixture day=54 peace=hold/0 third=earned report=earned rank=0 favor=10 thanks=True low=True paid=0 told=0 last=54 patrol=0
+[M3] day=56 tick=56 line=white exposure=0
+[M3] day=56 queued=plotlun_emergency
+[M3] day=56 confirmed=plotlun_emergency
+[104] request-tail day=56 peace=request/0 third=earned report=earned rank=0 favor=10 thanks=True low=True paid=0 told=0 last=54 patrol=0
+[M3] day=57 tick=57 line=white exposure=0
+[104] close day=57 peace=request/1 third=earned report=earned rank=0 favor=10 thanks=True low=True paid=0 told=0 last=54 patrol=0
+[M3] day=58 tick=58 line=white exposure=0
+[104] ammo delta=20
+[104] close day=58 peace=violation/3 third=earned report=earned rank=0 favor=10 thanks=True low=True paid=0 told=0 last=54 patrol=0
+[M3] day=59 tick=59 line=white exposure=0
+[104] close day=59 peace=failed/7 third=earned report=earned rank=0 favor=10 thanks=True low=True paid=0 told=0 last=54 patrol=0
+[M3] day=60 tick=60 line=white exposure=0
+[M3] day=60 staged for native save
+[104] saved day=60 peace=failed/7 third=earned report=earned rank=0 favor=10 thanks=True low=True paid=0 told=0 last=54 patrol=0
+--- D ---
+[M3] day=60 loaded line=white favor=10 last=56 mask=0 early=0 tick=60 exposure=0
+[M3] day=60 memory spoken=False drug=False report=False introduced=False
+[104] restart day=60 peace=failed/7 third=earned report=earned rank=0 favor=10 thanks=True low=True paid=0 told=0 last=54 patrol=0
+[M3] day=61 tick=61 line=white exposure=0
+[M3] day=61 queued=plotlun_patrol
+[104] queued end=False tip=暂时无法结束营业，队列中还有重要人物 normal=0 others=3
+[M3] day=61 confirmed=plotlun_patrol
+[104] after day=61 peace=patrolled/7 third=earned report=earned rank=0 favor=10 thanks=True low=True paid=0 told=0 last=54 patrol=61
+[104] released=True current=False next=True
+[M3] day=68 tick=68 line=white exposure=0
+[M3] day=68 queued=plotlun_fri line=white favor=10 native=0 count=4
+[104] D68 batch=12 warn=True rank=2
+[104] D68 day=68 peace=released/7 third=done report=done rank=2 favor=50 thanks=True low=True paid=12 told=0 last=68 patrol=61

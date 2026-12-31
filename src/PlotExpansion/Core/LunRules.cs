@@ -40,6 +40,28 @@ namespace PlotExpansion.Core
 
         public const int WeeklyAddictionCap = 2;
 
+        // Called on the transaction copy after all service debits and the effect are staged.
+        internal static bool MarkAccepted(LunState s,int target,int paidFavor,int submitted,bool eligible,bool effectStaged)
+        {
+            var visit=s.Visit;
+            if(visit==null || s.Line!=LunLines.Grey || !eligible || !effectStaged ||
+               target<2 || target>5 || visit.RankAtArrival<1 || target<=visit.RankAtArrival ||
+               visit.TierAtArrival<target-visit.RankAtArrival ||
+               paidFavor!=GetServiceFavorCost(target) ||
+               submitted<GetOverreachContrabandValue(visit.RankAtArrival,target)) return false;
+            int bit=1<<(target-2);
+            if((s.OverreachHistory & bit)!=0) return false;
+            s.OverreachHistory|=bit;
+            return true;
+        }
+
+        internal static string Introduction(LunState s,int target)
+        {
+            if(target<2 || target>5) return "unknown";
+            if((s.OverreachHistory & (1<<(target-2)))!=0) return s.Line==LunLines.Grey?"B":"C";
+            return s.HistoryUnknown?"unknown":"A";
+        }
+
         // D-75。调用方只传入已实际收取的上缴物品，逐件使用到店档位。
         internal static bool KeepsHandoff(string line, int tier, string id) =>
             line == LunLines.Grey && tier >= 1 && tier <= 3 &&

@@ -46,6 +46,8 @@ namespace PlotExpansion.Core
             "addictionWeek", "weeklyAddictionGained",
             "reportedMask", "thirdReachedGrey",
             "peace", "peaceDays", "patrolDay", "lastOpening",
+            "overreachHistory", "historyUnknown",
+            "riotPlanned",
             "d12RefusalSpoken", "d12MedicalSold", "assailantReported",
             "sanapusSeen", "sanapusDenied", "okomoxiIntroduced", "lastVisitDay", "visit",
             "pendingAddictionDelta", "pendingAddictionReduction", "thanksPending",
@@ -592,6 +594,26 @@ namespace PlotExpansion.Core
             {
                 if (!TryInt(t,"lastOpening",0,int.MaxValue,out int day,out error)) return false;
                 s.LastOpening=day;
+            }
+            if (TryGetProperty(root,"overreachHistory",out t))
+            {
+                if (!TryInt(t,"overreachHistory",0,15,out int history,out error)) return false;
+                s.OverreachHistory=history;
+                if (TryGetProperty(root,"historyUnknown",out t))
+                {
+                    if (!TryBool(t,"historyUnknown",out bool unknown,out error)) return false;
+                    s.HistoryUnknown=unknown;
+                }
+            }
+            else
+            {
+                if(TryGetProperty(root,"historyUnknown",out t)) { error="historyUnknown 缺少历史位"; return false; }
+                s.HistoryUnknown=true;
+            }
+            if (TryGetProperty(root,"riotPlanned",out t))
+            {
+                if (!TryBool(t,"riotPlanned",out bool planned,out error)) return false;
+                s.RiotPlanned=planned;
             }
             if (!PromotionWindow.Valid(s)) { error="晋升延期或维稳状态不一致"; return false; }
             int done = FridayReport.Done(s);

@@ -81,6 +81,12 @@ namespace PlotExpansion.Core
         public int PatrolDay { get; set; }
         [JsonProperty("lastOpening")]
         public int LastOpening { get; set; }
+        [JsonProperty("overreachHistory")]
+        public int OverreachHistory { get; set; }
+        [JsonProperty("historyUnknown")]
+        public bool HistoryUnknown { get; set; }
+        [JsonProperty("riotPlanned")]
+        public bool RiotPlanned { get; set; }
 
         /// <summary>D12、D16、D21 已成交位，最低位对应 D12。</summary>
         [JsonProperty("earlyTradeMask")]

@@ -8,6 +8,8 @@ namespace PlotExpansion.Core
         internal const string Medical = "plotlun_medical";
         internal const string Friday = "plotlun_fri";
         internal const string Night = "plotlun_night";
+        internal const string Emergency = "plotlun_emergency";
+        internal const string Patrol = "plotlun_patrol";
 
         internal static bool MissNight(LunState state, int day, bool closing)
         {
@@ -42,8 +44,11 @@ namespace PlotExpansion.Core
                 (state.Line == LunLines.White || state.Line == LunLines.Grey) &&
                 state.Opps[0].State == OpportunityStates.Locked)
                 return Night;
+            if (day==56 && state.Phase==LunPhases.Post && (state.Peace=="idle" || state.Peace=="hold") &&
+                state.Opps[5].State==OpportunityStates.Locked && (state.Line=="grey" || state.Line=="white")) return Emergency;
             if (state.Phase != LunPhases.Post || day < 26 || (day - 26) % 7 != 0 ||
                 (state.Line != LunLines.White && state.Line != LunLines.Grey)) return null;
+            if(day>=61 && state.Peace=="failed") return Patrol;
             return Friday;
         }
 
@@ -51,6 +56,11 @@ namespace PlotExpansion.Core
         {
             var id = Due(state,day);
             if (id == null) return;
+            if(id==Emergency || id==Patrol)
+            {
+                state.LastVisitDay=day;
+                return;
+            }
             if (id == Night)
             {
                 state.Opps[0].State = OpportunityStates.Open;

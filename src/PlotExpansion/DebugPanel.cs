@@ -1155,6 +1155,7 @@ namespace PlotExpansion
             LunState oppState = new LunState();
             oppState.Opps[0].State = OpportunityStates.Open;
             bool oppDone = LunRules.CompleteOpportunity(oppState, 1, 7);
+            PromotionWindow.Open(oppState,33);
             SelfCheck(ref pass, ref fail, "CompleteOpportunity：open→done、day=7、favor 0→20、rank 0→1",
                 oppDone && oppState.Opps[0].State == OpportunityStates.Done && oppState.Opps[0].Day == 7 && oppState.Favor == 20 && oppState.Rank == 1 && LunRules.CalculateRank(oppState) == 1,
                 oppDone + "|" + oppState.Opps[0].State + "|day=" + oppState.Opps[0].Day + "|favor=" + oppState.Favor + "|rank=" + oppState.Rank);

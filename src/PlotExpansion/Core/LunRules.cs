@@ -584,7 +584,7 @@ namespace PlotExpansion.Core
 
         /// <summary>
         /// 完成一个晋升机会（1..6）：要求该项为 `open`；
-        /// 记录达成日。④及 D-104 暂存为 earned；兑现时仅一次转 done、增加好感并重算警衔。
+        /// 只记录达成日，实际周五开场选中时才兑现。
         /// ⑦ 不加入（oppId 不在 1..6 返回 false）。
         /// </summary>
         public static bool CompleteOpportunity(LunState state, int oppId, int day)
@@ -594,7 +594,7 @@ namespace PlotExpansion.Core
                 throw new ArgumentNullException(nameof(state));
             }
 
-            if (oppId < 1 || oppId > AdvancementOpportunityCount)
+            if (day <= 0 || oppId < 1 || oppId > AdvancementOpportunityCount)
             {
                 return false;
             }
@@ -613,7 +613,6 @@ namespace PlotExpansion.Core
 
             opp.Day = day;
             opp.State = OpportunityStates.Earned;
-            if (oppId != 4 && !PromotionWindow.Holding(state)) Pay(state,opp);
             return true;
         }
 

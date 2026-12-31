@@ -323,7 +323,9 @@ namespace PlotExpansion.Tests
             var adv = new LunState { Favor = 50, Visit = new VisitSnapshot { WeeklyFavorGained = 20 } };
             adv.Opps[0].State = OpportunityStates.Open;
             Check("晋升：favor=50 且周累计已满 20，完成机会①", true, LunRules.CompleteOpportunity(adv, 1, 20));
-            Check("晋升后：favor=70（+20 不受周上限）、周累计仍 20", "70/20", adv.Favor + "/" + adv.Visit.WeeklyFavorGained);
+            Check("earned only",50,adv.Favor);
+            PromotionWindow.Open(adv,33);
+            Check("新周五晋升后：favor=70，未占新周额度", "70/0", adv.Favor + "/" + adv.Visit.WeeklyFavorGained);
         }
 
         private static void TestAddictionAccrualSources()
@@ -862,6 +864,7 @@ namespace PlotExpansion.Tests
 
             a.Opps[1].State = OpportunityStates.Open;
             Check("完成 open 的②：成功", true, LunRules.CompleteOpportunity(a, 2, 30));
+            PromotionWindow.Open(a,33);
             Check("② 置 done 并记录完成日", OpportunityStates.Done + "/30", a.Opps[1].State + "/" + a.Opps[1].Day);
             Check("完成②：好感 +20", 20, a.Favor);
             Check("完成②：重算 rank=1", 1, a.Rank);
@@ -889,6 +892,9 @@ namespace PlotExpansion.Tests
 
             fiveDone.Opps[4].State = OpportunityStates.Open;
             Check("4 done + 完成 open 的⑤（favor=95 → 封顶 100）：成功", true, LunRules.CompleteOpportunity(fiveDone, 5, 55));
+            fiveDone.ReportedMask=15;
+            fiveDone.Rank=4;
+            PromotionWindow.Open(fiveDone,61);
             Check("完成⑤后：rank=5", 5, fiveDone.Rank);
             Check("完成⑤后：favor 封顶 100", 100, fiveDone.Favor);
             Check("完成⑤后：⑤ 记录完成日 55", OpportunityStates.Done + "/55", fiveDone.Opps[4].State + "/" + fiveDone.Opps[4].Day);
@@ -1393,7 +1399,7 @@ namespace PlotExpansion.Tests
 
             ExpectJsonFail("A-14 rank=-1", "{\"rank\":-1}");
             ExpectJsonFail("A-14 rank=6", "{\"rank\":6}");
-            ExpectJsonOk("A-14 rank=5 边界", "{\"rank\":5}");
+            ExpectJsonFail("A-14 rank=5 缺少已付记录", "{\"rank\":5}");
             ExpectJsonFail("A-14 frozenUntilDay=-1", "{\"frozenUntilDay\":-1}");
             ExpectJsonFail("A-14 lastExposureTickDay=-1", "{\"lastExposureTickDay\":-1}");
             ExpectJsonFail("A-14 lastVisitDay=-1", "{\"lastVisitDay\":-1}");
@@ -1463,7 +1469,7 @@ namespace PlotExpansion.Tests
             ExpectJsonOk("A-16 patrolOpp7=disabled", "{\"patrolOpp7\":\"disabled\"}");
 
             // A-18 跨字段状态：当前 M1-B 不校验
-            ExpectJsonOk("A-18 跨字段：rank=5 但 opps 全 locked（不校验）",
+            ExpectJsonFail("A-18 跨字段：rank=5 但 opps 全 locked",
                 "{\"rank\":5,\"opps\":[{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"},{\"state\":\"locked\"}]}");
             ExpectJsonOk("A-18 跨字段：line=white 且 addiction=5（不校验）", "{\"line\":\"white\",\"addiction\":5}");
             ExpectJsonOk("A-18 跨字段：addiction=0 但 visit.tierAtArrival=3（不校验）", "{\"addiction\":0,\"visit\":{\"tierAtArrival\":3}}");
@@ -1704,7 +1710,7 @@ namespace PlotExpansion.Tests
                 Exposure = 21.5,
                 FrozenUntilDay = 12,
                 LastExposureTickDay = 23,
-                Rank = 3,
+                Rank = 2,
                 Opps = new[]
                 {
                     new Opportunity { State = OpportunityStates.Done, Day = 4 },

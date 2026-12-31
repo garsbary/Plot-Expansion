@@ -45,7 +45,7 @@ namespace PlotExpansion.Tests
                 s.Favor+=10;
                 s.Opps[2].State="open";
                 LunRules.CompleteOpportunity(s,3,54);
-                Check("hold boundary",opened?30:50,s.Favor);
+                Check("hold boundary",30,s.Favor);
                 W.Record(s,4,55);
                 var bad=JObject.Parse(SerializeOrNull(s));
                 bad["reportedMask"]=9;
@@ -56,7 +56,7 @@ namespace PlotExpansion.Tests
                 Check("D56 safe",false,W.Sold(s,56,true,false,false));
                 if(!delivered)
                 {
-                    Check("skipped",("skipped",50,2,12,70),(s.Peace,s.Favor,s.Rank,W.Open(s,61).Batch,s.Favor));
+                    Check("skipped",("skipped",30,1,12,70),(s.Peace,s.Favor,s.Rank,W.Open(s,61).Batch,s.Favor));
                     continue;
                 }
                 Check("part",false,W.Sold(s,57,true,true,true));
@@ -74,8 +74,11 @@ namespace PlotExpansion.Tests
                 Check("repeat close",false,W.Boundary(s,59,true));
                 if(!sale)
                 {
-                    if(days==7) Check("success",("success",70,3,44,90),(s.Peace,s.Favor,s.Rank,W.Open(s,61).Batch,s.Favor));
-                    else Check("unknown","unknown",s.Peace);
+                    if(days==7) Check("success",("success",30,1,36,70),(s.Peace,s.Favor,s.Rank,W.Open(s,61).Batch,s.Favor));
+                    else {
+                        Check("unknown","unknown",s.Peace);
+                        Check("only sixth isolated",12,W.Open(s,61).Batch);
+                    }
                     continue;
                 }
                 Check("priority",("failed","missed",true),(s.Peace,s.Opps[5].State,W.Open(s,61)==null));
@@ -85,16 +88,16 @@ namespace PlotExpansion.Tests
                 Check("single patrol",true,W.Patrol(s,patrol));
                 if(patrol==61) W.Record(s,5,62);
                 Check("repeat patrol",false,W.Patrol(s,patrol));
-                Check("untouched",(1,true,opened?30:50,true),(s.ReportedMask,s.ThanksPending,s.Favor,W.Open(s,patrol)==null));
+                Check("untouched",(1,true,30,true),(s.ReportedMask,s.ThanksPending,s.Favor,W.Open(s,patrol)==null));
                 s=ReloadWindow(s);
                 var r=W.Open(s,patrol+7);
-                Check("release",(28,4,90,true),(r.Batch,r.Rank,r.Favor,r.Thanks));
+                Check("release",(20,3,70,true),(r.Batch,r.Rank,r.Favor,r.Thanks));
                 Check("consume",true,r.Confirm(s));
-                Check("next",0,W.Open(ReloadWindow(s),patrol+14).Batch);
+                Check("next",8,W.Open(ReloadWindow(s),patrol+14).Batch);
             }
             var cap=Promotions(55);
             W.Record(cap,4,50);
-            cap.Favor=40;
+            cap.Favor=40; cap.ReportedMask=55;
             Check("paid at cap",(8,5,60),(W.Open(cap,54).Batch & 8,cap.Rank,cap.Favor));
             Check("no double pay",false,W.Record(cap,4,56));
         }

@@ -190,14 +190,13 @@ namespace PlotExpansion
                 new[]{"我知道，眼下正是你做武器生意的好时候。","不过，从明天开始，能不能暂时别卖武器和弹药？","三天就行。","街上每少一把枪，我们就能少处理一起麻烦。"};
             Dialogue tail=c.mainDialogue;
             void Append(string text) { tail.SetText(c.displayName,text); tail=tail.NextDialogue(); }
-            if(!patrol && StoreStation.Instance.storeEventManager.IsEventActive("ll_riot"))
+            if(!patrol)
             {
                 Append("你应该听说外面的事了吧？");
                 Append("长话短说，革命军那群人又鼓动那些拾荒者造反了。");
                 Append("我刚从那边过来，街上到处都是拿着枪的家伙。");
                 Append("再这么下去，我们可有得忙了。我得请你帮个忙。");
             }
-            else if(!patrol) Append("[LEN-STABILITY-OPEN-NO-RIOT]");
             for(int i=0;i<lines.Length-1;i++) Append(lines[i]);
             bool ended=false;
             tail.SetText(c.displayName,lines[lines.Length-1]).SetEndAction(()=>{

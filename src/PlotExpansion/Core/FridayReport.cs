@@ -76,7 +76,6 @@ namespace PlotExpansion.Core
 
         internal void Freeze(LunState s)
         {
-            if (Day == 54 && s.Peace == "idle") s.Peace = "hold";
             s.Visit = new VisitSnapshot { Kind="fri", Day=Day, RankAtArrival=Rank,
                 TierAtArrival=Tier, FavorAtArrival=Favor };
         }

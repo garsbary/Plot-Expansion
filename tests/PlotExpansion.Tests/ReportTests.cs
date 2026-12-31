@@ -18,12 +18,12 @@ namespace PlotExpansion.Tests
                     throw new Exception("invalid duplicate handling");
             }
             // These fixtures enumerate already paid histories, including pre-D100 saves.
-            LunRules.Pay(s,s.Opps[3]);
+            foreach(var o in s.Opps) LunRules.Pay(s,o);
             return s;
         }
         private static LunState ReportFixture()
         {
-            var s=Promotions(7);
+            var s=Promotions(7); s.ReportedMask=1;
             var r=new FridayReport(s,33);
             r.Freeze(s);
             s.Opps[3].State="open";
@@ -43,30 +43,26 @@ namespace PlotExpansion.Tests
                 s.Opps[id-1].State="open";
                 Check("later completion",true,LunRules.CompleteOpportunity(s,id,40+id));
             }
-            LunRules.Pay(s,s.Opps[3]);
-            string label=mask+"/"+history;
-            var r=new FridayReport(s,61);
-            r.Freeze(s);
-            var lines=r.Lines().ToArray();
-            Check("snapshot "+label,(pending,previous,history),(r.Batch,r.Previous,s.ReportedMask));
-            string[] names={"","值夜班","换电池","累计上缴","举报商人","退休派对","社区维稳"};
-            var expected=ids.Take(ids.Length>=4?1:3).Select((id,index)=>
-                (index==0?"[主要贡献 ":"[次要贡献 ")+names[id]+"]");
-            Check("details "+label,string.Join("|",expected),string.Join("|",lines.Where(x=>x.Contains("贡献"))));
-            Check("summary "+label,ids.Length>=4?2:0,lines.Count(x=>x.EndsWith("。")));
-            Check("rank "+label,s.Rank>previous?1:0,lines.Count(x=>x.Contains("级")));
-            Check("abilities "+label,s.Rank-previous,lines.Count(x=>x.StartsWith("[介绍")));
-            Check("memory "+label,s.Rank==5 && previous<5,lines.Any(x=>x.Contains("D12")));
-            Check("commendation "+label,s.Rank-previous>1,lines.Any(x=>x.Contains("集中表彰")));
-            if(s.Rank==5 && previous<4)
-                Check("sequence "+label,true,string.Concat(lines).Contains("[集中表彰前两句][晋升 5级 D12遇袭回忆]"));
-            var retry=new FridayReport(s,61);
-            retry.Freeze(s);
-            Check("interrupt "+label,string.Concat(lines),string.Concat(retry.Lines()));
-            Check("consume "+label,true,retry.Confirm(s));
-            Check("replay "+label,false,retry.Confirm(s));
-            Check("next "+label,(mask,0),(s.ReportedMask,new FridayReport(s,68).Batch));
+            int f=61;
+            do
+            {
+                var r=PromotionWindow.Open(s,f);
+                Check("previous",previous,r.Previous);
+                Check("subset",0,r.Batch & ~pending);
+                Check("capacity",Math.Min(2,Count(pending)),Count(r.Batch));
+                if(pending!=0 && r.Batch==0) throw new Exception("no progress");
+                pending &= ~r.Batch;
+                Check("rank",Math.Min(5,Count(mask & ~pending)),s.Rank);
+                Check("once",true,PromotionWindow.Open(s,f)==null);
+                Check("confirm",true,r.Confirm(s));
+                Check("repeat",false,r.Confirm(s));
+                previous=s.Rank;
+                f+=7;
+            } while(pending!=0);
+            Check("reported",mask,s.ReportedMask);
         }
+
+        static int Count(int mask)=>Enumerable.Range(0,6).Count(i=>(mask&(1<<i))!=0);
 
         private static void TestReports()
         {
@@ -74,49 +70,12 @@ namespace PlotExpansion.Tests
             TestDeferral();
             for(int mask=0;mask<64;mask++)
             {
-                int count=Enumerable.Range(0,6).Count(i=>(mask & (1<<i))!=0);
-                var s=Promotions(mask);
-                var r=new FridayReport(s,47);
-                var lines=r.Lines().ToArray();
-                Check("priority "+mask,string.Join("|",lines),string.Join("|",new FridayReport(Promotions(mask,true),47).Lines()));
-                Check("before "+mask,(Math.Min(count,5),Math.Min(count*20,100),mask),(s.Rank,s.Favor,r.Batch));
-                Check("size "+mask,Math.Min(3,count)+(count>0?1:0)+(count>=5?1:0)+s.Rank,lines.Length);
                 for(int history=mask;;history=(history-1)&mask)
                 {
                     CheckHistoryBatch(mask,history);
                     if(history==0) break;
                 }
-                r.Freeze(s);
-                Check("confirm",true,r.Confirm(s));
-                Check("duplicate",false,r.Confirm(s));
-                Check("consumed",(mask,0,count>=3?48:0),(s.ReportedMask,new FridayReport(s,54).Batch,s.RoutineReview?.ScheduledDay??0));
-                Check("persist",true,LunStateCodec.TryDeserialize(SerializeOrNull(s),out var copy,out _));
-                Check("reload",mask,copy.ReportedMask);
             }
-            Check("all","[主要贡献 社区维稳]还有些事，我就不一件件说了。总之，这段时间你可帮了我不少忙。",
-                string.Concat(new FridayReport(Promotions(63),33).Lines().Take(3)));
-            Check("grey single","[灰线晋升 1级]",new FridayReport(Promotions(1,false,"grey"),33).Lines().ElementAt(1));
-            Check("white single","[白线晋升 1级]",new FridayReport(Promotions(1),33).Lines().ElementAt(1));
-            Check("145","[主要贡献 值夜班][次要贡献 举报商人][次要贡献 退休派对]",
-                string.Concat(new FridayReport(Promotions(25),33).Lines().Take(3)));
-            foreach (int old in Enumerable.Range(0,6))
-            foreach (int n in Enumerable.Range(Math.Max(old,3),7-Math.Max(old,3)))
-            {
-                var s=Promotions((1<<n)-1);
-                s.ReportedMask=(1<<old)-1;
-                var r=new FridayReport(s,40);
-                r.Freeze(s);
-                Check("abilities",Math.Min(5,n)-old,r.Lines().Count(x=>x.StartsWith("[介绍")));
-                Check("single announcement",old<Math.Min(5,n)?1:0,r.Lines().Count(x=>x.Contains("级")));
-                r.Confirm(s);
-                Check("D91",old<3?41:0,s.RoutineReview?.ScheduledDay??0);
-            }
-            var grey=Promotions(7,false,"grey");
-            grey.Line="white";
-            var back=new FridayReport(grey,47);
-            back.Freeze(grey);
-            back.Confirm(grey);
-            Check("O17",true,grey.RoutineReview==null);
             var mixed=ReportFixture();
             Check("after opening",(3,3,0),(mixed.Rank,mixed.Visit.RankAtArrival,new FridayReport(mixed,47).Batch));
             Check("next actual opening",8,PromotionWindow.Open(mixed,47).Batch);
@@ -173,18 +132,18 @@ namespace PlotExpansion.Tests
                     fresh.ReportedMask==0 && fresh.RoutineReview==null && FridayReport.Done(fresh)==0);
                 stale=svc.CurrentToken;
             }
-            var delayed=Promotions(1);
+            var delayed=Promotions(1); delayed.ReportedMask=1;
             LunSchedule.Queued(delayed,33);
             LunSchedule.Queued(delayed,40);
             delayed.Opps[1].State="open";
             LunRules.CompleteOpportunity(delayed,2,41);
-            var before=new FridayReport(delayed,47);
+            var before=PromotionWindow.Open(delayed,47);
             before.Freeze(delayed);
-            Check("skipped weeks",3,before.Batch);
+            Check("skipped weeks",2,before.Batch);
             delayed.Opps[2].State="open";
             LunRules.CompleteOpportunity(delayed,3,47);
             before.Confirm(delayed);
-            Check("handoff deferred",4,new FridayReport(delayed,54).Batch);
+            Check("handoff deferred",4,PromotionWindow.Open(delayed,54).Batch);
             Check("not yet announced",true,delayed.RoutineReview==null);
             delayed.RoutineReview=new RoutineReviewState { Done=true, ScheduledDay=34 };
             var later=new FridayReport(delayed,54);

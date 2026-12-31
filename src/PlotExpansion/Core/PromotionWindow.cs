@@ -6,9 +6,6 @@ namespace PlotExpansion.Core
         internal static readonly string[] Stages = { "idle","hold","request","violation","unknown",
             "skipped","success","failed","patrolled","released" };
 
-        internal static bool Holding(LunState s) => s.Peace=="hold" || s.Peace=="request" ||
-            s.Peace=="violation" || s.Peace=="unknown" || s.Peace=="failed" || s.Peace=="patrolled";
-
         internal static bool Valid(LunState s)
         {
             if(s.LastOpening!=0 && (s.LastOpening<26 || (s.LastOpening-26)%7!=0)) return false;
@@ -17,13 +14,12 @@ namespace PlotExpansion.Core
             if(s.Peace=="released" && s.LastOpening<=s.PatrolDay) return false;
             if((s.Peace=="idle" || s.Peace=="hold" || s.Peace=="skipped") && s.PeaceDays!=0) return false;
             var sixth=s.Opps[5].State;
-            if(s.Peace=="success" && (sixth!="done" || s.PeaceDays!=7)) return false;
+            if(s.Peace=="success" && ((sixth!="done" && sixth!="earned") || s.PeaceDays!=7)) return false;
             if((s.Peace=="failed" || s.PatrolDay!=0) && sixth!="missed") return false;
             if((s.Peace=="request" || s.Peace=="violation" || s.Peace=="unknown") && sixth!="open") return false;
-            for(int i=0;i<6;i++)
-                if(s.Opps[i].State==OpportunityStates.Earned &&
-                   (i==5 || (i!=3 && !Holding(s)) || s.Opps[i].Day<=0 || s.Rank!=LunRules.CalculateRank(s))) return false;
-            return true;
+            foreach(var opp in s.Opps)
+                if((opp.State=="earned" || opp.State=="done") && opp.Day<=0) return false;
+            return s.Rank==LunRules.CalculateRank(s);
         }
 
         internal static bool Record(LunState s,int id,int day)
@@ -34,10 +30,19 @@ namespace PlotExpansion.Core
             return LunRules.CompleteOpportunity(s,id,day);
         }
 
-        private static void Release(LunState s,bool includeReport)
+        // First group by completion day. Enumeration breaks ties, not narration order.
+        private static readonly int[] TieOrder={6,2,1,5,3,4};
+        internal static int Next(LunState s,int day)
         {
-            for(int i=0;i<6;i++)
-                if(i!=3 || includeReport) LunRules.Pay(s,s.Opps[i]);
+            int best=0;
+            foreach(int id in TieOrder)
+            {
+                var o=s.Opps[id-1];
+                if(o.State!="earned" || o.Day<=0 || o.Day>=day) continue;
+                if(id==3 || id==4) return best==0?id:best;
+                if(best==0 || o.Day<s.Opps[best-1].Day) best=id;
+            }
+            return best;
         }
 
         // Called on the actual opening, never at queue time or in a preview.
@@ -46,7 +51,14 @@ namespace PlotExpansion.Core
             if(day<26 || (day-26)%7!=0 || day<=s.LastOpening || s.Peace=="failed" || day<=s.PatrolDay) return null;
             s.LastOpening=day;
             if(s.Peace=="patrolled") s.Peace="released";
-            if(day>=33 && !Holding(s)) Release(s,true);
+            // An interrupted paid batch is resumed intact. Never fold it into a new award.
+            if(day>=33 && FridayReport.Done(s)==s.ReportedMask)
+                for(int slot=0;slot<2;slot++)
+                {
+                    int id=Next(s,day);
+                    if(id==0) break;
+                    LunRules.Pay(s,s.Opps[id-1]);
+                }
             var r=new FridayReport(s,day);
             r.Freeze(s);
             return r;
@@ -72,7 +84,6 @@ namespace PlotExpansion.Core
             if((day>56 || (day==56 && closing)) && (s.Peace=="hold" || s.Peace=="idle"))
             {
                 s.Peace="skipped";
-                Release(s,false);
                 return true;
             }
             if(s.Peace!="request" && s.Peace!="violation") return false;
@@ -88,7 +99,6 @@ namespace PlotExpansion.Core
             else if(s.PeaceDays==7)
             {
                 s.Peace="success";
-                Release(s,false);
                 LunRules.CompleteOpportunity(s,6,59);
             }
             else s.Peace="unknown";

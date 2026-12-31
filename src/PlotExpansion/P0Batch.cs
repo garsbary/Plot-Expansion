@@ -49,6 +49,11 @@ namespace PlotExpansion
             var p = PlayerStore.Instance;
             if (!Valid(t) || p.storeState != PlayerStore.StoreState.MORNING || p.endlessMode ||
                 StoreStation.GetDayCounter()!=1 || p.currentClientInstance != null) yield break;
+            if (scenario=="reach")
+            {
+                Reach(t,p);
+                yield break;
+            }
             if (scenario=="queue56")
             {
                 yield return Queue56(t,p);

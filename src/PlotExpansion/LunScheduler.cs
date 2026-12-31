@@ -266,7 +266,7 @@ namespace PlotExpansion
                     Run(null, true);
                 };
             var original = client.onItemBought;
-            // Multiple different items may contribute to native addiction. Only favor is per visit.
+            var gain = new EarlyGain();
             var seen = new System.Collections.Generic.HashSet<GameItem>();
             bool credited = false;
             client.onItemBought = (item, price) =>
@@ -274,7 +274,15 @@ namespace PlotExpansion
                 if (item == null || !service.IsTokenCurrent(token) ||
                     StoreStation.GetDayCounter() != day || scheduled != client || !seen.Add(item)) return;
                 bool medical = day == 12 && LunSchedule.HealingSale(item.identifier,item.IsGameItemType("MEDICAL"));
-                original?.Invoke(item,price);
+                var data=store.storeClientData;
+                int before=data.lunAddictionLevel;
+                try { original?.Invoke(item,price); }
+                finally
+                {
+                    if(day==12 || day==16 || day==21)
+                        data.lunAddictionLevel=gain.Apply(before,data.lunAddictionLevel);
+                }
+                Trace($"sale day={day} item={item.identifier} price={price} native={before}->{data.lunAddictionLevel}");
                 if (medical) Change(token, s => s.D12MedicalSold = true);
                 if (credited) return;
                 bool added = false;

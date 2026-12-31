@@ -1,5 +1,17 @@
 namespace PlotExpansion.Core
 {
+    internal sealed class EarlyGain
+    {
+        private bool spent;
+        internal int Apply(int before,int after)
+        {
+            if(after<=before) return after;
+            if(spent) return before;
+            spent=true;
+            return before+1;
+        }
+    }
+
     internal static class LunSchedule
     {
         internal const string Shot = "officerLunShot";

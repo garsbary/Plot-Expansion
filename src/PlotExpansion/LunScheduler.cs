@@ -189,9 +189,9 @@ namespace PlotExpansion
                     client = shortVisit ? Brief(store,token,state,day,id) :
                         id == LunSchedule.Night ? Night(store,token,state) : id == LunSchedule.Medical ? Medical() :
                         LunVisitor.CreateFriday(store, state.Line, c => Arrive(c,token,day),
-                            report => {
+                            (report,finished) => {
                                 if (service.IsTokenCurrent(token) && StoreStation.GetDayCounter()==day && day>26)
-                                    Change(token,s=>report.Confirm(s));
+                                    Change(token,s=>{ if(finished==null) report.Confirm(s); else report.Progress(s,finished); });
                             },
                             phase => UpdateFriday(token,day,phase));
                     manager.AddClient(client);

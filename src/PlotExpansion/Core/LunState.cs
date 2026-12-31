@@ -145,6 +145,8 @@ namespace PlotExpansion.Core
         /// <summary>上次灰线已治好回白，下次周五开场补“戒瘾感谢”。</summary>
         [JsonProperty("thanksPending")]
         public bool ThanksPending { get; set; }
+        [JsonProperty("priorPending")]
+        public bool PriorPending { get; set; }
 
         /// <summary>
         /// 低药效待反馈（跨来访标记，默认 false，旧档缺字段取 false）：

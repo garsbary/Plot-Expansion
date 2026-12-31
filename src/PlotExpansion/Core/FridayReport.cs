@@ -12,7 +12,7 @@ namespace PlotExpansion.Core
         private static readonly string[] Names = { "", "值夜班", "换电池", "累计上缴", "举报商人", "退休派对", "社区维稳" };
         internal readonly int Day, Rank, Tier, Favor, Previous, Batch;
         internal readonly string Line;
-        internal readonly bool Thanks, Warn, Help, Weak;
+        internal readonly bool Thanks, Prior, Warn, Help, Weak;
         private readonly int priorMask;
         private readonly bool review;
         private bool confirmed;
@@ -38,15 +38,17 @@ namespace PlotExpansion.Core
             if (day == 26) return;
             Batch = Done(s) & ~priorMask;
             Thanks = s.ThanksPending;
+            Prior = s.PriorPending || (Thanks && Line==LunLines.White && s.OverreachHistory!=0);
             Weak = s.LowPotencyFeedbackPending;
             Warn = Rank >= 1 && Favor >= 30;
-            Help = Rank >= 2 || (Rank == 1 && Line == LunLines.Grey && Tier >= 1);
+            Help = LunRules.CanRequest(Rank,Tier,Line==LunLines.Grey,2);
             review = Line == LunLines.White && Rank >= 3 && (s.ThirdReachedGrey ? Thanks : Previous < 3);
         }
 
         internal IEnumerable<string> Lines()
         {
-            if (Thanks) yield return "[戒瘾感谢]";
+            if (Thanks) yield return "[LEN-FRI-RECOVER-THANKS]";
+            if (Prior) yield return "[LEN-FRI-RECOVER-PRIOR]";
             if (Weak) yield return "[LEN-LOW-POTENCY]";
             int count = 0;
             for (int bits = Batch; bits != 0; bits &= bits - 1) count++;
@@ -80,6 +82,18 @@ namespace PlotExpansion.Core
                 TierAtArrival=Tier, FavorAtArrival=Favor };
         }
 
+        internal void Progress(LunState s,string finished)
+        {
+            if(confirmed || s.Visit?.Day!=Day || s.Visit.Kind!="fri" || s.ReportedMask!=priorMask) return;
+            if(finished=="[LEN-FRI-RECOVER-THANKS]" && Thanks && s.ThanksPending)
+            {
+                s.ThanksPending=false;
+                s.PriorPending=Prior;
+                if(s.ThirdReachedGrey) ScheduleReview(s);
+            }
+            if(finished=="[LEN-FRI-RECOVER-PRIOR]" && Prior) s.PriorPending=false;
+        }
+
         internal bool Confirm(LunState s)
         {
             if (confirmed || Day <= 26 || (Day-26)%7 != 0 || s.Visit?.Kind != "fri" ||
@@ -87,11 +101,17 @@ namespace PlotExpansion.Core
             confirmed = true;
             s.ReportedMask |= Batch;
             if (Thanks) s.ThanksPending = false;
+            if (Prior) s.PriorPending=false;
             if (Weak) s.LowPotencyFeedbackPending = false;
+            ScheduleReview(s);
+            return true;
+        }
+
+        private void ScheduleReview(LunState s)
+        {
             if (review && s.RoutineReview?.Done != true && s.RoutineReview?.Applied != true &&
                 (s.RoutineReview?.ScheduledDay ?? 0) == 0 && (s.ReviewFlags?.LunReviewedAtRank ?? 0) == 0)
                 s.RoutineReview = new RoutineReviewState { ScheduledDay = Day+1 };
-            return true;
         }
     }
 }

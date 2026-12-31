@@ -193,8 +193,8 @@ namespace PlotExpansion
             if(!patrol)
             {
                 Append("你应该听说外面的事了吧？");
-                Append("长话短说，革命军那群人又鼓动那些拾荒者造反了。");
-                Append("我刚从那边过来，街上到处都是拿着枪的家伙。");
+                Append("长话短说，革命军那群人又在鼓动那些拾荒者造反了。");
+                Append("我刚从那边过来，已经有不少人在四处打听哪儿能买到武器了。");
                 Append("再这么下去，我们可有得忙了。我得请你帮个忙。");
             }
             for(int i=0;i<lines.Length-1;i++) Append(lines[i]);

@@ -63,13 +63,19 @@ namespace PlotExpansion.Core
             s.Visit=null;
         }
 
+        internal static bool CanRequest(int rank,int tier,bool grey,int target)
+        {
+            if(rank<1 || rank>5 || target<2 || target>5 || tier<0 || tier>3) return false;
+            return target<=rank+(grey?Math.Max(0,tier-1):0);
+        }
+
         // Called on the transaction copy after all service debits and the effect are staged.
         internal static bool MarkAccepted(LunState s,int target,int paidFavor,int submitted,bool eligible,bool effectStaged)
         {
             var visit=s.Visit;
             if(visit==null || s.Line!=LunLines.Grey || !eligible || !effectStaged ||
                target<2 || target>5 || visit.RankAtArrival<1 || target<=visit.RankAtArrival ||
-               visit.TierAtArrival<target-visit.RankAtArrival ||
+               !CanRequest(visit.RankAtArrival,visit.TierAtArrival,true,target) ||
                paidFavor!=GetServiceFavorCost(target) ||
                submitted<GetOverreachContrabandValue(visit.RankAtArrival,target)) return false;
             int bit=1<<(target-2);

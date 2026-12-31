@@ -22,7 +22,7 @@ namespace PlotExpansion
             int fee=LunRules.GetServiceFavorCost(target);
             int goods=LunRules.GetOverreachContrabandValue(rank,target);
             int bit=1<<(target-2);
-            if((Pending & bit)!=0 || (target>rank && (!grey || tier<target-rank)) || Favor<fee || Goods<goods) return false;
+            if((Pending & bit)!=0 || !LunRules.CanRequest(rank,tier,grey,target) || Favor<fee || Goods<goods) return false;
             var staged=(Favor:Favor-fee,Goods:Goods-goods,Pending:Pending|bit,History:target>rank?History|bit:History);
             if (!effectOk || !commit) return false;
             (Favor,Goods,Pending,History)=staged;
@@ -52,7 +52,7 @@ namespace PlotExpansion
             var x=new ServiceLab();
             for(int i=2;i<=5;i++)
             {
-                if (!x.Apply(i,i-1,1,i,true,true,true,true,true)) return;
+                if (!x.Apply(i,i-1,2,i,true,true,true,true,true)) return;
                 UnityEngine.Debug.Log($"[lab] target={i} history={x.History} pending={x.Pending} favor={x.Favor} goods={x.Goods}");
             }
             StoreStation.Instance.dayCounter=61;

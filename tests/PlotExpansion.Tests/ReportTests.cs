@@ -109,7 +109,9 @@ namespace PlotExpansion.Tests
             var warn=new FridayReport(one,33);
             Check("white one",(true,false),(warn.Warn,warn.Help));
             one.Line="grey"; one.Addiction=1;
-            Check("grey one",true,new FridayReport(one,33).Help);
+            Check("grey tier one",false,new FridayReport(one,33).Help);
+            one.Addiction=5;
+            Check("grey tier two",true,new FridayReport(one,33).Help);
             Check("grey zero tier three has no service",false,
                 new FridayReport(new LunState { Line="grey", Addiction=12 },33).Help);
             Check("D26",0,new FridayReport(one,26).Batch);

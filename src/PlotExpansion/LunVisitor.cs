@@ -78,7 +78,7 @@ namespace PlotExpansion
         }
 
         internal static StoreClient CreateFriday(PlayerStore store, string route,
-            Func<StoreClient,FridayReport> arrive, Action<FridayReport> confirm, Action<string> reportPhase)
+            Func<StoreClient,FridayReport> arrive, Action<FridayReport,string> confirm, Action<string> reportPhase)
         {
             var visitor = new LunVisitor(store, route, 0, (c, line) => c.SetBudget(1));
             visitor.reportPhase = reportPhase;
@@ -96,11 +96,16 @@ namespace PlotExpansion
                 visitor.Trace($"arrival day={report.Day} favor={report.Favor} rank={report.Rank} batch={report.Batch} budget={c.GetBudget()}");
                 var tail = opening;
                 bool first = true;
+                string previous=null;
                 void Append(string text)
                 {
                     if (!first) tail = tail.NextDialogue();
                     first = false;
                     tail.SetText(c.displayName,text);
+                    string finished=previous;
+                    if(finished=="[LEN-FRI-RECOVER-THANKS]" || finished=="[LEN-FRI-RECOVER-PRIOR]")
+                        tail.SetStartAction(()=>{ if(visitor.Owns()) confirm(report,finished); });
+                    previous=text;
                 }
                 foreach (var text in report.Lines()) Append(text);
                 if (report.Warn)
@@ -112,7 +117,7 @@ namespace PlotExpansion
                 if (report.Day == 26) Append(report.Line == LunLines.Grey ? "[灰线开场]" : "[白线开场]");
                 bool prior = !first;
                 Append(report.Line == LunLines.Grey ? "[灰线购买需求]" : "[白线购买需求]");
-                if (prior) tail.SetStartAction(() => { if (visitor.Owns()) confirm(report); });
+                if (prior) tail.SetStartAction(() => { if (visitor.Owns()) confirm(report,null); });
                 tail.SetEndAction(() =>
                 {
                     if (!visitor.Owns() || !visitor.visit.Open()) return;

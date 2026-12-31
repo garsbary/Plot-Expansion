@@ -50,7 +50,7 @@ namespace PlotExpansion.Core
             "riotPlanned",
             "d12RefusalSpoken", "d12MedicalSold", "assailantReported",
             "sanapusSeen", "sanapusDenied", "okomoxiIntroduced", "lastVisitDay", "visit",
-            "pendingAddictionDelta", "pendingAddictionReduction", "thanksPending",
+            "pendingAddictionDelta", "pendingAddictionReduction", "thanksPending", "priorPending",
             "lowPotencyFeedbackPending", "inspectionReplaceArmed", "evidenceRemoveDay",
             "stashDeliveries", "contrabandTotal", "inspection", "routineReview", "reviewFlags",
             "patrolOpp7", "deathPending", "lunDead"
@@ -465,6 +465,11 @@ namespace PlotExpansion.Core
                 s.ThanksPending = v;
             }
 
+            if (TryGetProperty(root,"priorPending",out t))
+            {
+                if(!TryBool(t,"priorPending",out bool prior,out error)) return false;
+                s.PriorPending=prior;
+            }
             if (TryGetProperty(root, "lowPotencyFeedbackPending", out t))
             {
                 if (!TryBool(t, "lowPotencyFeedbackPending", out bool v, out error))
@@ -615,6 +620,8 @@ namespace PlotExpansion.Core
                 if (!TryBool(t,"riotPlanned",out bool planned,out error)) return false;
                 s.RiotPlanned=planned;
             }
+            if(s.PriorPending && (s.ThanksPending || s.Line!=LunLines.White || s.OverreachHistory==0))
+            { error="回白追加说明缺少确证历史"; return false; }
             if (!PromotionWindow.Valid(s)) { error="晋升延期或维稳状态不一致"; return false; }
             int done = FridayReport.Done(s);
             if (TryGetProperty(root, "reportedMask", out t))

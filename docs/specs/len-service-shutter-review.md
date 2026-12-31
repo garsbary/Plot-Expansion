@@ -1,5 +1,19 @@
 # 伦警官分项复核与编码交接
 
+## 当前复核 · 58bf18c
+
+[关闸与历史](https://github.com/garsbary/Plot-Expansion/blob/58bf18c65c2c46d972c57af5cd6bd22def215df0/tests/reports/m3-schedule/gate.md)、[暴乱及履约](https://github.com/garsbary/Plot-Expansion/blob/58bf18c65c2c46d972c57af5cd6bd22def215df0/tests/reports/m3-schedule/riot.md)、[报级回归](https://github.com/garsbary/Plot-Expansion/blob/58bf18c65c2c46d972c57af5cd6bd22def215df0/tests/reports/m3-schedule/report93.md) 已复核。剧情基线 5af8ad0。权威规则见 [D-96–104](../decisions/decisions.md)，下文旧复核仅保留取证背景。
+
+- D-93/94 正式代码已更新。编码侧报告核心 15628/0、日志 39 通过，含 729 个状态组合。沿用原确认边界，但当前 FridayReport 仅以 done 减 reportedMask，不能接收尚未兑现的贡献。需重测延期、全批消费和新旧档迁移。未遍历新版实机对白。
+- 关闸实机跳日分别在 D33、D40 漏接。直接禁止打发会阻断柜铃和拒绝，隔离补丁收紧 CanEndDay 有效。测试调用真实提示和点击方法，未测鼠标渲染。不同日期替身、异常仍在队、退出日历音频异常、晨间其他过日入口和正式包挂接仍需验证。不得把 P0_BATCH、替身或临时事件管理器带入正式构建。
+- 四位历史离线 16 组合，隔离槽跨进程实测 15，reportedMask=7、thirdReachedGrey=true，另一槽无隔离键。真实服务结算与正式字段迁移仍待验。O-17 暂行要求修正现有 ThirdReachedGrey 一律排除的判断。
+- 暴乱隔离管理器同一实例 D56–58 剩余 3/2/1，D59 移除。左轮 240→360、弹药 20→30、消音器 55 不变，均为原版计价。未证明自然势力日切安全。跳日同队为替身，真实 SellItem 使用构造顾客，未走完整议价。PeaceLab 缺日会悬置，正式实现须区分已证实违规和单纯缺证据。⑤履约真实扣物并入账 278，开场顺序仍为模拟。
+- O-19 复核 102-REV2。CreateOfficerLunShot 预算 100、麻醉品回调 +1；CreateOfficerLunBackOnDuty 预算 94、符合条件的麻醉品 +2；LunScheduler.Medical 预算 100、逐件 +1。BindTrade 按实物引用去重，只有好感限一次。早期回放 D16 两不同实例 0→2→4。示例 D12 一件、D16 两件、D21 两件共 7，D26 购买和私留上缴各有效一次可到 9。此为可达条件，尚未证明连续合法实售。测试需核来源、可负担价格、件数、有效性、毒性、回调与存读档。不得因探针注入三档即宣布自然可达。
+- D-97 原版对非 isAug 的摆放揭假基值 −4，议价路径 −1 不适用。原生检测还看是否已揭示、真实价值等。检查重摆和非原生揭示的标签不符，不重复叠加原生处罚。映射至模组好感的同额规则需标明来源。
+
+## 历史复核 · f6293de（旧建议由上述决定取代）
+
+
 基线为 [编码 f6293de](https://github.com/garsbary/Plot-Expansion/tree/f6293decbec455644d5cdad38c3f8d0428b5fa3c)、剧情 01d527a、总控 040c0ce、main 570c98d。原版 102-REV2 的 Assembly-CSharp.dll 静态核验，SHA256 EF911B18E4A8E918078A73750544035380C96FAF4BAC3D828C209FCCC89CDE59。总控未启动游戏。以 [D-92–95、O-21–23](../decisions/decisions.md) 为界，提案不作为正式存档契约。
 
 ## 越级服务历史 · O-21

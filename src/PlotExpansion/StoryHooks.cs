@@ -151,7 +151,7 @@ namespace PlotExpansion
         {
             if(!__result || __0?.id!=Retirement || !Live(out _,out _)) return;
             int day=StoreStation.GetDayCounter(), anchor=PlayerStore.Instance.marketplaceUnlockedDay;
-            if(day<62 || anchor<0 || day-anchor<31) __result=false;
+            if(!LunSchedule.RetirementDue(day,anchor)) __result=false;
         }
 
         private StoreRequest paidRequest;

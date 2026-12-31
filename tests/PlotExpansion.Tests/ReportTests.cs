@@ -193,8 +193,7 @@ namespace PlotExpansion.Tests
             Check("already reviewed",34,delayed.RoutineReview.ScheduledDay);
         }
 
-        // S-05 isolated model of the 102-REV2 ordered scan. "hold" is an input,
-        // not a proposed date. This must never touch the game's static table.
+        // S-05 isolated ordered scan, plus D-99 production eligibility.
         private static void TestRetirementIsolation()
         {
             string Scan(int elapsed,bool hold,bool seen=false,bool active=false,
@@ -220,6 +219,11 @@ namespace PlotExpansion.Tests
             Check("S05 keep landlord","landlord",Scan(36,true));
             Check("S05 keep pet","pet",Scan(42,true,landlordSeen:true));
             Check("S05 release","party",Scan(43,false,landlordSeen:true));
+            Check("D61 old market","landlord",Scan(40,!LunSchedule.RetirementDue(61,21)));
+            Check("D62 old market","party",Scan(31,!LunSchedule.RetirementDue(62,31)));
+            Check("D62 recent market",false,LunSchedule.RetirementDue(62,32));
+            Check("D63 recent market",true,LunSchedule.RetirementDue(63,32));
+            Check("market not unlocked",false,LunSchedule.RetirementDue(75,-1));
         }
     }
 }

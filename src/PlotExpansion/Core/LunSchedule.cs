@@ -11,6 +11,9 @@ namespace PlotExpansion.Core
         internal const string Emergency = "plotlun_emergency";
         internal const string Patrol = "plotlun_patrol";
 
+        internal static bool RetirementDue(int day,int anchor) =>
+            day>=62 && anchor>=0 && day-anchor>=31;
+
         internal static bool MissNight(LunState state, int day, bool closing)
         {
             var opp = state.Opps[0];

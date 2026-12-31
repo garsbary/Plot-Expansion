@@ -73,6 +73,15 @@ namespace PlotExpansion.Core
         [JsonProperty("thirdReachedGrey")]
         public bool ThirdReachedGrey { get; set; }
 
+        [JsonProperty("peace")]
+        public string Peace { get; set; } = "idle";
+        [JsonProperty("peaceDays")]
+        public int PeaceDays { get; set; }
+        [JsonProperty("patrolDay")]
+        public int PatrolDay { get; set; }
+        [JsonProperty("lastOpening")]
+        public int LastOpening { get; set; }
+
         /// <summary>D12、D16、D21 已成交位，最低位对应 D12。</summary>
         [JsonProperty("earlyTradeMask")]
         public int EarlyTradeMask { get; set; }
@@ -345,6 +354,7 @@ namespace PlotExpansion.Core
         public const string Locked = "locked";
         public const string Open = "open";
         public const string Done = "done";
+        public const string Earned = "earned";
         public const string Missed = "missed";
     }
 }

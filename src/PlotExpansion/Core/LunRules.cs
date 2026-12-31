@@ -539,7 +539,7 @@ namespace PlotExpansion.Core
 
         /// <summary>
         /// 完成一个晋升机会（1..6）：要求该项为 `open`；
-        /// 置 `done`、记录完成日、好感 +20（不受每周上限约束）、按已完成数重算警衔。
+        /// 记录达成日。④及 D-104 暂存为 earned；兑现时仅一次转 done、增加好感并重算警衔。
         /// ⑦ 不加入（oppId 不在 1..6 返回 false）。
         /// </summary>
         public static bool CompleteOpportunity(LunState state, int oppId, int day)
@@ -566,12 +566,19 @@ namespace PlotExpansion.Core
                 return false;
             }
 
-            opp.State = OpportunityStates.Done;
             opp.Day = day;
-            state.Favor = ApplyFavorDelta(state.Favor, AdvancementFavorGain);
-            state.Rank = CalculateRank(opps);
-            if (state.Line == LunLines.Grey && state.Rank >= 3) state.ThirdReachedGrey = true;
+            opp.State = OpportunityStates.Earned;
+            if (oppId != 4 && !PromotionWindow.Holding(state)) Pay(state,opp);
             return true;
+        }
+
+        internal static void Pay(LunState state, Opportunity opp)
+        {
+            if (opp.State != OpportunityStates.Earned) return;
+            opp.State = OpportunityStates.Done;
+            state.Favor = ApplyFavorDelta(state.Favor, AdvancementFavorGain);
+            state.Rank = CalculateRank(state);
+            if (state.Line == LunLines.Grey && state.Rank >= 3) state.ThirdReachedGrey = true;
         }
 
         // ───────────────────────── 服务扣费 / 越权 ─────────────────────────

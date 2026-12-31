@@ -31,7 +31,7 @@ namespace PlotExpansion.Core
 
         private static readonly string[] PhaseValues = { LunPhases.Pre, LunPhases.Post };
         private static readonly string[] LineValues = { LunLines.Unset, LunLines.White, LunLines.Grey };
-        private static readonly string[] OppStateValues = { OpportunityStates.Locked, OpportunityStates.Open, OpportunityStates.Done, OpportunityStates.Missed };
+        private static readonly string[] OppStateValues = { OpportunityStates.Locked, OpportunityStates.Open, OpportunityStates.Done, OpportunityStates.Earned, OpportunityStates.Missed };
         private static readonly string[] VisitPhaseValues = { "", "buy", "nearness" };
         private static readonly string[] StashKindValues = { "L3", "L5" };
         private static readonly string[] InspectionStatusValues = { "none", "paper", "auditor", "done" };
@@ -45,6 +45,7 @@ namespace PlotExpansion.Core
             "lastExposureTickDay", "rank", "opps", "pendingReport", "earlyTradeMask", "lastEarlyDay",
             "addictionWeek", "weeklyAddictionGained",
             "reportedMask", "thirdReachedGrey",
+            "peace", "peaceDays", "patrolDay", "lastOpening",
             "d12RefusalSpoken", "d12MedicalSold", "assailantReported",
             "sanapusSeen", "sanapusDenied", "okomoxiIntroduced", "lastVisitDay", "visit",
             "pendingAddictionDelta", "pendingAddictionReduction", "thanksPending",
@@ -572,6 +573,27 @@ namespace PlotExpansion.Core
                 s.LunDead = v;
             }
 
+            if (TryGetProperty(root,"peace",out t))
+            {
+                if (!TryEnumString(t,"peace",PromotionWindow.Stages,out string stage,out error)) return false;
+                s.Peace=stage;
+            }
+            if (TryGetProperty(root,"peaceDays",out t))
+            {
+                if (!TryInt(t,"peaceDays",0,7,out int days,out error)) return false;
+                s.PeaceDays=days;
+            }
+            if (TryGetProperty(root,"patrolDay",out t))
+            {
+                if (!TryInt(t,"patrolDay",0,int.MaxValue,out int day,out error)) return false;
+                s.PatrolDay=day;
+            }
+            if (TryGetProperty(root,"lastOpening",out t))
+            {
+                if (!TryInt(t,"lastOpening",0,int.MaxValue,out int day,out error)) return false;
+                s.LastOpening=day;
+            }
+            if (!PromotionWindow.Valid(s)) { error="晋升延期或维稳状态不一致"; return false; }
             int done = FridayReport.Done(s);
             if (TryGetProperty(root, "reportedMask", out t))
             {

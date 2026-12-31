@@ -40,7 +40,7 @@ namespace PlotExpansion.Core
             Thanks = s.ThanksPending;
             Warn = Rank >= 1 && Favor >= 30;
             Help = Rank >= 2 || (Rank == 1 && Line == LunLines.Grey && Tier >= 1);
-            review = Line == LunLines.White && Previous < 3 && Rank >= 3 && !s.ThirdReachedGrey;
+            review = Line == LunLines.White && Rank >= 3 && (s.ThirdReachedGrey ? Thanks : Previous < 3);
         }
 
         internal IEnumerable<string> Lines()
@@ -74,6 +74,7 @@ namespace PlotExpansion.Core
 
         internal void Freeze(LunState s)
         {
+            if (Day == 54 && s.Peace == "idle") s.Peace = "hold";
             s.Visit = new VisitSnapshot { Kind="fri", Day=Day, RankAtArrival=Rank,
                 TierAtArrival=Tier, FavorAtArrival=Favor };
         }

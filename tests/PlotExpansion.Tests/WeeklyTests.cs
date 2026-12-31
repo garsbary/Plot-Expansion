@@ -27,7 +27,9 @@ namespace PlotExpansion.Tests
             }
             if (!LunStateCodec.TryDeserialize(Console.ReadLine(),out var snapshot,out _) ||
                 snapshot.ReportedMask != 7 || snapshot.RoutineReview?.ScheduledDay != 34 ||
-                new FridayReport(snapshot,40).Batch != 8) return 5;
+                snapshot.Rank != 3 || snapshot.Opps[3].State != OpportunityStates.Earned ||
+                new FridayReport(snapshot,40).Batch != 0 ||
+                PromotionWindow.Open(snapshot,40).Batch != 8 || snapshot.Rank != 4) return 5;
             return 0;
         }
 

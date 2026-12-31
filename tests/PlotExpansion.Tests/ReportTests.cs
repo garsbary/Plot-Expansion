@@ -17,6 +17,8 @@ namespace PlotExpansion.Tests
                 if (!LunRules.CompleteOpportunity(s,i,29) || LunRules.CompleteOpportunity(s,i,30))
                     throw new Exception("invalid duplicate handling");
             }
+            // These fixtures enumerate already paid histories, including pre-D100 saves.
+            LunRules.Pay(s,s.Opps[3]);
             return s;
         }
         private static LunState ReportFixture()
@@ -41,6 +43,7 @@ namespace PlotExpansion.Tests
                 s.Opps[id-1].State="open";
                 Check("later completion",true,LunRules.CompleteOpportunity(s,id,40+id));
             }
+            LunRules.Pay(s,s.Opps[3]);
             string label=mask+"/"+history;
             var r=new FridayReport(s,61);
             r.Freeze(s);
@@ -68,6 +71,7 @@ namespace PlotExpansion.Tests
         private static void TestReports()
         {
             TestRetirementIsolation();
+            TestDeferral();
             for(int mask=0;mask<64;mask++)
             {
                 int count=Enumerable.Range(0,6).Count(i=>(mask & (1<<i))!=0);
@@ -114,7 +118,8 @@ namespace PlotExpansion.Tests
             back.Confirm(grey);
             Check("O17",true,grey.RoutineReview==null);
             var mixed=ReportFixture();
-            Check("after opening",(4,3,8),(mixed.Rank,mixed.Visit.RankAtArrival,new FridayReport(mixed,47).Batch));
+            Check("after opening",(3,3,0),(mixed.Rank,mixed.Visit.RankAtArrival,new FridayReport(mixed,47).Batch));
+            Check("next actual opening",8,PromotionWindow.Open(mixed,47).Batch);
             var oldJson=JObject.Parse(SerializeOrNull(Promotions(1)));
             oldJson.Remove("reportedMask");
             Check("unknown history",false,LunStateCodec.TryDeserialize(oldJson.ToString(),out _,out _));

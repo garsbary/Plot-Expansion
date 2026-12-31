@@ -181,3 +181,4 @@ Windows，1.0.2.2，独立新档 D1。两轮退出重进，原 DLL 和存档均�
 - 2026-12-31 [D56 暴乱与交付回调](reports/m3-schedule/riot.md)，核心 5951、日志 39 通过，F 异常及 G 复测分列。
 - 2026-12-31 [D-93、D-94 播报回归](reports/m3-schedule/report93.md)，核心 15628、日志 39 通过，覆盖 729 种历史组合。
 - 2026-12-31 [D29 三档可达性](reports/m3-schedule/reach.md)，实机跳日原价成交 D21 达 9，备货未自然复现。
+- 2026-12-31 [晋升延期及维稳分支](reports/m3-schedule/deferred.md)，纯规则核心 16599、日志 39 通过。

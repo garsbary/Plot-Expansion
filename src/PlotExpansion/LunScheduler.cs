@@ -258,21 +258,20 @@ namespace PlotExpansion
 
         private void BindTrade(StoreClient client, PlayerStore store, int day, SaveSessionToken token)
         {
-            if (day == LunSchedule.ThirdDay)
-                client.OnDismiss += () =>
-                {
-                    if (scheduled != client || !service.IsTokenCurrent(token) || StoreStation.GetDayCounter() != day) return;
-                    scheduled = null;
-                    Run(null, true);
-                };
-            var original = client.onItemBought;
             var gain = new EarlyGain();
-            var seen = new System.Collections.Generic.HashSet<GameItem>();
+            client.OnDismiss += () =>
+            {
+                gain.Close();
+                if (scheduled != client || !service.IsTokenCurrent(token) || StoreStation.GetDayCounter() != day) return;
+                scheduled = null;
+                if (day == LunSchedule.ThirdDay) Run(null, true);
+            };
+            var original = client.onItemBought;
             bool credited = false;
             client.onItemBought = (item, price) =>
             {
                 if (item == null || !service.IsTokenCurrent(token) ||
-                    StoreStation.GetDayCounter() != day || scheduled != client || !seen.Add(item)) return;
+                    StoreStation.GetDayCounter() != day || scheduled != client || !gain.BeginSale(item)) return;
                 bool medical = day == 12 && LunSchedule.HealingSale(item.identifier,item.IsGameItemType("MEDICAL"));
                 var data=store.storeClientData;
                 int before=data.lunAddictionLevel;

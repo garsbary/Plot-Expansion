@@ -3,6 +3,11 @@ namespace PlotExpansion.Core
     internal sealed class EarlyGain
     {
         private bool spent;
+        // Physical instances, not item IDs. A late callback may carry a previously unseen item.
+        private System.Collections.Generic.HashSet<object> sales = new System.Collections.Generic.HashSet<object>();
+        internal bool BeginSale(object item) => item!=null && sales!=null && sales.Add(item);
+        internal void Close() => sales=null;
+
         internal int Apply(int before,int after)
         {
             if(after<=before) return after;

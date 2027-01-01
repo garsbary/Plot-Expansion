@@ -10,6 +10,10 @@ namespace PlotExpansion.Tests
             foreach(int day in new[]{12,16,21})
             {
                 var visit=new EarlyGain();
+                var item=new object();
+                Check("first sale callback",true,visit.BeginSale(item));
+                Check("same object callback",false,visit.BeginSale(item));
+                Check("different physical item",true,visit.BeginSale(new object()));
                 Check("ordinary",level,visit.Apply(level,level));
                 int increment=day==16?2:1;
                 Check("first",level+1,visit.Apply(level,level+increment));
@@ -17,6 +21,10 @@ namespace PlotExpansion.Tests
                 Check("another real sale",level,visit.Apply(level,level+increment));
                 Check("treatment",level-1,visit.Apply(level,level-1));
                 Check("no refresh",level-1,visit.Apply(level-1,level));
+                visit.Close();
+                visit.Close();
+                Check("late unseen item after dismissal",false,visit.BeginSale(new object()));
+                Check("late duplicate after dismissal",false,visit.BeginSale(item));
             }
             Check("old save retained",11,new EarlyGain().Apply(11,11)); }
             foreach (string json in new[] { "{\"lastEarlyDay\":23}", "{\"lastEarlyDay\":21}", "{\"earlyTradeMask\":4}", "{\"lastExposureTickDay\":22}" })

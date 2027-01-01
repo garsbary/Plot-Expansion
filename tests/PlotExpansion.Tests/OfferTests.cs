@@ -18,10 +18,17 @@ namespace PlotExpansion.Tests
             Check("seen without denial",(true,false,true),(copy.SanapusSeen,copy.SanapusDenied,copy.OkomoxiIntroduced));
             Check("legacy memory",true,LunStateCodec.TryDeserialize("{}",out var legacy,out _));
             Check("legacy defaults",false,legacy.SanapusSeen || legacy.SanapusDenied || legacy.OkomoxiIntroduced);
+            for(int bits=0;bits<32;bits++)
+            {
+                bool Flag(int i)=>(bits&(1<<i))!=0;
+                var expected=(bits&3)==0 ? LunPurchase.Drug.None : bits==3 ? LunPurchase.Drug.General :
+                    bits==31 ? LunPurchase.Drug.Strong : LunPurchase.Drug.Conflict;
+                Check("type and modified flags "+bits,expected,LunPurchase.Classify(Flag(0),Flag(1),Flag(2),Flag(3),Flag(4)));
+            }
             var early = new LunPurchase(21,"",0,0);
             Check("uninjured denial",Offer.Refuse,early.Decide("black_injector",true,false,false,false));
             var dependent = new LunPurchase(16,"",0,1);
-            Check("preexisting dependency",false,dependent.BeginLongReaction("pink_injector"));
+            Check("preexisting dependency",false,dependent.BeginLongReaction(LunPurchase.Drug.Strong));
             Check("dependent denial",Offer.Buy,dependent.Decide("black_injector",true,false,false,false));
             Check("fake before purity",Offer.FakeLabel,early.Decide("dream_dust",true,false,false,false,false,0));
             Check("starch example",Offer.LowPurity,early.Decide("dream_dust",true,false,false,false,true,0));
@@ -36,8 +43,8 @@ namespace PlotExpansion.Tests
                 foreach (string id in new[]{"dream_dust","pure_white_injector","pink_injector"})
                 {
                     Check("strong " + day + id,Offer.Buy,policy.Decide(id,true,false,false,false,true,100));
-                    Check("one long " + day + id,id=="dream_dust",policy.BeginLongReaction(id));
-                    Check("replace",false,policy.BeginLongReaction(id));
+                    Check("one long " + day + id,id=="dream_dust",policy.BeginLongReaction(LunPurchase.Drug.Strong));
+                    Check("replace",false,policy.BeginLongReaction(LunPurchase.Drug.Strong));
                 }
             }
             foreach (var line in new[]{"white","grey"})

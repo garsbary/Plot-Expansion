@@ -5,6 +5,10 @@ namespace PlotExpansion
 {
     internal sealed partial class LunScheduler
     {
+        internal static LunPurchase.Drug ClassifyDrug(GameItem item) => LunPurchase.Classify(
+            item.IsGameItemType("NARCOTIC"),item.IsTag("NARCOTIC"),item.IsGameItemType("CONTRABAND"),
+            item.IsTag("CONTRABAND"),item.IsTag("CONTRABAND_ITEM_TAG"));
+
         private static Offer Evaluate(LunPurchase policy, GameItem item)
         {
             if (item == null) return Offer.Refuse;
@@ -41,7 +45,7 @@ namespace PlotExpansion
                 var credited=new System.Collections.Generic.HashSet<GameItem>();
                 c.onItemBought=(item,price)=>{
                     bought?.Invoke(item,price);
-                    if(!Current() || item==null || !LunPurchase.Strong(item.identifier) || !credited.Add(item)) return;
+                    if(!Current() || item==null || (ClassifyDrug(item)!=LunPurchase.Drug.General && ClassifyDrug(item)!=LunPurchase.Drug.Strong) || !credited.Add(item)) return;
                     bool dust=item.identifier=="dream_dust" || item.identifier=="fanta_pill";
                     int effect=dust?ChemicalFeedbackHelper.GetEuphoriaLevel(item):0;
                     bool toxic=dust && ChemicalFeedbackHelper.IsToxic(item);
@@ -150,12 +154,13 @@ namespace PlotExpansion
                     ui.StartDialogue(denial,false);
                     return;
                 }
-                if (result == Offer.Buy && (policy.Day == 16 || policy.Day == LunSchedule.ThirdDay) && LunPurchase.Strong(id))
+                var kind=ClassifyDrug(item);
+                if (result == Offer.Buy && (policy.Day==12 || policy.Day == 16 || policy.Day == LunSchedule.ThirdDay) && kind==LunPurchase.Drug.Strong)
                 {
-                    if (policy.CanPlayLong(id))
-                        ui.StartDialogue(Line("[强效药长反馈 D" + policy.Day + "]").SetStartAction(()=>
+                    if (policy.CanPlayLong(kind))
+                        ui.StartDialogue(Line(policy.Day==12 ? "[LEN-D12-STRONG]" : "[强效药长反馈 D" + policy.Day + "]").SetStartAction(()=>
                         {
-                            if (Current()) policy.BeginLongReaction(id);
+                            if (Current()) policy.BeginLongReaction(kind);
                         }),false);
                     else if (policy.Tier > 0) ui.StartDialogue(Line("[强效药短反馈]"),false);
                     return;

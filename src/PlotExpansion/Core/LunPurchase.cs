@@ -19,15 +19,21 @@ namespace PlotExpansion.Core
             Tier = tier;
         }
 
-        internal static bool Strong(string id) =>
-            id == "dream_dust" || id == "fanta_pill" || id == "pink_injector" || id == "pure_white_injector";
-
-        internal bool CanPlayLong(string id) => !longReaction && Tier == 0 &&
-            (Day == 16 || Day == LunSchedule.ThirdDay) && Strong(id);
-
-        internal bool BeginLongReaction(string id)
+        internal enum Drug { None, General, Strong, Conflict }
+        internal static Drug Classify(bool type,bool tag,bool illegalType,bool illegalTag,bool crime)
         {
-            if (!CanPlayLong(id)) return false;
+            if(type!=tag) return Drug.Conflict;
+            if(!type) return Drug.None;
+            if(illegalType!=illegalTag || illegalType!=crime) return Drug.Conflict;
+            return crime ? Drug.Strong : Drug.General;
+        }
+
+        internal bool CanPlayLong(Drug kind) => !longReaction && Tier == 0 &&
+            (Day == 12 || Day == 16 || Day == LunSchedule.ThirdDay) && kind==Drug.Strong;
+
+        internal bool BeginLongReaction(Drug kind)
+        {
+            if (!CanPlayLong(kind)) return false;
             return longReaction = true;
         }
 

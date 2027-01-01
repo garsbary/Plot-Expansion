@@ -81,6 +81,9 @@ namespace PlotExpansion.Core
         public int PatrolDay { get; set; }
         [JsonProperty("lastOpening")]
         public int LastOpening { get; set; }
+        [JsonProperty("overreachOffered")]
+        public bool OverreachOffered { get; set; }
+
         [JsonProperty("overreachHistory")]
         public int OverreachHistory { get; set; }
         [JsonProperty("historyUnknown")]

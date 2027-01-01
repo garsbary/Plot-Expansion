@@ -46,7 +46,7 @@ namespace PlotExpansion.Core
             "addictionWeek", "weeklyAddictionGained",
             "reportedMask", "thirdReachedGrey",
             "peace", "peaceDays", "patrolDay", "lastOpening",
-            "overreachHistory", "historyUnknown",
+            "overreachHistory", "overreachOffered", "historyUnknown",
             "riotPlanned",
             "d12RefusalSpoken", "d12MedicalSold", "assailantReported",
             "sanapusSeen", "sanapusDenied", "okomoxiIntroduced", "lastVisitDay", "visit",
@@ -599,6 +599,11 @@ namespace PlotExpansion.Core
             {
                 if (!TryInt(t,"lastOpening",0,int.MaxValue,out int day,out error)) return false;
                 s.LastOpening=day;
+            }
+            if (TryGetProperty(root,"overreachOffered",out t))
+            {
+                if (!TryBool(t,"overreachOffered",out bool offered,out error)) return false;
+                s.OverreachOffered=offered;
             }
             if (TryGetProperty(root,"overreachHistory",out t))
             {

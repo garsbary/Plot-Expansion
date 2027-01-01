@@ -12,6 +12,12 @@ namespace PlotExpansion.Tests
                 Check("white access",target<=rank,LunRules.CanRequest(rank,tier,false,target));
                 Check("grey access",rank>0 && (target<=rank || tier>target-rank),LunRules.CanRequest(rank,tier,true,target));
             }
+            Check("legacy prior success",true,LunStateCodec.TryDeserialize("{\"overreachHistory\":15}",out var prior,out _));
+            Check("offer unknown",(false,15),(prior.OverreachOffered,prior.OverreachHistory));
+            Check("invalid offer",false,LunStateCodec.TryDeserialize("{\"overreachOffered\":1}",out _,out _));
+            var offeredState=Promotions(0);
+            offeredState.OverreachOffered=true;
+            Check("offer only",(true,0),(ReloadWindow(offeredState).OverreachOffered,offeredState.OverreachHistory));
             var interrupted=Promotions(0);
             interrupted.ThanksPending=true;
             interrupted.OverreachHistory=1;

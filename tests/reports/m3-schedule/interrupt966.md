@@ -21,3 +21,20 @@
 O-24 合法历史 3–6 项已付未播只在副本计算分组需 2–3 次，未迁移、未新增对白。等级矛盾、已播越界、日期缺失独立构造。上述七类在模拟存储均阻止写回、保留原文，跨槽和原槽新 runId 可正常保存，旧令牌不可写。历史回顾范围仍待创作者决定。
 
 批前备份已校验，临时 DLL SHA256 7964A50E24429086B33B39DF383EA338E27B1D599E31A84F50E437CB2CF21AB9。游戏已退出，原 DLL 已还原并核对 SHA256 5363BDD4E2BB00E1C8AF9C6732CDE1694575DD542067F9845AF1CC5495B851D3。其他 13 个槽文件与备份一致。保留项目测试槽，未上传整档、令牌或玩家标识。未执行真实处罚。
+
+## P1
+
+最终 Release 编译 0 警告、0 错误，跳过安装，SHA256 48E5B7951FE491BFFD4678C97F0E7B0302C222923E47F97A05D1DB27346E069A，无 InterruptSample、StartBatch、P0Test 标记。核心 50165 通过、0 失败，日志 39 通过，D62 离线回放再通过。以下改动未部署到游戏。
+
+### 交易与关闸
+
+- 静态检查。StoreClientList.AddScavGeneralStock 在 IL_0769 调 RNG.Roll(10)，命中后上架 pure_white_injector。StoreClientListSupplier.AddScavMedStock 在 IL_0090 也有该药的随机分支。ExchangeList.DreamDustBarter 中 dream_dust 是交易条件，不能据此证明玩家取得梦尘。没有自然库存和成交凭据。
+- 单件 SellItemFromTable 先 TryReinspectBeforeSale 再判断可售。议价 OnSellAllClick 和 OnConfirmPanelYes 汇入 SellMultiple，逐件重检再 SellItem。SellItem 先扣买家预算，在 IL_007c 发 OnItemBought，IL_008a 才写现金。模组去重只能约束自身回调，不能替原版证明第二次现金提交不存在。StoreBell.RingBell 检查 IsClientDimissable，随后 TryPlayerDismissCurrentClient 才到 tryInterceptDismiss。
+- 旧实现仅 D21 离场主动断开交易。D12/16 当日若迟到回调携带新实物，原去重集合不足以拒绝。现三日均在 OnDismiss 关闭收件，再按日期和会话清理，D21 仍以此前已生效的原版成瘾值分线。离线逐日检查新实物、重复、二次离场、离场后的旧实物和新实物，共 15 项。尚无真实竞态复现。
+- 原版遣散在 IL_006d 清当前买家，再于 IL_00fb 中断对白。因此当前人物检查可以拦住这条强离路径的迟到 endAction。未覆盖柜台人物仍在的其他中断。关闸多人证据限上文两个排位和强离。尚缺实体柜铃、正常房东接待、异常队列跨档、完整普通客实售、自然备货重摆、议价竞争和 D21 实售后强离。D26 上缴仍是演示菜单，购买加私留至 5 只有规则测试，D29 低药效后继实际播放未验。
+
+### 暴乱冲突与维稳
+
+原版 Assembly-CSharp SHA256 EF911B18E4A8E918078A73750544035380C96FAF4BAC3D828C209FCCC89CDE59。HandleLowerLevel 先调用 CanFactionQueueOperation("FACTION_LOWER_LEVEL")，同时检查活动和预排。直接 ActivateEvent 绕过此处。Riot 工厂调用 InitNormalEvent，未调用 InitOperation，不能从返回实例推断势力。IsEventCompatible 检查活动事件的排斥名单，当前 IsEventCompatiblePreCheck 恒真。增加活动下层区行动检查，保留任意势力预排时避让的既有策略。GetActiveEvents 会执行原版优先级排序。静态调用点未发现原版下层区工厂主动设置势力标记，同势力用例为防御性夹具，不能证明其自然出现。
+
+在仓库根目录以本地游戏目录设置 GAME_DIR，构建 Release 后运行 `pwsh -NoProfile -File tests/Test-RiotConflict.ps1`。独立进程构造原版 StoreEventManager 和 StoreEvent，调用正式 DLL 的 RiotConflict。仅使用目标标识 ll_riot，封锁为模拟参数，无原版激活、无写档。11 项通过。放行空场、冷却归零、活动异势力、预排普通事件。阻止封锁、已有同名活动、剩余冷却、活动互斥、活动同势力、预排同名和预排势力。检查活动及预排对象和冷却保持。保留[此前实际日切但未开店证据](roll112.txt)。D56 送达、D57–59 开店及 D61 两种结果仍只有规则和夹具覆盖，未完成连续实机经营。

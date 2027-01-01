@@ -16,6 +16,20 @@ namespace PlotExpansion
             new Dictionary<StoreClient,(SaveSessionToken,int)>();
         private const string Retirement="unique_lun_retirement";
 
+        // Direct activation bypasses HandleLowerLevel's CanFactionQueueOperation.
+        // Riot() itself does not populate sourceFaction. Leave existing events intact.
+        internal static string RiotConflict(StoreEventManager m, StoreEvent riot, bool lockdown)
+        {
+            if(lockdown) return "lockdown";
+            if(m.IsEventActive(riot.identifier)) return "active";
+            if(m.IsEventOnCooldown(riot.identifier)) return "cooldown";
+            if(!m.IsEventCompatible(riot) || !m.IsEventCompatiblePreCheck(riot)) return "incompatible";
+            if(m.futurEvents.Exists(e=>e.identifier==riot.identifier || e.isFactionOperation)) return "queued";
+            if(m.GetActiveEvents().Exists(e=>e.isFactionOperation && e.sourceFaction=="FACTION_LOWER_LEVEL"))
+                return "active-lower-level";
+            return null;
+        }
+
         // Store an intention only. Native QueueFuturEvent changes cooldown immediately
         // and cannot guarantee a conflict-free activation four days later.
         private void Riot()
@@ -34,11 +48,8 @@ namespace PlotExpansion
                 var station=StoreStation.Instance;
                 var m=station.storeEventManager;
                 var riot=OperationListLL.Riot();
-                if(station.IsStationOnLockdown() || m.IsEventActive(riot.identifier) ||
-                   m.IsEventOnCooldown(riot.identifier) || !m.IsEventCompatible(riot) ||
-                   !m.IsEventCompatiblePreCheck(riot) || m.futurEvents.Exists(e=>e.identifier==riot.identifier ||
-                     e.isFactionOperation))
-                { Trace("riot conflict, preserve schedule"); return; }
+                string conflict=RiotConflict(m,riot,station.IsStationOnLockdown());
+                if(conflict!=null) { Trace("riot conflict, preserve schedule reason="+conflict); return; }
                 riot.duration=3;
                 m.ActivateEvent(riot,false,false);
                 Trace("riot active="+m.GetActiveEvents().Contains(riot));

@@ -25,6 +25,13 @@ namespace PlotExpansion
             if (entry == null) return;
             batch = token;
             scenario = entry.Substring(key.Length);
+            if((scenario=="business" && StoreStation.GetDayCounter()==1) ||
+               ((scenario=="business" || scenario=="businessSale") && StoreStation.GetDayCounter()>=57 &&
+                StoreStation.GetDayCounter()<=58))
+            {
+                DialogUIManager.Instance.StartCoroutine(BusinessWeek(token));
+                return;
+            }
             if(scenario=="interrupt966" && (StoreStation.GetDayCounter()==59 || StoreStation.GetDayCounter()==62 ||
                 StoreStation.GetDayCounter()==69))
             {

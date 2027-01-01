@@ -1,0 +1,29 @@
+[M3] day=58 loaded line=white favor=0 last=56 mask=0 early=0 tick=58 exposure=0
+[M3] day=58 memory spoken=False drug=False report=False introduced=False
+[biz] D58 morning store=MORNING peace=request/1 riot=True gate=True sixth=open last=0 told=0 visitor=
+[M3] day=58 no visit
+[biz] D58 opened queue=0 important=0 store=OPEN peace=request/1 riot=True gate=True sixth=open last=0 told=0 visitor=
+[biz] D58 arrived store=OPEN peace=request/1 riot=True gate=True sixth=open last=0 told=0 visitor=mercenaryBuyer
+[biz] D58 ammo cash=40 debit=40 removed=True store=OPEN peace=violation/1 riot=True gate=True sixth=open last=0 told=0 visitor=mercenaryBuyer
+[biz] D58 bell store=OPEN peace=violation/1 riot=True gate=True sixth=open last=0 told=0 visitor=
+[biz] D58 after store=OPEN peace=violation/1 riot=True gate=True sixth=open last=0 told=0 visitor=
+[biz] D58 closed store=CLOSED peace=violation/1 riot=True gate=True sixth=open last=0 told=0 visitor=
+[M3] day=59 tick=59 line=white exposure=0
+[M3] day=59 staged for native save
+[biz] D59 morning store=MORNING peace=violation/3 riot=False gate=True sixth=open last=0 told=0 visitor=
+[M3] day=59 no visit
+[biz] D59 opened queue=3 important=1 store=OPEN peace=violation/3 riot=False gate=False sixth=open last=0 told=0 visitor=
+[biz] D59 blocked-close store=OPEN peace=violation/3 riot=False gate=False sixth=open last=0 told=0 visitor=
+[biz] D59 released store=OPEN peace=violation/3 riot=False gate=True sixth=open last=0 told=0 visitor=
+[biz] D59 closed store=CLOSED peace=violation/3 riot=False gate=True sixth=open last=0 told=0 visitor=
+[M3] day=60 tick=60 line=white exposure=0
+[M3] day=60 staged for native save
+[biz] D60 morning store=MORNING peace=failed/7 riot=False gate=True sixth=missed last=0 told=0 visitor=
+[M3] day=61 tick=61 line=white exposure=0
+[M3] day=61 staged for native save
+[biz] D61 morning store=MORNING peace=failed/7 riot=False gate=True sixth=missed last=0 told=0 visitor=
+[M3] day=61 queued=plotlun_patrol
+[biz] D61 opened queue=2 important=0 store=OPEN peace=failed/7 riot=False gate=False sixth=missed last=0 told=0 visitor=
+[biz] D61 arrived store=OPEN peace=failed/7 riot=False gate=False sixth=missed last=0 told=0 visitor=plotlun_patrol
+[M3] day=61 confirmed=plotlun_patrol
+[biz] D61 after store=OPEN peace=patrolled/7 riot=False gate=True sixth=missed last=0 told=0 visitor=

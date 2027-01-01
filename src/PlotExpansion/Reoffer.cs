@@ -17,9 +17,29 @@ namespace PlotExpansion
             void Note(string stage)
             {
                 if(!Valid(t) || !service.TryCopyState(t,out var s,out _)) return;
-                Debug.Log($"[retry] D{station.dayCounter} {stage} native={p.storeClientData.lunAddictionLevel} mask={s.EarlyTradeMask} favor={s.Favor} line={s.Line} addiction={s.Addiction} low={s.LowPotencyFeedbackPending} table={table.childItems.Count}");
+                Debug.Log($"[retry] D{station.dayCounter} {stage} native={p.storeClientData.lunAddictionLevel} healing={s.D12MedicalSold} mask={s.EarlyTradeMask} favor={s.Favor} line={s.Line} addiction={s.Addiction} low={s.LowPotencyFeedbackPending} table={table.childItems.Count}");
             }
-            foreach(int d in new[]{12,16,21,29})
+            bool pills=scenario=="offers120";
+            if(pills)
+            {
+                foreach(string name in new[]{"energy_credit_ext","energy_credit_dis","pink_injector","pure_white_injector","dream_dust","fanta_pill","caffeine_pill"})
+                {
+                    var sample=DirectoryMaster.Item(name);
+                    int Power(string tag)=>sample.GetTagReadonly("power_source_item_"+tag).GetInt();
+                    if(sample.IsTag("power_source_item"))
+                    {
+                        sample.ModifyTag("power_source_item_energy",v=>v.SetInt(name=="energy_credit_dis"?250:42),false);
+                        Note($"cell={name} max={Power("max_energy")} remaining={Power("energy")} type={sample.IsGameItemType("ENERGY_CELL")}");
+                        continue;
+                    }
+                    long before=sample.GetCurrentValue();
+                    sample.SetUnitCount(2);
+                    Note($"model={name} kind={ClassifyDrug(sample)} cost={before} count={sample.unitCount} new={sample.GetCurrentValue()} negotiated={sample.GetNegociatedValue()}");
+                    sample.DisableTag("NARCOTIC",false);
+                    Note($"modified={name} type={sample.IsGameItemType("NARCOTIC")} label={sample.IsTag("NARCOTIC")} kind={ClassifyDrug(sample)}");
+                }
+            }
+            foreach(int d in pills?new[]{12,16,21}:new[]{12,16,21,29})
             {
                 if(!Valid(t) || p.currentClientInstance!=null || table.childItems.Count!=0) yield break;
                 station.dayCounter=d;
@@ -67,7 +87,12 @@ namespace PlotExpansion
                     else Note("departure-unconfirmed");
                     yield break;
                 }
-                var x=DirectoryMaster.Item("pure_white_injector");
+                var x=DirectoryMaster.Item(pills?"fanta_pill":"pure_white_injector");
+                if(pills)
+                {
+                    Note($"pill allowed={c.IsClientBuyingThisItem(x)} price={x.GetNegociatedValue()} budget={c.GetBudget()} purity={ChemicalProductHelper.GetPurity(x)} toxic={ChemicalFeedbackHelper.IsToxic(x)}");
+                    if(ChemicalFeedbackHelper.IsToxic(x)) yield break;
+                }
                 GeneralHelper.SetItemOwned(x,true);
                 int cash=p.playerCash,budget=c.GetBudget();
                 GraphUtils.TryAcceptAll(table,x,-1);
@@ -78,6 +103,12 @@ namespace PlotExpansion
                 GraphUtils.TryAcceptAll(table,x,-1);
                 yield return new WaitForSecondsRealtime(.6f);
                 if(!Current() || !table.childItems.Contains(x)) yield break;
+                for(int i=0;pills && i<25 && Current() && ui.currentDialog!=null;i++)
+                {
+                    ui.OnAdvancePressed();
+                    yield return new WaitForSecondsRealtime(.4f);
+                }
+                if(!Current()) yield break;
                 p.currentNegociatedItem=x;
                 var neg=NegociationUIManager.Instance;
                 neg.OpenUI();
@@ -94,7 +125,7 @@ namespace PlotExpansion
                 if(neg.IsOpen) neg.CloseUI();
                 p.DismissCurrentClient(false,true,true);
                 if(!Valid(t)) yield break;
-                c.OnItemBought(DirectoryMaster.Item("pure_white_injector"),30);
+                c.OnItemBought(DirectoryMaster.Item(x.identifier),30);
                 Note($"force-late cash={p.playerCash-cash} debit={budget-c.GetBudget()}");
                 yield return new WaitForSecondsRealtime(4);
             }

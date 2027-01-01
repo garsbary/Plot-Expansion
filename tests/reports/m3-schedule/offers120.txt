@@ -1,0 +1,41 @@
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[retry] D1 cell=energy_credit_ext max=250 remaining=42 type=True native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D1 cell=energy_credit_dis max=1000 remaining=250 type=True native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D1 model=pink_injector kind=General cost=50 count=2 new=50 negotiated=50 native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D1 modified=pink_injector type=True label=False kind=Conflict native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D1 model=pure_white_injector kind=General cost=30 count=2 new=30 negotiated=30 native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D1 modified=pure_white_injector type=True label=False kind=Conflict native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D1 model=dream_dust kind=Strong cost=18 count=2 new=18 negotiated=18 native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D1 modified=dream_dust type=True label=False kind=Conflict native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D1 model=fanta_pill kind=Strong cost=12 count=2 new=12 negotiated=12 native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D1 modified=fanta_pill type=True label=False kind=Conflict native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D1 model=caffeine_pill kind=None cost=10 count=2 new=10 negotiated=10 native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D1 modified=caffeine_pill type=False label=False kind=None native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[M3] day=12 tick=12 line= exposure=0
+[M3] day=12 queued=officerLunShot line= favor=0 native=0 count=4
+[retry] D12 ready officerLunShot native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D12 pill allowed=True price=12 budget=100 purity=70.6 toxic=False native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D12 withdrawn native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=0
+[retry] D12 neg-open frame=5949 native=0 healing=False mask=0 favor=0 line= addiction=0 low=False table=1
+[M3] day=12 sale day=12 item=fanta_pill price=26 native=0->1
+[M3] day=12 trade=officerLunShot credited=True native=1
+[retry] D12 sold cash=26 debit=26 native=1 healing=True mask=1 favor=10 line= addiction=0 low=False table=0
+[retry] D12 sell-all frame=5949 cash=26 debit=26 native=1 healing=True mask=1 favor=10 line= addiction=0 low=False table=0
+[retry] D12 force-late cash=26 debit=26 native=1 healing=True mask=1 favor=10 line= addiction=0 low=False table=0
+[M3] day=16 tick=16 line= exposure=0
+[M3] day=16 queued=officerLunBackOnDuty line= favor=10 native=1 count=6
+[retry] D16 ready officerLunBackOnDuty native=1 healing=True mask=1 favor=10 line= addiction=0 low=False table=0
+[retry] D16 pill allowed=True price=12 budget=94 purity=61.2 toxic=False native=1 healing=True mask=1 favor=10 line= addiction=0 low=False table=0
+[retry] D16 withdrawn native=1 healing=True mask=1 favor=10 line= addiction=0 low=False table=0
+[retry] D16 neg-open frame=7266 native=1 healing=True mask=1 favor=10 line= addiction=0 low=False table=1
+[M3] day=16 sale day=16 item=fanta_pill price=26 native=1->2
+[M3] day=16 trade=officerLunBackOnDuty credited=True native=2
+[retry] D16 sold cash=26 debit=26 native=2 healing=True mask=3 favor=20 line= addiction=0 low=False table=0
+[retry] D16 sell-all frame=7266 cash=26 debit=26 native=2 healing=True mask=3 favor=20 line= addiction=0 low=False table=0
+[retry] D16 force-late cash=26 debit=26 native=2 healing=True mask=3 favor=20 line= addiction=0 low=False table=0
+[M3] day=21 tick=21 line= exposure=0
+[M3] day=21 queued=plotlun_medical line= favor=20 native=2 count=6
+[retry] D21 ready plotlun_medical native=2 healing=True mask=3 favor=20 line= addiction=0 low=False table=0
+[retry] D21 pill allowed=True price=12 budget=100 purity=77 toxic=True native=2 healing=True mask=3 favor=20 line= addiction=0 low=False table=0

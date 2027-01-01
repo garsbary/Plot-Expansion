@@ -77,6 +77,11 @@ namespace PlotExpansion
             var p = PlayerStore.Instance;
             if (!Valid(t) || p.storeState != PlayerStore.StoreState.MORNING || p.endlessMode ||
                 StoreStation.GetDayCounter()!=1 || p.currentClientInstance != null) yield break;
+            if(scenario=="reoffer")
+            {
+                yield return Reoffer(t,p);
+                yield break;
+            }
             if (scenario=="roll112")
             {
                 yield return RolloverSample(t,p);

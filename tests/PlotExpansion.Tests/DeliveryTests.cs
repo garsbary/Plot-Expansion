@@ -8,6 +8,7 @@ namespace PlotExpansion.Tests
     {
         private static void TestDelivery()
         {
+            TestChemicalAlternatives();
             foreach(int cost in new[]{50,100})
             foreach(int value in new[]{49,50,51,99,100,101})
             foreach(int fault in new[]{0,1,2,3,4})

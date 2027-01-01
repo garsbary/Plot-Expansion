@@ -132,7 +132,7 @@ namespace PlotExpansion
                     if(result!=Delivery<GameItem>.Result.Accepted)
                     {
                         if(!isolated)
-                            return Payment(target,fee,payment.Low?"[LEN-BUY-PURITY]":result==Delivery<GameItem>.Result.Short?
+                            return Payment(target,fee,result==Delivery<GameItem>.Result.PendingPolicy?"[药效结算待确认，物品保留]":result==Delivery<GameItem>.Result.Short?
                                 "……这些还不够。":"[未完成，请检查柜台]");
                         Return(false);
                         return Line("[交付异常，已停止重试]").SetNextDialogue(Back());

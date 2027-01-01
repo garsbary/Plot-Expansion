@@ -8,7 +8,7 @@ namespace PlotExpansion
 {
     internal sealed partial class LunScheduler
     {
-        private IEnumerator BatterySample(SaveSessionToken t)
+        private IEnumerator BatterySample(SaveSessionToken t,bool white=false)
         {
             yield return new WaitForSecondsRealtime(3);
             if(!Valid(t) || !service.TryCopyState(t,out var s,out _) || StoreStation.GetDayCounter()!=34) yield break;
@@ -18,7 +18,9 @@ namespace PlotExpansion
             if(!s.OverreachOffered || s.OverreachHistory!=1 || !s.InspectionReplaceArmed || s.Favor!=50 ||
                 s.Line!="grey" || p.devMode || p.currentClientInstance!=null || table.childItems.Count!=0 ||
                 p.storeState!=PlayerStore.StoreState.MORNING) yield break;
-            StoreStation.Instance.dayCounter=41;
+            int day=white?36:41;
+            if(white && !Change(t,v=>{ v.Line="white"; v.Addiction=0; v.ThanksPending=true; })) yield break;
+            StoreStation.Instance.dayCounter=day;
             Dawn();
             StartOfDayUIManager.Instance.OnStartDayButtonClicked();
             yield return new WaitForSecondsRealtime(2);
@@ -32,7 +34,7 @@ namespace PlotExpansion
             q.Insert(0,c);
             p.TryCallNextClient();
             var ui=DialogUIManager.Instance;
-            bool Active()=>Valid(t) && StoreStation.GetDayCounter()==41 && p.currentClientInstance?.GetClientBlueprint()==c;
+            bool Active()=>Valid(t) && StoreStation.GetDayCounter()==day && p.currentClientInstance?.GetClientBlueprint()==c;
             for(int i=0;i<38;i++)
             {
                 yield return new WaitForSecondsRealtime(.4f);
@@ -46,7 +48,7 @@ namespace PlotExpansion
             bool full=c.IsClientBuyingThisItem(cell);
             cell.ModifyTag("power_source_item_energy",v=>v.SetInt(42),false);
             GeneralHelper.SetItemOwned(cell,true);
-            Debug.Log($"[svc] D41 full={full} partial={c.IsClientBuyingThisItem(cell)} wrong={c.IsClientBuyingThisItem(wrong)}");
+            Debug.Log($"[svc] D{day} full={full} partial={c.IsClientBuyingThisItem(cell)} wrong={c.IsClientBuyingThisItem(wrong)}");
             if(!full || !c.IsClientBuyingThisItem(cell) || c.IsClientBuyingThisItem(wrong)) yield break;
             GraphUtils.TryAcceptAll(table,cell,-1);
             if(!table.childItems.Contains(cell) || !table.Expel(cell)) yield break;
@@ -64,7 +66,7 @@ namespace PlotExpansion
                 if(Active() && ui.currentDialog!=null) ui.OnAdvancePressed();
             }
             if(Valid(t) && service.TryCopyState(t,out var after,out _))
-                Debug.Log($"[svc] D41 withdraw={before.Opps[1].State} cash={p.playerCash-money} state={after.Opps[1].State} date={after.Opps[1].Day} favor={after.Favor} empty={p.currentClientInstance==null}");
+                Debug.Log($"[svc] D{day} withdraw={before.Opps[1].State} cash={p.playerCash-money} state={after.Opps[1].State} date={after.Opps[1].Day} favor={after.Favor} empty={p.currentClientInstance==null}");
         }
 
         private IEnumerator MenuSample(SaveSessionToken t,PlayerStore p)

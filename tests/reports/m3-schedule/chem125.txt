@@ -1,0 +1,18 @@
+[M3] day=34 loaded line=grey favor=50 last=33 mask=0 early=0 tick=34 exposure=6
+[M3] day=34 memory spoken=False drug=False report=False introduced=False
+[chem] sample=dream_dust/2/False read=True model=True purity=75.5 native=2/False
+[chem] result=Failed actual=68 expected=68 calls=1 originals=True
+[chem] sample=fanta_pill/4/False read=True model=True purity=61.2 native=4/False
+[chem] result=Failed actual=62 expected=62 calls=1 originals=True
+[chem] sample=fanta_pill/4/True read=True model=True purity=79 native=4/True
+[chem] result=PendingPolicy actual=62 expected=62 calls=0 originals=True
+[chem] complete samples=3
+[svc] reload D34 favor=50 offered=True history=1 armed=True visitClear=True told=1 addiction=10
+[M3] day=36 tick=36 line=white exposure=6
+[M3] day=36 queued=plotlun_battery
+[M3] day=36 LEN-BATTERY-OPEN-W
+[M3] day=36 battery ready=True
+[svc] D36 full=True partial=True wrong=False
+[M3] day=36 battery paid=83 credited=True
+[M3] day=36 LEN-BATTERY-OK
+[svc] D36 withdraw=open cash=83 state=earned date=36 favor=50 empty=True

@@ -645,7 +645,7 @@ namespace PlotExpansion.Core
             for(int bits=done & ~s.ReportedMask;bits!=0;bits&=bits-1) pendingCount++;
             if(pendingCount>2)
             {
-                error="O-24 旧档超过两项已付未播，保留原文等待核对";
+                error="O-24 旧档超过两项已付未播，已保留原文，禁止写回，请另开新版新档";
                 return false;
             }
             if (TryGetProperty(root,"thirdReachedGrey",out t))

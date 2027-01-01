@@ -50,11 +50,12 @@ namespace PlotExpansion.Core
     // Counter items remain intact until the durable effect has been staged successfully.
     internal sealed class Delivery<T> where T:class
     {
-        internal enum Result { Short, Invalid, Busy, Failed, Quarantined, Accepted }
+        internal enum Result { Short, PendingPolicy, Invalid, Busy, Failed, Quarantined, Accepted }
         private bool busy,closed;
         internal readonly List<T> Unrestored=new List<T>();
         internal Result Confirm(IEnumerable<T> items,int required,Func<T,long?> price,
-            Func<T,bool> remove,Func<T,bool> present,Func<T,bool> restore,Func<long,bool> commit)
+            Func<T,bool> remove,Func<T,bool> present,Func<T,bool> restore,Func<long,bool> commit,
+            Func<T,bool> include=null,Func<long,bool> allow=null)
         {
             if(closed || busy) return Result.Busy;
             busy=true;
@@ -67,16 +68,18 @@ namespace PlotExpansion.Core
                 foreach(var item in items)
                 {
                     if(item==null || batch.Exists(x=>ReferenceEquals(x.Item,item))) return Result.Invalid;
+                    if(include!=null && !include(item)) continue;
                     long? amount=price(item);
                     if(amount==null || amount<0) return Result.Invalid;
-                    if(amount==0) continue;
+                    if(amount==0 && include==null) continue;
                     total=checked(total+amount.Value);
                     batch.Add((item,amount.Value));
                 }
                 if(total<required) return Result.Short;
+                if(allow!=null && !allow(total)) return Result.PendingPolicy;
                 foreach(var entry in batch)
                 {
-                    if(!present(entry.Item) || price(entry.Item)!=entry.Value) throw new InvalidOperationException();
+                    if((include!=null && !include(entry.Item)) || !present(entry.Item) || price(entry.Item)!=entry.Value) throw new InvalidOperationException();
                     attempted.Add(entry.Item);
                     if(!remove(entry.Item) || present(entry.Item)) throw new InvalidOperationException();
                 }

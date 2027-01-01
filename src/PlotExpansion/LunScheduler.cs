@@ -209,7 +209,6 @@ namespace PlotExpansion
                 if (id != LunSchedule.Friday)
                     BindOffers(client,token,new LunPurchase(day,state.Line,state.Rank,LunRules.GetAddictionTier(LunLines.Grey,level)));
                 if (id != LunSchedule.Friday) BindTrade(client,store,day,token);
-                if (day == 12) BindRefusal(client,store,token);
                 if (day == 16) BindDuty(client,store,token,state);
 #if P0_BATCH
                 BatchQueue(manager, client, token);

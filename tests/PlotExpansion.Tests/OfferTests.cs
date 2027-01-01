@@ -29,8 +29,9 @@ namespace PlotExpansion.Tests
             foreach (int day in new[]{11,12,16,21})
             {
                 var policy = new LunPurchase(day,"",0,0);
-                Check("dual pill " + day, day==12 ? Offer.RefusePill : Offer.Inspect,
+                Check("dual pill " + day, day==11 ? Offer.Inspect : Offer.FakeLabel,
                     policy.Decide("fanta_pill",true,true,false,false,false,0));
+                Check("paid pill "+day,day==11?Offer.Inspect:Offer.Buy,policy.Decide("fanta_pill",true,false,false,false,true,100));
                 if (day != 16 && day != 21) continue;
                 foreach (string id in new[]{"dream_dust","pure_white_injector","pink_injector"})
                 {
@@ -46,8 +47,9 @@ namespace PlotExpansion.Tests
                 var p = new LunPurchase(26,line,rank,tier);
                 bool white = line == "white";
                 Offer special = rank<2 ? Offer.Inspect : Offer.Warn;
-                Check("pill",white ? special : tier==3 ? Offer.Seize : Offer.Refuse,
+                Check("pill",white ? special : Offer.FakeLabel,
                     p.Decide("fanta_pill",true,true,true,true,false,0));
+                Check("paid",white?special:Offer.Buy,p.Decide("fanta_pill",false,false,false,false,true,100));
                 Check("dust",white ? special : Offer.FakeLabel,p.Decide("dream_dust",true,true,true,true,false,0));
                 Check("medical",white ? Offer.Buy : Offer.RefuseMedical,p.Decide("bandage_item",true,false,false,false));
                 Check("alcohol",white ? Offer.Refuse : Offer.Buy,p.Decide("drink",false,true,false,true));

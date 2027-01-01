@@ -64,7 +64,7 @@ namespace PlotExpansion
                 if (!Current() || !ready || ending || item == null) return;
                 var decision = Evaluate(policy,item);
                 if (decision == Offer.Inspect || decision == Offer.Warn || item.IsTag("CONTRABAND_ITEM_TAG") ||
-                    item.IsTag("STOLEN_TAG") || item.identifier=="fanta_pill")
+                    item.IsTag("STOLEN_TAG"))
                 {
                     Trace("night restricted="+decision);
                     if (decision == Offer.Warn)

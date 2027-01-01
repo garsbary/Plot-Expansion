@@ -2,7 +2,7 @@ namespace PlotExpansion.Core
 {
     internal enum Offer
     {
-        Refuse, Buy, RefuseMedical, RefusePill, Warn, Inspect, Seize, FakeLabel, LowPurity, MissingData
+        Refuse, Buy, RefuseMedical, Warn, Inspect, FakeLabel, LowPurity, MissingData
     }
 
     // Immutable arrival facts. Eligibility never implies a sale or a treatment.
@@ -20,7 +20,7 @@ namespace PlotExpansion.Core
         }
 
         internal static bool Strong(string id) =>
-            id == "dream_dust" || id == "pink_injector" || id == "pure_white_injector";
+            id == "dream_dust" || id == "fanta_pill" || id == "pink_injector" || id == "pure_white_injector";
 
         internal bool CanPlayLong(string id) => !longReaction && Tier == 0 &&
             (Day == 16 || Day == LunSchedule.ThirdDay) && Strong(id);
@@ -44,13 +44,7 @@ namespace PlotExpansion.Core
                     return Rank <= 1 ? Offer.Inspect : Offer.Warn;
                 return Offer.Refuse;
             }
-            if (id == "fanta_pill")
-            {
-                if (Day == 12) return Offer.RefusePill;
-                if (Day == 11 || early || (white && Rank <= 1)) return Offer.Inspect;
-                if (white) return Offer.Warn;
-                return grey && Tier == 3 ? Offer.Seize : Offer.Refuse;
-            }
+            if (Day == 11 && id == "fanta_pill") return Offer.Inspect;
             if (!early && !white && !grey) return Offer.Refuse;
             switch (id)
             {
@@ -61,14 +55,14 @@ namespace PlotExpansion.Core
                     return grey || (early && Day != 12 && Tier > 0) ? Offer.Buy : Offer.Refuse;
                 case "pink_injector": case "pure_white_injector":
                     return white ? Offer.Refuse : Offer.Buy;
-                case "dream_dust":
+                case "dream_dust": case "fanta_pill":
                     if (white) return Rank <= 1 ? Offer.Inspect : Offer.Warn;
                     goto case "pink_alt_injector";
                 case "pink_alt_injector":
                     if (labelMatches == false) return Offer.FakeLabel;
                     if (!labelMatches.HasValue || !(purity >= 0 && purity <= 100)) return Offer.MissingData;
                     // The D-60 treatment threshold is not a purchase threshold.
-                    if (id == "dream_dust" && (purity == 0 || purity < dustMinimum)) return Offer.LowPurity;
+                    if (id != "pink_alt_injector" && (purity == 0 || purity < dustMinimum)) return Offer.LowPurity;
                     return Offer.Buy;
             }
             if (early) return Day != 16 && medical ? Offer.Buy : Offer.Refuse;

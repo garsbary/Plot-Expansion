@@ -58,7 +58,7 @@ namespace PlotExpansion.Tests
                 foreach (string id in new[] { "dream_dust", "fanta_pill", "other" })
                 {
                     Check("white public " + id, false, LunRules.KeepsHandoff(LunLines.White, tier, id));
-                    Check("grey " + value + id, id == "dream_dust" || (value >= 5 && id == "fanta_pill"),
+                    Check("grey " + value + id, id == "dream_dust" || id == "fanta_pill",
                         LunRules.KeepsHandoff(LunLines.Grey, tier, id));
                 }
             }
@@ -76,8 +76,7 @@ namespace PlotExpansion.Tests
                     LunRules.TryAccrueAddiction(mixed, AddictionSource.Contraband);
                 else publicCount++;
             }
-            Check("mixed public and private", (2, 1), (publicCount, mixed.PendingAddictionDelta));
-            Check("no tier one seizure", false, LunRules.RecordChemicalPurchase(mixed, "fanta_pill", true, 1000));
+            Check("mixed public and private", (1, 1), (publicCount, mixed.PendingAddictionDelta));
             LunRules.CommitPendingAddiction(mixed);
             mixed.Visit = new VisitSnapshot { Day = 27, TierAtArrival = 2 };
             LunRules.TryAccrueAddiction(mixed, AddictionSource.Purchase);
@@ -85,15 +84,15 @@ namespace PlotExpansion.Tests
             LunRules.CommitPendingAddiction(mixed);
             Check("two visits share one cap", (6, 2), (mixed.Addiction, mixed.WeeklyAddictionGained));
 
-            foreach (bool forcedFirst in new[] { false, true })
+            foreach (bool pillFirst in new[] { false, true })
             {
                 var s = GreyPost(9, 0);
                 s.Visit = new VisitSnapshot { Day = 26, TierAtArrival = 3, Kind = "fri" };
-                bool Acquire(bool forced, int potency) =>
-                    LunRules.RecordChemicalPurchase(s, forced ? "fanta_pill" : "dream_dust", forced, potency);
-                Check("weak seized", false, Acquire(true, 999));
-                Check("first purchase source", true, Acquire(forcedFirst, 1000));
-                Check("shared purchase source", false, Acquire(!forcedFirst, 1000));
+                bool Acquire(bool pill, int potency) =>
+                    LunRules.RecordChemicalPurchase(s, pill ? "fanta_pill" : "dream_dust", potency);
+                Check("weak pill", false, Acquire(true, 999));
+                Check("first purchase source", true, Acquire(pillFirst, 1000));
+                Check("shared purchase source", false, Acquire(!pillFirst, 1000));
                 Check("handoff independent", true, LunRules.TryAccrueAddiction(s, AddictionSource.Contraband));
                 Check("overreach independent", true, LunRules.TryAccrueAddiction(s, AddictionSource.Overreach));
                 Check("pending", 3, s.PendingAddictionDelta);
@@ -106,7 +105,7 @@ namespace PlotExpansion.Tests
                 s.LastEarlyDay = 23;
                 s.LastVisitDay = 26;
                 Check("week save", true, LunStateCodec.TrySerialize(s, out var json, out _));
-                if (forcedFirst)
+                if (pillFirst)
                 {
                     var start = new ProcessStartInfo(Environment.ProcessPath)
                         { UseShellExecute = false, RedirectStandardInput = true };

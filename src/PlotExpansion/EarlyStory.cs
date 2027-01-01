@@ -40,26 +40,19 @@ namespace PlotExpansion
             {
                 if (item?.identifier != pill) { weighted?.Invoke(item); return; }
                 if (!Current()) return;
-                if (day == 11) { Trace("intent only=Inspect"); return; }
-                if (!service.TryCopyState(t,out var s,out _) || s.D12RefusalSpoken) return;
-                var line = new Dialogue().SetText(c.displayName,"[不感兴趣，拒收芬太片]");
-                line.SetStartAction(() =>
-                {
-                    if (Current() && Change(t,x => x.D12RefusalSpoken = true)) Trace("D12 refusal spoken");
-                });
-                DialogUIManager.Instance.StartDialogue(line,false);
+                if (day == 11) Trace("intent only=Inspect");
             };
         }
 
         private void BindDuty(StoreClient c, PlayerStore p, SaveSessionToken t, LunState state)
         {
-            string opening = LunSchedule.DutyOpening(state);
-            if (opening != null)
-            {
-                var terminal = c.mainDialogue;
-                while (terminal.nextDialogue != null) terminal = terminal.nextDialogue;
-                c.mainDialogue = new Dialogue().SetText(c.displayName,opening).SetEndAction(terminal.endAction);
-            }
+            var terminal = c.mainDialogue;
+            while (terminal.nextDialogue != null) terminal = terminal.nextDialogue;
+            c.mainDialogue = new Dialogue().SetText(c.displayName,"你好，我回来值班了。");
+            var intro=c.mainDialogue.NextDialogue().SetText(c.displayName,"只不过是在医疗舱里稍微度了个假。");
+            if (LunSchedule.DutyOpening(state)!=null)
+                intro=intro.NextDialogue().SetText(c.displayName,LunSchedule.DutyOpening(state));
+            intro.NextDialogue().SetText(c.displayName,"[LEN-D16-ASK]").SetEndAction(terminal.endAction);
             if (!state.AssailantReported) return;
             bool leaving = false;
             bool Active() => scheduled == c && service.IsTokenCurrent(t) && StoreStation.GetDayCounter() == 16 &&

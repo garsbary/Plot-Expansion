@@ -40,16 +40,16 @@ namespace PlotExpansion.Core
 
         public const int WeeklyAddictionCap = 2;
 
-        internal static void Received(LunState s,string id,bool seized,int effectLevel,bool toxic)
+        internal static void Received(LunState s,string id,int effectLevel,bool toxic)
         {
             if(s.Visit?.Kind!="fri" || s.Visit.Day<26 || (s.Visit.Day-26)%7!=0 || s.Line!=LunLines.Grey || s.DeathPending ||
-               s.LunDead || (seized && (id!="fanta_pill" || s.Visit.TierAtArrival!=3))) return;
+               s.LunDead) return;
             if(id=="pink_injector" || id=="pure_white_injector")
             {
                 TryAccrueAddiction(s,AddictionSource.Purchase);
                 return;
             }
-            if(id!="dream_dust" && !seized) return;
+            if(id!="dream_dust" && id!="fanta_pill") return;
             if(toxic) { s.DeathPending=true; s.LowPotencyFeedbackPending=false; return; }
             if(effectLevel==1) s.LowPotencyFeedbackPending=true;
             if(effectLevel>=2) TryAccrueAddiction(s,AddictionSource.Purchase);
@@ -91,22 +91,22 @@ namespace PlotExpansion.Core
             return s.HistoryUnknown?"unknown":"A";
         }
 
-        // D-75。调用方只传入已实际收取的上缴物品，逐件使用到店档位。
+        // D-113。调用方只传入已实际收取的上缴物品，逐件使用到店档位。
         internal static bool KeepsHandoff(string line, int tier, string id) =>
             line == LunLines.Grey && tier >= 1 && tier <= 3 &&
-            (id == "dream_dust" || (tier >= 2 && id == "fanta_pill"));
+            (id == "dream_dust" || id == "fanta_pill");
 
         // D-58/59。仅针对实际私用的梦尘、芬太片，反馈与毒性独立，出口留待裁决。
         private const int EffectiveEuphoria = 1000;
         internal static (bool Effective, bool Weak, bool Toxic) ChemicalEffects(int euphoria, int toxicity) =>
             (euphoria >= EffectiveEuphoria, euphoria >= 750 && euphoria < EffectiveEuphoria, toxicity >= 750);
 
-        // D-76。只在实际收取后调用，没收与成交共用购买来源。
-        internal static bool RecordChemicalPurchase(LunState state, string id, bool seized, int euphoria)
+        // D-113。两种化学品实售共用购买来源。
+        internal static bool RecordChemicalPurchase(LunState state, string id, int euphoria)
         {
             int tier = state.Visit?.TierAtArrival ?? 0;
             if (tier < 1 || tier > 3 || euphoria < EffectiveEuphoria) return false;
-            if (seized ? id != "fanta_pill" || tier != 3 : id != "dream_dust") return false;
+            if (id != "fanta_pill" && id != "dream_dust") return false;
             return TryAccrueAddiction(state, AddictionSource.Purchase);
         }
 

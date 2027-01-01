@@ -1,0 +1,21 @@
+[M3] day=59 loaded line=white favor=0 last=0 mask=0 early=0 tick=59 exposure=0
+[M3] day=59 memory spoken=False drug=False report=False introduced=False
+[cut] D59 load rank=0 favor=0 paid=0 told=0 review=0 last=0 weak=False gate=True manual=free auto=free
+[M3] day=61 tick=61 line=white exposure=0
+[M2] f=2160 menu=0 created route=white rank=0
+[M3] day=61 queued=plotlun_fri line=white favor=40 native=0 count=3
+[M3] day=61 no visit
+[cut] D61 landlord-first nativeDismissable=False rank=2 favor=40 paid=3 told=3 review=0 last=0 weak=True gate=False manual=customers are waiting in the line auto=customers are waiting in the line
+[cut] D61 lun-first count=1 rank=2 favor=40 paid=3 told=3 review=0 last=0 weak=True gate=False manual=customers are waiting in the line auto=customers are waiting in the line
+[M2] f=3357 menu=0 arrival day=61 favor=80 rank=4 batch=12 budget=267
+[cut] D61 paid rank=4 favor=80 paid=15 told=3 review=0 last=61 weak=True gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D61 first-intro rank=4 favor=80 paid=15 told=3 review=62 last=61 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[M2] f=3681 menu=0 dismiss
+[M3] day=61 friday=cleared
+[cut] D61 lun-gone landlord=True rank=4 favor=80 paid=15 told=3 review=62 last=61 weak=False gate=False manual=customers are waiting in the line auto=customers are waiting in the line
+[M3] day=61 no visit
+[cut] D61 released duplicate=False rank=4 favor=80 paid=15 told=3 review=62 last=61 weak=False gate=True manual=customers are waiting in the line auto=customers are waiting in the line
+[cut] D61 closed rank=4 favor=80 paid=15 told=3 review=62 last=61 weak=False gate=True manual=free auto=free
+[M3] day=62 tick=62 line=white exposure=0
+[M3] day=62 staged for native save
+[cut] D62 slept rank=4 favor=80 paid=15 told=3 review=62 last=61 weak=False gate=True manual=free auto=free

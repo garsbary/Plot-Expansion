@@ -26,6 +26,7 @@ namespace PlotExpansion.Tests
         private static int Main(string[] args)
         {
             if (args.Length == 1 && args[0] == "--read-week") return ReadWeek();
+            if (args.Length == 1 && args[0] == "--replay-cut62") return ReplayCut62();
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 

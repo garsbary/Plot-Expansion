@@ -1,0 +1,6 @@
+disk62 rank=4 favor=80 paid=15 told=3 review=62 last=61 weak=False days=29,36,54,57,0,0
+sim68-last-intro rank=4 favor=80 paid=15 told=3 review=62 last=68 weak=False days=29,36,54,57,63,0
+sim68-warning rank=4 favor=80 paid=15 told=15 review=62 last=68 weak=False days=29,36,54,57,63,0
+sim75-last-intro rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False days=29,36,54,57,63,0
+sim75-warning rank=5 favor=100 paid=31 told=31 review=62 last=75 weak=False days=29,36,54,57,63,0
+PASS disk decode + simulated Friday callbacks

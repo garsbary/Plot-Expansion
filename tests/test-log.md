@@ -1,5 +1,9 @@
 # 游戏内验证记录
 
+## 966c1a3 复核后增量（2027-01-01）
+
+[晋升中断、双访客、D62 落盘及 O-24 隔离](reports/m3-schedule/interrupt966.md)。D61 跳日实机强离，D62 原生保存，D68/75 仅离线回放。核心 50150 通过、0 失败。
+
 ## D29、晋升播报、S-05（2026-12-30）
 
 [专访与跨级评查](reports/m3-schedule/night.md) · [退休派对与早期商人](reports/m3-schedule/retirement.md) · [实机摘录](reports/m3-schedule/night.txt)。核心 5076、日志 39 通过。D33 额外贡献为模拟，未执行真实举报或委托交付。

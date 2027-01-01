@@ -1,5 +1,7 @@
 # 编码窗口合并任务单 · D-105–112
 
+> 历史交接与验证记录。芬太片、预警、求助和台词状态以 [D-113–120](len-offers-services.md) 为准，O-19 已关闭。
+
 本单整体替换 e99887f 后尚未执行的编码任务。先核远端。基线为[编码 b911ff9](https://github.com/garsbary/Plot-Expansion/tree/b911ff9e73500362e9e129d829bc3f979bf4cb37)、[剧情 1dabe84 第 9–12 节](https://github.com/garsbary/Plot-Expansion/blob/1dabe84ad64410b78a839e45d89e46e5c3cdfd3a/docs/specs/len-dialogue.md)、[现行决定](../decisions/decisions.md)。旧代码与[旧复核](len-service-shutter-review.md)用于迁移对照。下列为实施与验收要求，不表示正式代码已完成。
 
 ## P0 · 每访限额和每周五结算

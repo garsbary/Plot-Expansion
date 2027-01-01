@@ -1,5 +1,12 @@
 # 游戏内验证记录
 
+<a id="review6d92"></a>
+## 6d92ec7 增量与 f2c16e3 改版
+
+总控核对远端、源码与分支记录，未启动游戏。[中断](https://github.com/garsbary/Plot-Expansion/blob/6d92ec7/tests/reports/m3-schedule/interrupt966.md) 已补模块确认和 D68 进入预警后强离、D75 跨进程；[经营](https://github.com/garsbary/Plot-Expansion/blob/6d92ec7/tests/reports/m3-schedule/business.md) 已补 D56 请求及 D61 成败；[重摆](https://github.com/garsbary/Plot-Expansion/blob/6d92ec7/tests/reports/m3-schedule/reoffer.md) 覆盖单卖先执行、早期强离、迟到回调及预置低药效 D29 播放清除。不是自然产生、实改价格或新版交易证明。
+
+[新矩阵](../docs/specs/len-offers-services.md) 要求补无预警直接接需求的确认边界。旧强收、拒收和记忆探针只作历史对照，不能拿来验收 D-113。按剧情表首列核验 223 个唯一 ID，新增 77、退出 20。静态核验标签、估值入口和 250 电池，尚无新版交付及新字段实机结论。
+
 <a id="review966"></a>
 ## 966c1a3 总控阶段复核
 

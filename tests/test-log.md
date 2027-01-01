@@ -1,5 +1,11 @@
 # 游戏内验证记录
 
+## 0ea7aa6 与 ea43d0e 增量复核
+
+[编码分支报告](https://github.com/garsbary/Plot-Expansion/blob/0ea7aa659fea490afb78397f1d3f921690c90a9d/tests/reports/m3-schedule/services120.md) 记录 D33 请求、取消、重试受理、D34 原生跨进程读回、D41 余电 42 的 250 容量电池实售、两单件移除后登记失败恢复。取消修正和 D34 存档来自不同批次。D12/16 与 D21 芬太片实售也非同一连续流程。总控本轮为源码与报告复核，未重跑游戏。
+
+CounterPayment 仍拒绝部分低纯度、弱效、有毒及未知 ID，KeepsHandoff 限两个品名。ServiceOrder 登记待办不证明履约。上述证据不能验收 [D-121–125 新矩阵](../docs/specs/len-service-acceptance.md)。O-27 样品被筛除，必须另交隔离模拟证据。历史 O-24 的超量补演建议由 D-121 撤回。
+
 <a id="review6d92"></a>
 ## 6d92ec7 增量与 f2c16e3 改版
 

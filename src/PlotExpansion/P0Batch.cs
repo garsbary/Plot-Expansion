@@ -25,7 +25,8 @@ namespace PlotExpansion
             if (entry == null) return;
             batch = token;
             scenario = entry.Substring(key.Length);
-            if(scenario=="interrupt966" && (StoreStation.GetDayCounter()==59 || StoreStation.GetDayCounter()==62))
+            if(scenario=="interrupt966" && (StoreStation.GetDayCounter()==59 || StoreStation.GetDayCounter()==62 ||
+                StoreStation.GetDayCounter()==69))
             {
                 DialogUIManager.Instance.StartCoroutine(InterruptSample(token));
                 return;

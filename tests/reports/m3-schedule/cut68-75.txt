@@ -1,0 +1,71 @@
+[M3] day=62 loaded line=white favor=80 last=61 mask=0 early=0 tick=62 exposure=0
+[M3] day=62 memory spoken=False drug=False report=False introduced=False
+[cut] D62 load rank=4 favor=80 paid=15 told=3 review=62 last=61 weak=False gate=True manual=free auto=free
+[M3] day=68 tick=68 line=white exposure=0
+[M2] f=3421 menu=0 created route=white rank=0
+[M3] day=68 queued=plotlun_fri line=white favor=80 native=0 count=3
+[M3] day=68 no visit
+[cut] D68 landlord-first nativeDismissable=False rank=4 favor=80 paid=15 told=3 review=62 last=61 weak=False gate=False manual=customers are waiting in the line auto=customers are waiting in the line
+[cut] D68 lun-first count=1 rank=4 favor=80 paid=15 told=3 review=62 last=61 weak=False gate=False manual=customers are waiting in the line auto=customers are waiting in the line
+[M2] f=4615 menu=0 arrival day=68 favor=80 rank=4 batch=12 budget=257
+[cut] D68 opening-index=0 rank=4 favor=80 paid=15 told=3 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D68 paid rank=4 favor=80 paid=15 told=3 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D68 opening-index=1 rank=4 favor=80 paid=15 told=3 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D68 opening-index=2 rank=4 favor=80 paid=15 told=3 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D68 opening-index=3 rank=4 favor=80 paid=15 told=3 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D68 opening-index=4 rank=4 favor=80 paid=15 told=3 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D68 opening-index=5 rank=4 favor=80 paid=15 told=3 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D68 opening-index=6 rank=4 favor=80 paid=15 told=3 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D68 opening-index=7 rank=4 favor=80 paid=15 told=3 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D68 opening-index=8 rank=4 favor=80 paid=15 told=3 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D68 opening-index=9 rank=4 favor=80 paid=15 told=15 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D68 warning rank=4 favor=80 paid=15 told=15 review=62 last=68 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[M2] f=5172 menu=0 dismiss
+[M3] day=68 friday=cleared
+[cut] D68 lun-gone landlord=True rank=4 favor=80 paid=15 told=15 review=62 last=68 weak=False gate=False manual=customers are waiting in the line auto=customers are waiting in the line
+[M3] day=68 no visit
+[cut] D68 released duplicate=False rank=4 favor=80 paid=15 told=15 review=62 last=68 weak=False gate=True manual=customers are waiting in the line auto=customers are waiting in the line
+[cut] D68 closed rank=4 favor=80 paid=15 told=15 review=62 last=68 weak=False gate=True manual=free auto=free
+[M3] day=69 tick=69 line=white exposure=0
+[M3] day=69 staged for native save
+[cut] D69 slept rank=4 favor=80 paid=15 told=15 review=62 last=68 weak=False gate=True manual=free auto=free
+[M3] day=69 loaded line=white favor=80 last=68 mask=0 early=0 tick=69 exposure=0
+[M3] day=69 memory spoken=False drug=False report=False introduced=False
+[cut] D69 load rank=4 favor=80 paid=15 told=15 review=62 last=68 weak=False gate=True manual=free auto=free
+[M3] day=75 tick=75 line=white exposure=0
+[M2] f=1921 menu=0 created route=white rank=0
+[M3] day=75 queued=plotlun_fri line=white favor=80 native=0 count=2
+[M3] day=75 no visit
+[cut] D75 landlord-first nativeDismissable=False rank=4 favor=80 paid=15 told=15 review=62 last=68 weak=False gate=False manual=customers are waiting in the line auto=customers are waiting in the line
+[cut] D75 lun-first count=1 rank=4 favor=80 paid=15 told=15 review=62 last=68 weak=False gate=False manual=customers are waiting in the line auto=customers are waiting in the line
+[M2] f=3118 menu=0 arrival day=75 favor=100 rank=5 batch=16 budget=312
+[cut] D75 opening-index=0 rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 paid rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 opening-index=1 rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 opening-index=2 rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 opening-index=3 rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 opening-index=4 rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 opening-index=5 rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 opening-index=6 rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 opening-index=7 rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 opening-index=8 rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 opening-index=9 rank=5 favor=100 paid=31 told=15 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 opening-index=10 rank=5 favor=100 paid=31 told=31 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[cut] D75 opening-index=11 rank=5 favor=100 paid=31 told=31 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[M2] f=3847 menu=0 buy
+[M3] day=75 friday=buy
+[cut] D75 buy rank=5 favor=100 paid=31 told=31 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[M2] f=3906 menu=0 bell Buy
+[M3] day=75 friday=nearness
+[M2] f=3906 menu=1 shown help=True handoff=True
+[cut] D75 menu rank=5 favor=100 paid=31 told=31 review=62 last=75 weak=False gate=False manual=somebody is at the counter auto=somebody is at the counter
+[M2] f=3965 menu=1 exit
+[M2] f=4083 menu=1 dismiss
+[M3] day=75 friday=cleared
+[cut] D75 lun-gone landlord=True rank=5 favor=100 paid=31 told=31 review=62 last=75 weak=False gate=False manual=customers are waiting in the line auto=customers are waiting in the line
+[M3] day=75 no visit
+[cut] D75 released duplicate=False rank=5 favor=100 paid=31 told=31 review=62 last=75 weak=False gate=True manual=customers are waiting in the line auto=customers are waiting in the line
+[cut] D75 closed rank=5 favor=100 paid=31 told=31 review=62 last=75 weak=False gate=True manual=free auto=free
+[M3] day=76 tick=76 line=white exposure=0
+[M3] day=76 staged for native save
+[cut] D76 slept rank=5 favor=100 paid=31 told=31 review=62 last=75 weak=False gate=True manual=free auto=free

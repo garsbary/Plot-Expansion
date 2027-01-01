@@ -38,17 +38,22 @@ namespace PlotExpansion
                     PromotionWindow.Record(s,4,57);
                 })) yield break;
             }
-            else
+            else if(station.dayCounter==62)
             {
-                if(load.Rank!=4 || load.ReportedMask!=3 || load.LastOpening!=61) yield break;
+                if(load.Rank!=4 || load.Favor!=80 || load.ReportedMask!=3 || load.LastOpening!=61 ||
+                   load.Opps[4].State!="locked" || load.RoutineReview?.ScheduledDay!=62) yield break;
                 if(!Change(t,s=>PromotionWindow.Record(s,5,63))) yield break;
             }
-            foreach(int day in first?new[]{61}:new[]{68,75})
+            else if(station.dayCounter!=69 || load.Rank!=4 || load.Favor!=80 || load.ReportedMask!=15 ||
+                load.LastOpening!=68 || load.Opps[4].State!="earned" || load.Opps[4].Day!=63 ||
+                load.RoutineReview?.ScheduledDay!=62) yield break;
+            // Load the native save from the previous process before advancing to another Friday.
+            foreach(int day in new[]{first?61:station.dayCounter==62?68:75})
             {
                 if(!Valid(t) || p.currentClientInstance!=null) yield break;
                 station.dayCounter=day;
                 Dawn();
-                if(day==75) Generate(m); else shutter.OnClick();
+                shutter.OnClick();
                 yield return new WaitForSecondsRealtime(5);
                 if(!Valid(t) || p.storeState!=PlayerStore.StoreState.OPEN) yield break;
                 Generate(m);
@@ -61,12 +66,21 @@ namespace PlotExpansion
                 Log("lun-first count="+q.Count(c=>c.identifier==LunSchedule.Friday));
                 p.TryCallNextClient();
                 bool arrived=false,forced=false,bell=false,leave=false;
+                Dialogue seen=null;
                 for(int i=0;i<130;i++)
                 {
                     yield return new WaitForSecondsRealtime(.35f);
                     if(!Valid(t) || station.dayCounter!=day || !service.TryCopyState(t,out var s,out _)) yield break;
                     if(p.currentClientInstance==null && (forced || leave)) break;
                     if(p.currentClientInstance?.GetClientBlueprint()!=lun) continue;
+                    if(ui.currentDialog!=null && ui.currentDialog!=seen)
+                    {
+                        seen=ui.currentDialog;
+                        int index=0;
+                        var cursor=lun.mainDialogue;
+                        while(cursor!=null && cursor!=seen && index<80) { cursor=cursor.nextDialogue; index++; }
+                        if(cursor==seen) Log("opening-index="+index);
+                    }
                     if(!arrived && s.LastOpening==day) { Log("paid"); arrived=true; }
                     if(arrived && !forced && ((day==61 && s.RoutineReview?.ScheduledDay==62 && s.ReportedMask==3) ||
                         (day==68 && s.ReportedMask==15)))
@@ -96,7 +110,10 @@ namespace PlotExpansion
                 q.Remove(landlord);
                 Generate(m);
                 Log("released duplicate="+q.Contains(lun));
-                if(!p.CanEndDay() || !first) continue;
+                if(!p.CanEndDay() || !service.TryCopyState(t,out var result,out _) ||
+                   result.LastOpening!=day || result.ReportedMask!=(day==61?3:day==68?15:31) ||
+                   result.Favor!=(day==75?100:80) || result.Rank!=(day==75?5:4) ||
+                   result.RoutineReview?.ScheduledDay!=62 || result.Visit!=null) yield break;
                 shutter.OnClick();
                 if(StoreUIManager.Instance.closeShutterConfirmationPanel.activeSelf) shutter.EndAndClose();
                 yield return new WaitForSecondsRealtime(5);

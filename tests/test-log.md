@@ -1,5 +1,9 @@
 # 游戏内验证记录
 
+## D-125 履约定向验证
+
+[执行报告](reports/m3-schedule/exec125.md) · [游戏日志](reports/m3-schedule/exec125.txt)。二级回白、四级处理器实机，三级五级仅离线。
+
 ## D-121–124 柜台及受理历史
 
 [增量与限制](reports/m3-schedule/service125.md)。离线 51906 通过，0 失败。新增交互待实机。

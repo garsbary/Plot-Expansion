@@ -37,6 +37,7 @@ namespace PlotExpansion
         internal void Start()
         {
             AttachHooks();
+            ModHook.OnHandlingNightlyServicesEarly += EvidenceNight;
             ModHook.OnGenerateCustomerEarly += BeforeStory;
             ModHook.OnGenerateCustomerNormal += Generate;
             ModHook.OnGoingSleepEarly += Close;
@@ -49,6 +50,7 @@ namespace PlotExpansion
 
         internal void Stop()
         {
+            ModHook.OnHandlingNightlyServicesEarly -= EvidenceNight;
             DetachHooks();
             ModHook.OnGenerateCustomerEarly -= BeforeStory;
             ModHook.OnGenerateCustomerNormal -= Generate;

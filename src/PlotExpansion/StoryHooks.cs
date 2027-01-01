@@ -75,6 +75,15 @@ namespace PlotExpansion
                 After(typeof(StoreRequest),"DispenseReward",nameof(Paid));
                 After(typeof(StoreRequest),"FillRequest",nameof(Delivered));
                 active=this;
+                // Inspection replacement must never disable the unrelated story hooks.
+                try
+                {
+                    var ordinary=AccessTools.Method(typeof(StoreClientManager),"HandleInspectionClient");
+                    hooks.Patch(ordinary,prefix:new HarmonyMethod(typeof(LunScheduler),nameof(BeforeOrdinary)),
+                        postfix:new HarmonyMethod(typeof(LunScheduler),nameof(AfterOrdinary)));
+                    patched.Add(ordinary);
+                }
+                catch(Exception ex) { Error("ordinary inspection hook unavailable "+ex); }
             }
             catch(Exception e) { DetachHooks(); Error("story hooks unavailable "+e); }
         }
@@ -83,7 +92,7 @@ namespace PlotExpansion
         {
             active=null;
             gates.Clear();
-            foreach(var method in patched) hooks.Unpatch(method,HarmonyPatchType.Postfix,hooks.Id);
+            foreach(var method in patched) hooks.Unpatch(method,HarmonyPatchType.All,hooks.Id);
             patched.Clear();
         }
 

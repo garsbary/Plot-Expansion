@@ -5,6 +5,20 @@ namespace PlotExpansion.Core
 {
     internal static class ServiceOrder
     {
+        internal static int ReduceEvidence(int raw,int percent,int flat)
+        {
+            if(raw<=0) return 0;
+            return Math.Max(0,raw-(int)(raw*(percent/100f))-flat);
+        }
+
+        // On a working copy only. The inventory adapter must stage an append, never replace old loot.
+        internal static bool StageDrop(LunState s,string kind,int day,Func<StashDelivery,bool> append)
+        {
+            if(kind!="L3" && kind!="L5") return false;
+            var due=s.StashDeliveries.Find(x=>x.Kind==kind && x.DeliverDay<=day && x.PoolVersion==1);
+            return due!=null && append(due) && s.StashDeliveries.Remove(due);
+        }
+
         internal static string Feedback(LunState s,int target)
         {
             if(target<2 || target>5) throw new ArgumentOutOfRangeException(nameof(target));

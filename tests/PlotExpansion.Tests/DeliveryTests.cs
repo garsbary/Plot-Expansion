@@ -9,6 +9,27 @@ namespace PlotExpansion.Tests
         private static void TestDelivery()
         {
             TestChemicalAlternatives();
+            foreach(var n in new[]{-1,0,1,2,3,20,101})
+                Check("II rounding",System.Math.Max(0,n-n/2-3),ServiceOrder.ReduceEvidence(n,50,3));
+            var parcel=Promotions(0);
+            foreach(string k in new[]{"L3","L5"})
+                parcel.StashDeliveries.Add(new StashDelivery{Kind=k,DeliverDay=36,PoolVersion=1,Seed=9});
+            var loot=new List<string>{"unclaimed"};
+            foreach(string k in new[]{"L3","L5"})
+            {
+                bool Send(int d,bool space)=>ServiceOrder.StageDrop(parcel,k,d,x=>{
+                    if(!space) return false;
+                    loot.Add(x.Kind);
+                    return true;
+                });
+                Check("before Monday",false,Send(35,true));
+                Check("no capacity",false,Send(36,false));
+                parcel=ReloadWindow(parcel);
+                Check("retry",true,Send(36,true));
+                parcel=ReloadWindow(parcel);
+                Check("after reload",false,Send(37,true));
+            }
+            Check("append only","unclaimed,L3,L5",string.Join(",",loot));
             foreach(bool grey in new[]{false,true})
             foreach(bool narc in new[]{false,true})
             foreach(bool illegal in new[]{false,true})

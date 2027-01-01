@@ -1,0 +1,11 @@
+[M3] day=34 LEN-EVIDENCE-NIGHT
+[exec125] input=0 remaining=0 percent=20 flat=150 logs=1
+[M3] day=34 LEN-EVIDENCE-NIGHT
+[exec125] input=101 remaining=0 percent=20 flat=150 logs=2
+[M3] day=34 LEN-EVIDENCE-NIGHT
+[exec125] input=501 remaining=251 percent=20 flat=150 logs=3
+[exec125] trafficking=50
+[M3] day=34 ordinary replacement queued
+[exec125] queue=3->4 preserved=True replacement=True native=0 cooldown=4
+[M3] day=34 LEN-CHECK-REPLACE-W
+[exec125] armed=False released=True departed=True cooldown=4 original=True

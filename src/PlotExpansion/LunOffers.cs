@@ -15,6 +15,28 @@ namespace PlotExpansion
             string id = item.identifier;
             var decision = policy.Decide(id,item.IsGameItemType("MEDICAL"),item.IsTag("FOOD"),
                 item.IsTag("CIGARETTE_TAG"),item.IsTag("ALCOHOL"));
+            bool buying=policy.Day==12 || policy.Day==16 || policy.Day==21 ||
+                (policy.Day>=26 && (policy.Day-26)%7==0 && policy.Line==LunLines.Grey);
+            var kind=ClassifyDrug(item);
+            if(buying && kind==LunPurchase.Drug.Conflict) return Offer.MissingData;
+            if(buying && (kind==LunPurchase.Drug.General || kind==LunPurchase.Drug.Strong))
+            {
+                if(!CounterPayment.ReadEffects(item,out bool model,out _,out _)) return Offer.MissingData;
+                if(decision!=Offer.Inspect && decision!=Offer.Warn &&
+                    id!="black_injector" && id!="pink_alt_injector" && id!="dream_dust" && id!="fanta_pill" &&
+                    id!="water_pitcher" && id!="water_jug" && id!="water_tank" &&
+                    id!="small_bottled_water" && id!="bottled_water" && id!="large_bottled_water" && id!="mini_bottle")
+                {
+                    if(model)
+                    {
+                        var f=item.FindItemFeatureByCategory("CATEGORY_CHEMICAL_PURITY");
+                        if(f?.realCondition==null || f.GetCurrentItemCondition()==null) return Offer.MissingData;
+                        if(f.realCondition.identifier!=f.GetCurrentItemCondition().identifier) return Offer.FakeLabel;
+                        if(ChemicalProductHelper.GetPurity(item)==0) return Offer.LowPurity;
+                    }
+                    decision=Offer.Buy;
+                }
+            }
             // Never override inspection, chemical checks.
             if(decision==Offer.Buy && item.IsTag("CIGARETTE_TAG") && item.itemFeatures!=null &&
                item.itemFeatures.Exists(f=>f!=null && !f.isDisabled && f.useCondition &&
@@ -46,10 +68,11 @@ namespace PlotExpansion
                 c.onItemBought=(item,price)=>{
                     bought?.Invoke(item,price);
                     if(!Current() || item==null || (ClassifyDrug(item)!=LunPurchase.Drug.General && ClassifyDrug(item)!=LunPurchase.Drug.Strong) || !credited.Add(item)) return;
-                    bool dust=item.identifier=="dream_dust" || item.identifier=="fanta_pill";
-                    int effect=dust?ChemicalFeedbackHelper.GetEuphoriaLevel(item):0;
-                    bool toxic=dust && ChemicalFeedbackHelper.IsToxic(item);
-                    Change(token,s=>LunRules.Received(s,item.identifier,effect,toxic));
+                    if(!CounterPayment.ReadEffects(item,out bool model,out int effect,out bool toxic)) return;
+                    Change(token,s=>{
+                        if(!model) LunRules.TryAccrueAddiction(s,AddictionSource.Purchase);
+                        else LunRules.Received(s,item.identifier,effect,toxic,true);
+                    });
                 };
             }
             // Bell interception is one-shot in PlayerStore. Re-arm while paused.

@@ -34,7 +34,7 @@ namespace PlotExpansion
             toxic=ChemicalFeedbackHelper.IsToxic(x);
             return true;
         }
-        internal Delivery<GameItem>.Result Confirm(int required,Func<long,bool> commit)
+        internal Delivery<GameItem>.Result Confirm(int required,Func<long,bool> commit,Func<GameItem,bool> eligible=null,Action<GameItem,long> received=null)
         {
             var table=EmporiumEntry.Instance.backInvinvElement;
             var counts=new Dictionary<GameItem,int>();
@@ -42,12 +42,16 @@ namespace PlotExpansion
             bool Present(GameItem x)=>table.childItems.Contains(x) && x.parentInventory==table;
             Quoted=0;
             bool unresolved=false;
+            var values=new Dictionary<GameItem,long>();
             long? Price(GameItem x)
             {
                 var kind=LunScheduler.ClassifyDrug(x);
-                if(kind==LunPurchase.Drug.Conflict || !Present(x) || x.unitCount<=0 ||
+                bool chemical=false,toxic=false;
+                int effect=-1;
+                if((eligible!=null && (x.IsGameItemType("CONTRABAND")!=x.IsTag("CONTRABAND_ITEM_TAG") ||
+                    x.IsTag("CONTRABAND")!=x.IsTag("CONTRABAND_ITEM_TAG"))) || kind==LunPurchase.Drug.Conflict || !Present(x) || x.unitCount<=0 ||
                     !GeneralHelper.IsItemEffectivelyOwned(x) || x.FindAllChildItems().Count!=0 ||
-                    !ReadEffects(x,out bool chemical,out int effect,out bool toxic))
+                    (eligible==null && !ReadEffects(x,out chemical,out effect,out toxic)))
                 {
                     Debug.LogWarning("[PlotExpansion] payment evidence unavailable "+x.identifier);
                     return null;
@@ -57,9 +61,13 @@ namespace PlotExpansion
                 if(counts.TryGetValue(x,out int count) && count!=x.unitCount) return null;
                 counts[x]=x.unitCount;
                 long unit=x.GetCurrentValue(false,false,true,false,0);
-                return unit>=0 ? checked(unit*x.unitCount) : (long?)null;
+                if(unit<0) return null;
+                long value=checked(unit*x.unitCount);
+                values[x]=value;
+                return value;
             }
             var result=tx.Confirm(table.childItems.ToArray(),required,Price,x=>{
+                received?.Invoke(x,values[x]);
                 taken.Add(x);
                 return table.Expel(x) && x.parentInventory==null && !table.childItems.Contains(x);
             },Present,x=>{
@@ -68,7 +76,7 @@ namespace PlotExpansion
                 return Present(x) && x.unitCount==counts[x];
             },amount=>taken.All(x=>x.parentInventory==null && !table.childItems.Contains(x) &&
                 x.unitCount==counts[x]) && !unresolved && commit(amount),
-                x=>LunScheduler.ClassifyDrug(x)!=LunPurchase.Drug.None,
+                x=>eligible!=null ? eligible(x) : LunScheduler.ClassifyDrug(x)!=LunPurchase.Drug.None,
                 total=>{ Quoted=total; return !unresolved; });
             if(result==Delivery<GameItem>.Result.Accepted)
                 foreach(var x in taken) x.Destroy();

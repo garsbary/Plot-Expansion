@@ -46,7 +46,7 @@ namespace PlotExpansion.Core
             "addictionWeek", "weeklyAddictionGained",
             "reportedMask", "thirdReachedGrey",
             "peace", "peaceDays", "patrolDay", "lastOpening",
-            "overreachHistory", "overreachOffered", "historyUnknown",
+            "overreachHistory", "overreachOffered", "serviceHistory", "historyUnknown",
             "riotPlanned",
             "d12RefusalSpoken", "d12MedicalSold", "assailantReported",
             "sanapusSeen", "sanapusDenied", "okomoxiIntroduced", "lastVisitDay", "visit",
@@ -620,6 +620,12 @@ namespace PlotExpansion.Core
                 if(TryGetProperty(root,"historyUnknown",out t)) { error="historyUnknown 缺少历史位"; return false; }
                 s.HistoryUnknown=true;
             }
+            if(TryGetProperty(root,"serviceHistory",out t))
+            {
+                if(!TryInt(t,"serviceHistory",0,7,out int accepted,out error)) return false;
+                s.ServiceHistory=accepted;
+            }
+            else s.ServiceHistory=s.OverreachHistory>>1;
             if (TryGetProperty(root,"riotPlanned",out t))
             {
                 if (!TryBool(t,"riotPlanned",out bool planned,out error)) return false;

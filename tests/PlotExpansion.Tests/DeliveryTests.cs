@@ -9,6 +9,29 @@ namespace PlotExpansion.Tests
         private static void TestDelivery()
         {
             TestChemicalAlternatives();
+            foreach(bool grey in new[]{false,true})
+            foreach(bool narc in new[]{false,true})
+            foreach(bool illegal in new[]{false,true})
+            foreach(int tier in new[]{1,2,3})
+            {
+                var kind=LunPurchase.Classify(narc,narc,illegal,illegal,illegal);
+                Check("mod item routing",grey && narc && illegal,LunRules.KeepsHandoff(grey?"grey":"white",tier,kind));
+            }
+            var hand=Promotions(0,false,"grey");
+            hand.ContrabandTotal=499;
+            hand.Visit=new VisitSnapshot{Day=33,Kind="fri"};
+            Check("mixed handoff",true,LunRules.StageHandoff(hand,33,1,true,false));
+            Check("no repeat handoff",false,LunRules.StageHandoff(hand,33,90,true,false));
+            Check("only public",(500,1,10,"earned",33),(hand.ContrabandTotal,hand.PendingAddictionDelta,hand.Favor,hand.Opps[2].State,hand.Opps[2].Day));
+            Check("defer",0,hand.Rank);
+            Check("first white 4","LEN-EVIDENCE-FIRST-W",ServiceOrder.Feedback(Promotions(0),4));
+            for(int mask=0;mask<16;mask++)
+            {
+                Check("legacy service",true,LunStateCodec.TryDeserialize("{\"overreachHistory\":"+mask+"}",out var legacy,out _));
+                Check("service evidence",mask>>1,legacy.ServiceHistory);
+            }
+            foreach(string raw in new[]{"8","-1","true","null","1.1","\"1\""})
+                Check("service range",false,LunStateCodec.TryDeserialize("{\"serviceHistory\":"+raw+"}",out _,out _));
             foreach(int cost in new[]{50,100})
             foreach(int value in new[]{49,50,51,99,100,101})
             foreach(int fault in new[]{0,1,2,3,4})
@@ -52,9 +75,15 @@ namespace PlotExpansion.Tests
                 if(target==3 || target==5) Check("stash guard",false,Pay(false,100));
                 if(gap>0) Check("short",false,Pay(true,50*gap-1));
                 Check("no premature fee",100,s.Favor);
+                Check("not consumed",0,s.ServiceHistory);
+                Check("first",new[]{"LEN-SERVICE-DONE","LEN-SEIZED-FIRST","LEN-EVIDENCE-FIRST-G","LEN-SUPPLY-FIRST"}[target-2],
+                    ServiceOrder.Feedback(s,target));
                 Check("accept",true,Pay(true,50*gap));
                 Check("double",false,Pay(true,50*gap));
                 var copy=ReloadWindow(s);
+                Check("durable history",target==2?0:1<<(target-3),copy.ServiceHistory);
+                copy.Line="white";
+                Check("shared repeat",target==2 || target==4?"LEN-SERVICE-DONE":"LEN-SERVICE-PICKUP",ServiceOrder.Feedback(copy,target));
                 Check("cost",100-LunRules.GetServiceFavorCost(target),copy.Favor);
                 Check("service marked",true,copy.Visit.ServiceUsed);
                 Check("overreach bit",gap==0?0:1<<(target-2),copy.OverreachHistory);

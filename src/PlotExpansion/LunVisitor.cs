@@ -242,7 +242,12 @@ namespace PlotExpansion
         {
             bool help = step == LunVisit.Step.Help;
             string name = help ? "需要帮助" : "交违禁品";
-            if(help && arrival!=null) { Help(menu,number); return; }
+            if(arrival!=null)
+            {
+                if(help) Help(menu,number);
+                else Submit(menu,number);
+                return;
+            }
             var child = Line("[" + name + " · 演示，无结算]");
             Choice(menu, help ? "cat_bar" : "dream_dust", name, arrival==null?child:SayPlayer("我这里有些违禁品想上交。",child), () => {
                 if (!Owns()) return;

@@ -5,6 +5,16 @@ namespace PlotExpansion.Core
 {
     internal static class ServiceOrder
     {
+        internal static string Feedback(LunState s,int target)
+        {
+            if(target<2 || target>5) throw new ArgumentOutOfRangeException(nameof(target));
+            bool first=target>2 && ((s.ServiceHistory | (s.OverreachHistory>>1)) & (1<<(target-3)))==0;
+            if(target==2 || (target==4 && !first)) return "LEN-SERVICE-DONE";
+            if(!first) return "LEN-SERVICE-PICKUP";
+            if(target==4) return "LEN-EVIDENCE-FIRST-"+(s.Line==LunLines.Grey?"G":"W");
+            return target==3?"LEN-SEIZED-FIRST":"LEN-SUPPLY-FIRST";
+        }
+
         internal static bool Available(LunState s,int day,int target)
         {
             var v=s?.Visit;
@@ -42,6 +52,7 @@ namespace PlotExpansion.Core
                 LunRules.TryAccrueAddiction(s,AddictionSource.Overreach);
                 s.OverreachHistory|=1<<(target-2);
             }
+            if(target>=3) s.ServiceHistory|=1<<(target-3);
             v.ServiceUsed=true;
             return true;
         }
@@ -64,7 +75,7 @@ namespace PlotExpansion.Core
             long total=0;
             try
             {
-                if(required!=50 && required!=100) return Result.Invalid;
+                if(required!=50 && required!=100 && !(required==0 && include!=null)) return Result.Invalid;
                 foreach(var item in items)
                 {
                     if(item==null || batch.Exists(x=>ReferenceEquals(x.Item,item))) return Result.Invalid;
@@ -75,7 +86,7 @@ namespace PlotExpansion.Core
                     total=checked(total+amount.Value);
                     batch.Add((item,amount.Value));
                 }
-                if(total<required) return Result.Short;
+                if(batch.Count==0 || total<required) return Result.Short;
                 if(allow!=null && !allow(total)) return Result.PendingPolicy;
                 foreach(var entry in batch)
                 {

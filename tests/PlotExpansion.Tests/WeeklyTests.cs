@@ -21,7 +21,7 @@ namespace PlotExpansion.Tests
             for (int mask = 0; mask < 8; mask++)
             {
                 if (!LunStateCodec.TryDeserialize(Console.ReadLine(), out var loaded, out _) ||
-                    loaded.D12RefusalSpoken != ((mask & 1) != 0) ||
+                    loaded.ServiceHistory != mask || loaded.D12RefusalSpoken != ((mask & 1) != 0) ||
                     loaded.D12MedicalSold != ((mask & 2) != 0) ||
                     loaded.AssailantReported != ((mask & 4) != 0)) return 4;
             }
@@ -55,10 +55,10 @@ namespace PlotExpansion.Tests
             {
                 int tier = LunRules.GetAddictionTier(LunLines.Grey, value);
                 Check("tier " + value, value == 4 ? 1 : value == 9 ? 3 : 2, tier);
-                foreach (string id in new[] { "dream_dust", "fanta_pill", "other" })
+                foreach (var id in new[]{LunPurchase.Drug.None,LunPurchase.Drug.General,LunPurchase.Drug.Strong,LunPurchase.Drug.Conflict})
                 {
                     Check("white public " + id, false, LunRules.KeepsHandoff(LunLines.White, tier, id));
-                    Check("grey " + value + id, id == "dream_dust" || id == "fanta_pill",
+                    Check("grey " + value + id, id==LunPurchase.Drug.Strong,
                         LunRules.KeepsHandoff(LunLines.Grey, tier, id));
                 }
             }
@@ -72,7 +72,7 @@ namespace PlotExpansion.Tests
             int publicCount = 0;
             foreach (string id in new[] { "fanta_pill", "dream_dust", "other", "dream_dust" })
             {
-                if (LunRules.KeepsHandoff(mixed.Line, mixed.Visit.TierAtArrival, id))
+                if (LunRules.KeepsHandoff(mixed.Line, mixed.Visit.TierAtArrival, id=="other"?LunPurchase.Drug.None:LunPurchase.Drug.Strong))
                     LunRules.TryAccrueAddiction(mixed, AddictionSource.Contraband);
                 else publicCount++;
             }
@@ -116,7 +116,7 @@ namespace PlotExpansion.Tests
                     process.StandardInput.WriteLine(json);
                     for (int mask = 0; mask < 8; mask++)
                     {
-                        var flags = new LunState { D12RefusalSpoken = (mask & 1) != 0,
+                        var flags = new LunState { ServiceHistory=mask, D12RefusalSpoken = (mask & 1) != 0,
                             D12MedicalSold = (mask & 2) != 0, AssailantReported = (mask & 4) != 0 };
                         Check("D12-13 child fixture " + mask, true, LunStateCodec.TrySerialize(flags,out var line,out _));
                         process.StandardInput.WriteLine(line);

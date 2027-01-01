@@ -86,6 +86,8 @@ namespace PlotExpansion.Core
 
         [JsonProperty("overreachHistory")]
         public int OverreachHistory { get; set; }
+        [JsonProperty("serviceHistory")]
+        public int ServiceHistory { get; set; }
         [JsonProperty("historyUnknown")]
         public bool HistoryUnknown { get; set; }
         [JsonProperty("riotPlanned")]

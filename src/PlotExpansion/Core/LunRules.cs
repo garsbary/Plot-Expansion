@@ -40,7 +40,7 @@ namespace PlotExpansion.Core
 
         public const int WeeklyAddictionCap = 2;
 
-        internal static void Received(LunState s,string id,int effectLevel,bool toxic)
+        internal static void Received(LunState s,string id,int effectLevel,bool toxic,bool verifiedChemical=false)
         {
             if(s.Visit?.Kind!="fri" || s.Visit.Day<26 || (s.Visit.Day-26)%7!=0 || s.Line!=LunLines.Grey || s.DeathPending ||
                s.LunDead) return;
@@ -49,7 +49,7 @@ namespace PlotExpansion.Core
                 TryAccrueAddiction(s,AddictionSource.Purchase);
                 return;
             }
-            if(id!="dream_dust" && id!="fanta_pill") return;
+            if(!verifiedChemical && id!="dream_dust" && id!="fanta_pill") return;
             if(toxic) { s.DeathPending=true; s.LowPotencyFeedbackPending=false; return; }
             if(effectLevel==1) s.LowPotencyFeedbackPending=true;
             if(effectLevel>=2) TryAccrueAddiction(s,AddictionSource.Purchase);
@@ -91,10 +91,34 @@ namespace PlotExpansion.Core
             return s.HistoryUnknown?"unknown":"A";
         }
 
-        // D-113。调用方只传入已实际收取的上缴物品，逐件使用到店档位。
-        internal static bool KeepsHandoff(string line, int tier, string id) =>
-            line == LunLines.Grey && tier >= 1 && tier <= 3 &&
-            (id == "dream_dust" || id == "fanta_pill");
+        // D-123 is routing, never an eligibility test.
+        internal static bool KeepsHandoff(string line,int tier,LunPurchase.Drug drug) =>
+            line==LunLines.Grey && tier>=1 && tier<=3 && drug==LunPurchase.Drug.Strong;
+
+        internal static bool StageHandoff(LunState s,int day,int publicValue,bool effective,bool weak)
+        {
+            var v=s.Visit;
+            if(v==null || v.Kind!="fri" || v.Day!=day || v.ContrabandUsed ||
+                publicValue<0 || s.LunDead || s.DeathPending) return false;
+            int before=s.ContrabandTotal;
+            s.ContrabandTotal=checked(before+publicValue);
+            if(before<500 && s.ContrabandTotal>=500)
+            {
+                var o=s.Opps[2];
+                if(o.State==OpportunityStates.Locked) o.State=OpportunityStates.Open;
+                CompleteOpportunity(s,3,day);
+            }
+            var gain=GainWeeklyFavor(s.Favor,v.WeeklyFavorGained,10);
+            s.Favor=gain.Favor;
+            v.WeeklyFavorGained=gain.WeeklyFavorGained;
+            if(s.Line==LunLines.Grey)
+            {
+                if(effective) TryAccrueAddiction(s,AddictionSource.Contraband);
+                if(weak) s.LowPotencyFeedbackPending=true;
+            }
+            v.ContrabandUsed=true;
+            return true;
+        }
 
         // D-58/59。仅针对实际私用的梦尘、芬太片，反馈与毒性独立，出口留待裁决。
         private const int EffectiveEuphoria = 1000;

@@ -276,14 +276,17 @@ namespace PlotExpansion
             {
                 if (item == null || !service.IsTokenCurrent(token) ||
                     StoreStation.GetDayCounter() != day || scheduled != client || !gain.BeginSale(item)) return;
-                bool medical = day == 12 && LunSchedule.HealingSale(item.identifier,item.IsGameItemType("MEDICAL"));
+                var drug=ClassifyDrug(item);
+                bool regular=(drug==LunPurchase.Drug.General || drug==LunPurchase.Drug.Strong) &&
+                    CounterPayment.ReadEffects(item,out bool model,out _,out _) && !model;
+                bool medical = day == 12 && (regular || LunSchedule.HealingSale(item.identifier,item.IsGameItemType("MEDICAL")));
                 var data=store.storeClientData;
                 int before=data.lunAddictionLevel;
                 try { original?.Invoke(item,price); }
                 finally
                 {
                     if(day==12 || day==16 || day==21)
-                        data.lunAddictionLevel=gain.Apply(before,data.lunAddictionLevel);
+                        data.lunAddictionLevel=gain.Apply(before,regular && before<12 && data.lunAddictionLevel==before?before+1:data.lunAddictionLevel);
                 }
                 Trace($"sale day={day} item={item.identifier} price={price} native={before}->{data.lunAddictionLevel}");
                 if (medical) Change(token, s => s.D12MedicalSold = true);

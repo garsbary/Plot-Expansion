@@ -62,7 +62,7 @@ namespace PlotExpansion.Tests
                 Check("E arrival",(1,0,30,false),(arrival.Tier,arrival.Rank,arrival.Favor,arrival.Help));
                 LunRules.Received(sample,"pure_white_injector",0,false);
                 LunRules.Received(sample,"pure_white_injector",0,false);
-                if(handoff && LunRules.KeepsHandoff(sample.Line,arrival.Tier,"dream_dust"))
+                if(handoff && LunRules.KeepsHandoff(sample.Line,arrival.Tier,LunPurchase.Drug.Strong))
                     LunRules.TryAccrueAddiction(sample,AddictionSource.Contraband);
                 LunRules.FinishFriday(sample);
                 var night=ReloadWindow(sample);

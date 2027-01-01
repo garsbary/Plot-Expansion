@@ -54,10 +54,7 @@ namespace PlotExpansion
                             if(!Allowed(target)) request.SetNextDialogue(Page());
                             else if(!Stash(target))
                             {
-                                var hint=Line("我总不能穿着这身制服，抱着一堆东西送到你店里来吧？");
-                                hint.NextDialogue().SetText(client.displayName,"你去垃圾场找找，看看有没有什么隐蔽的地方能放东西。")
-                                    .NextDialogue().SetText(client.displayName,"找到了再来跟我说。").SetNextDialogue(Page());
-                                request.SetNextDialogue(hint);
+                                request.SetNextDialogue(ServiceLines.Chain("LEN-SERVICE-STASH",client.displayName,Page()));
                             }
                             else if(fee==0) request.SetNextDialogue(Finish(target,0,null));
                             else request.SetNextDialogue(read().OverreachOffered?Payment(target,fee):Proposal(target,fee));
@@ -95,6 +92,7 @@ namespace PlotExpansion
                 prompt.SetStartAction(()=>{
                     if(!Active()) return;
                     int ticket=++page;
+                    DialogUIManager.Instance.StartCoroutine(ObservePayment(()=>Active() && ticket==page));
                     Dialogue confirm=null;
                     confirm=Choice(prompt,"cat_bar","确定",null,()=>{
                         if(ticket!=page || !Active()) return;
@@ -112,12 +110,16 @@ namespace PlotExpansion
 
             Dialogue Finish(int target,int fee,CounterPayment payment)
             {
+                string feedback=null;
                 bool Commit(long total)
                 {
                     if(!Allowed(target) || !Stash(target)) return false;
                     bool staged=false;
-                    return write(s=>staged=ServiceOrder.Stage(s,arrival.Day,target,store.dumpingGroundStashFound,
-                        total,unchecked(arrival.Day*31+target))) && staged;
+                    return write(s=>{
+                        feedback=ServiceOrder.Feedback(s,target);
+                        staged=ServiceOrder.Stage(s,arrival.Day,target,store.dumpingGroundStashFound,
+                            total,unchecked(arrival.Day*31+target));
+                    }) && staged;
                 }
                 if(!Allowed(target) || !Stash(target)) return Page();
                 if(payment==null)
@@ -139,7 +141,8 @@ namespace PlotExpansion
                     }
                 }
                 Return(true);
-                return Line(target==3 || target==5?"我明白了。下周一，记得去垃圾场取东西。":"我明白了。").SetNextDialogue(Back());
+                Trace(feedback);
+                return ServiceLines.Chain(feedback,client.displayName,Back());
             }
 
             Choice(menu,"cat_bar","需要帮助",SayPlayer("有件事想请你帮忙。",Page()),

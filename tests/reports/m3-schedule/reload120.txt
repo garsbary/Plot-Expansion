@@ -1,0 +1,11 @@
+[M3] day=34 loaded line=grey favor=50 last=33 mask=0 early=0 tick=34 exposure=6
+[M3] day=34 memory spoken=False drug=False report=False introduced=False
+[svc] reload D34 favor=50 offered=True history=1 armed=True visitClear=True told=1 addiction=10
+[M3] day=41 tick=41 line=grey exposure=8
+[M3] day=41 queued=plotlun_battery
+[M3] day=41 LEN-BATTERY-OPEN-G
+[M3] day=41 battery ready=True
+[svc] D41 full=True partial=True wrong=False
+[M3] day=41 battery paid=83 credited=True
+[M3] day=41 LEN-BATTERY-OK
+[svc] D41 withdraw=open cash=83 state=earned date=41 favor=50 empty=True

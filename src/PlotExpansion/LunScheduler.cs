@@ -196,7 +196,9 @@ namespace PlotExpansion
                                 if (service.IsTokenCurrent(token) && StoreStation.GetDayCounter()==day && day>26)
                                     Change(token,s=>report.Progress(s,finished));
                             },
-                            phase => UpdateFriday(token,day,phase));
+                            phase => UpdateFriday(token,day,phase),
+                            ()=>service.TryCopyState(token,out var snapshot,out _)?snapshot:null,
+                            edit=>service.IsTokenCurrent(token) && StoreStation.GetDayCounter()==day && Change(token,edit));
                     manager.AddClient(client);
                     if (!queue.Contains(client)) { Error("queue rejected " + id); return; }
                 }

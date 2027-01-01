@@ -1,0 +1,80 @@
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[M3] day=33 tick=33 line=grey exposure=2
+[M2] f=2085 menu=0 created route=grey rank=0
+[M3] day=33 queued=plotlun_fri line=grey favor=40 native=0 count=2
+[M2] f=3283 menu=0 arrival day=33 favor=60 rank=1 batch=1 budget=112
+[svc] title=伦警官 node=还记得上次我来找你买咖啡因药片吗？ choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=那天夜里还真碰上了几个闹事的。 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=多亏了你的药片，我没打瞌睡，把他们逮了个正着。 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=上头对我最近的工作挺满意。 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=我现在已经是 1 级治安官了。 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=现在我能提前查阅盘查安排了。 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=要是有人准备来查你的店，我会告诉你。 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=至于剩下的，你得自己处理。 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=……你知道我要什么。先拿药吧。 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[M2] f=3956 menu=0 buy
+[M3] day=33 friday=buy
+[M2] f=4406 menu=0 bell Buy
+[M3] day=33 friday=nearness
+[M2] f=4406 menu=1 shown help=True handoff=True
+[svc] title=伦警官 node=[最近怎么样？] choices=3 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] select=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[M2] f=4648 menu=1 enter Help
+[svc] title=伦警官 node=需要帮助 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=PLAYER node=有件事想请你帮忙。 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=什么事？ choices=3 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] select=1 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=收缴物资（好感 −20，越级 100 信用点） choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[M2] f=5122 menu=1 service request=3
+[svc] title=PLAYER node=能给我弄些收缴来的东西吗？ choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=我总不能穿着这身制服，抱着一堆东西送到你店里来吧？ choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=你去垃圾场找找，看看有没有什么隐蔽的地方能放东西。 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=找到了再来跟我说。 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=什么事？ choices=3 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] select=2 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=盘查替换（好感 −10，越级 50 信用点） choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[M2] f=5737 menu=1 service request=2
+[svc] title=PLAYER node=下次盘查能由你来负责吗？ choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=盘查人员的安排，还轮不到我做主。 choices=2 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] select=3 favor=60 offer=False history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=尝试用成瘾品贿赂 choices=0 favor=60 offer=False history=0 pending=False used=False goods=0
+[M2] f=6128 menu=1 LEN-OVER-OPT-OFFER
+[svc] title=PLAYER node=要不，我再给你留点止痛药？ choices=0 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=…… choices=0 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=你这是什么意思？ choices=0 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] title=PLAYER node=没什么意思。就当是谢谢你帮忙。 choices=0 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=……先让我看看你准备了什么。 choices=2 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] select=4 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=算了 choices=0 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=这样最好。 choices=0 favor=60 offer=True history=0 pending=False used=False goods=0
+[M2] f=6811 menu=2 shown help=True handoff=True
+[svc] title=伦警官 node=[还有事吗？] choices=3 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] select=5 favor=60 offer=True history=0 pending=False used=False goods=0
+[M2] f=7053 menu=2 enter Help
+[svc] title=伦警官 node=需要帮助 choices=0 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] title=PLAYER node=有件事想请你帮忙。 choices=0 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=什么事？ choices=3 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] select=6 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=盘查替换（好感 −10，越级 50 信用点） choices=0 favor=60 offer=True history=0 pending=False used=False goods=0
+[M2] f=7527 menu=2 service request=2
+[svc] title=PLAYER node=下次盘查能由你来负责吗？ choices=0 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=……先让我看看你准备了什么。 choices=2 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] select=7 favor=60 offer=True history=0 pending=False used=False goods=0
+[M2] f=7835 menu=2 payment Short
+[svc] title=伦警官 node=确定 choices=0 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] title=伦警官 node=……这些还不够。 choices=2 favor=60 offer=True history=0 pending=False used=False goods=0
+[svc] select=8 favor=60 offer=True history=0 pending=False used=False goods=1
+[M2] f=8150 menu=2 payment Accepted
+[svc] title=伦警官 node=确定 choices=0 favor=50 offer=True history=1 pending=True used=True goods=0
+[svc] title=伦警官 node=我明白了。 choices=0 favor=50 offer=True history=1 pending=True used=True goods=0
+[M2] f=8301 menu=3 shown help=False handoff=True
+[svc] title=伦警官 node=[还有事吗？] choices=2 favor=50 offer=True history=1 pending=True used=True goods=0
+[svc] select=9 favor=50 offer=True history=1 pending=True used=True goods=0
+[M2] f=8543 menu=3 exit
+[M2] f=8874 menu=3 dismiss
+[M3] day=33 friday=cleared
+[svc] end empty=True favor=50 offer=True history=1 pending=True used= goods=0
+[M3] day=34 tick=34 line=grey exposure=6
+[M3] day=34 staged for native save

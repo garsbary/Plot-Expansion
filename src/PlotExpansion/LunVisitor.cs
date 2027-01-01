@@ -7,7 +7,7 @@ namespace PlotExpansion
 {
     // The scheduler owns dates and opportunity consumption. Only actual arrival
     // data and the purchasing policy enter this Friday visit (D-62 / D-63).
-    internal sealed class LunVisitor
+    internal sealed partial class LunVisitor
     {
         private static LunVisitor test;
         private readonly PlayerStore store;
@@ -79,10 +79,13 @@ namespace PlotExpansion
         }
 
         internal static StoreClient CreateFriday(PlayerStore store, string route,
-            Func<StoreClient,FridayReport> arrive, Action<FridayReport,string> confirm, Action<string> reportPhase)
+            Func<StoreClient,FridayReport> arrive, Action<FridayReport,string> confirm, Action<string> reportPhase,
+            Func<LunState> read,Func<Action<LunState>,bool> write)
         {
             var visitor = new LunVisitor(store, route, 0, (c, line) => c.SetBudget(1));
             visitor.reportPhase = reportPhase;
+            visitor.read=read;
+            visitor.write=write;
             var c = visitor.client;
             FridayReport report = null;
             var opening = c.mainDialogue;
@@ -92,6 +95,7 @@ namespace PlotExpansion
                 if (!visitor.Owns() || report != null) return;
                 report = arrive(c);
                 if (report == null) return;
+                visitor.arrival=report;
                 visitor.rank = report.Rank;
                 visitor.helpAvailable = report.Help;
                 visitor.Trace($"arrival day={report.Day} favor={report.Favor} rank={report.Rank} batch={report.Batch} budget={c.GetBudget()}");
@@ -187,11 +191,12 @@ namespace PlotExpansion
         private Dialogue Line(string text) => new Dialogue().SetText(client.displayName, text);
 
         // DisplayChoice reads Item2.plainText. SelectChoice advances to Item2.nextDialogue.
-        private void Choice(Dialogue parent, string icon, string label, Dialogue next, Action action, Func<bool> enabled = null)
+        private Dialogue Choice(Dialogue parent, string icon, string label, Dialogue next, Action action, Func<bool> enabled = null)
         {
             var caption = Line(label);
             caption.SetNextDialogue(next);
             parent.AddChoice(DirectoryMaster.Item(icon), label, label, caption, action, enabled);
+            return caption;
         }
 
         private bool Bell()
@@ -210,11 +215,16 @@ namespace PlotExpansion
         // This keeps "cancel" loops lazy and never replaces currentDialog in SelectChoice.
         private Dialogue Menu(int number)
         {
-            var menu = Line(number == 1 ? "[最近怎么样？]" : "[还有事吗？]");
+            var menu = Line(number == 1 ? "[最近怎么样？]" : "还有事吗？");
             return menu.SetStartAction(() => {
                 if (!Owns() || !visit.ShowMenu(number)) return;
                 if (number == 1) reportPhase?.Invoke("nearness");
                 client.clientIntent = StoreClient.ClientIntent.DIALOGUE;
+                if(arrival!=null)
+                {
+                    client.willAcceptItem=_=>false;
+                    client.onItemAddedToWeighted=_=>{};
+                }
                 NegociationUIManager.Instance?.CloseUI();
                 if (helpAvailable && visit.CanOfferHelp(rank)) AddBranch(menu, number, LunVisit.Step.Help);
                 if (!visit.HandoffUsed) AddBranch(menu, number, LunVisit.Step.Handoff);
@@ -222,7 +232,7 @@ namespace PlotExpansion
                     if (Owns() && visit.Phase == LunVisit.Step.Exit)
                         DialogUIManager.Instance.StartCoroutine(Leave());
                 });
-                Choice(menu, "cup_noodle", "没事", goodbye,
+                Choice(menu, "cup_noodle", "没事", arrival==null?goodbye:SayPlayer("没什么事。",goodbye),
                     () => { if (Owns() && visit.Leave(number)) Trace("exit"); });
                 Trace($"shown help={helpAvailable && visit.CanOfferHelp(rank)} handoff={!visit.HandoffUsed}");
             });
@@ -232,8 +242,9 @@ namespace PlotExpansion
         {
             bool help = step == LunVisit.Step.Help;
             string name = help ? "需要帮助" : "交违禁品";
+            if(help && arrival!=null) { Help(menu,number); return; }
             var child = Line("[" + name + " · 演示，无结算]");
-            Choice(menu, help ? "cat_bar" : "dream_dust", name, child, () => {
+            Choice(menu, help ? "cat_bar" : "dream_dust", name, arrival==null?child:SayPlayer("我这里有些违禁品想上交。",child), () => {
                 if (!Owns()) return;
                 if (help ? helpAvailable && visit.BeginHelp(number, rank) : visit.BeginHandoff(number)) Trace("enter " + step);
             });

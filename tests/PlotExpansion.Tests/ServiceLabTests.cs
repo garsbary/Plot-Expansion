@@ -5,6 +5,7 @@ namespace PlotExpansion.Tests
     {
         private static void TestServiceLab()
         {
+            TestDelivery();
             for(int rank=0;rank<=5;rank++)
             for(int tier=0;tier<=3;tier++)
             for(int target=2;target<=5;target++)

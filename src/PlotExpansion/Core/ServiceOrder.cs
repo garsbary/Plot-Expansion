@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+
+namespace PlotExpansion.Core
+{
+    internal static class ServiceOrder
+    {
+        internal static bool Available(LunState s,int day,int target)
+        {
+            var v=s?.Visit;
+            if(v==null || v.Kind!="fri" || v.Day!=day || day<33 || (day-26)%7!=0 ||
+               v.ServiceUsed || s.LunDead || s.DeathPending || s.Favor<LunRules.GetServiceFavorCost(target) ||
+               !LunRules.CanRequest(v.RankAtArrival,v.TierAtArrival,s.Line==LunLines.Grey,target)) return false;
+            switch(target)
+            {
+                case 2:return !s.InspectionReplaceArmed;
+                case 4:return s.EvidenceRemoveDay==0;
+                default:return !s.StashDeliveries.Exists(x=>x.Kind=="L"+target);
+            }
+        }
+
+        // Mutate only a transaction copy, after the counter has been revalidated.
+        internal static bool Stage(LunState s,int day,int target,bool stash,long paid,int seed)
+        {
+            if(!Available(s,day,target) || ((target==3 || target==5) && !stash)) return false;
+            var v=s.Visit;
+            int required=LunRules.GetOverreachContrabandValue(v.RankAtArrival,target);
+            if(paid<required || (required==0 && paid!=0) ||
+               (required>0 && (!s.OverreachOffered || v.OverturnAddiction))) return false;
+            int fee=LunRules.GetServiceFavorCost(target);
+            switch(target)
+            {
+                case 2:s.InspectionReplaceArmed=true; break;
+                case 4:s.EvidenceRemoveDay=checked(day+1); break;
+                default:s.StashDeliveries.Add(new StashDelivery{Kind="L"+target,
+                    DeliverDay=checked(day+3),PoolVersion=1,Seed=seed}); break;
+            }
+            s.Favor-=fee;
+            s.Exposure=LunRules.AddExposure(s.Exposure,LunRules.GetTotalServiceExposureGain(v.RankAtArrival,target));
+            if(required>0)
+            {
+                LunRules.TryAccrueAddiction(s,AddictionSource.Overreach);
+                s.OverreachHistory|=1<<(target-2);
+            }
+            v.ServiceUsed=true;
+            return true;
+        }
+    }
+
+    // Counter items remain intact until the durable effect has been staged successfully.
+    internal sealed class Delivery<T> where T:class
+    {
+        internal enum Result { Short, Invalid, Busy, Failed, Quarantined, Accepted }
+        private bool busy,closed;
+        internal readonly List<T> Unrestored=new List<T>();
+        internal Result Confirm(IEnumerable<T> items,int required,Func<T,long?> price,
+            Func<T,bool> remove,Func<T,bool> present,Func<T,bool> restore,Func<long,bool> commit)
+        {
+            if(closed || busy) return Result.Busy;
+            busy=true;
+            var batch=new List<(T Item,long Value)>();
+            var attempted=new List<T>();
+            long total=0;
+            try
+            {
+                if(required!=50 && required!=100) return Result.Invalid;
+                foreach(var item in items)
+                {
+                    if(item==null || batch.Exists(x=>ReferenceEquals(x.Item,item))) return Result.Invalid;
+                    long? amount=price(item);
+                    if(amount==null || amount<0) return Result.Invalid;
+                    if(amount==0) continue;
+                    total=checked(total+amount.Value);
+                    batch.Add((item,amount.Value));
+                }
+                if(total<required) return Result.Short;
+                foreach(var entry in batch)
+                {
+                    if(!present(entry.Item) || price(entry.Item)!=entry.Value) throw new InvalidOperationException();
+                    attempted.Add(entry.Item);
+                    if(!remove(entry.Item) || present(entry.Item)) throw new InvalidOperationException();
+                }
+                if(!commit(total)) throw new InvalidOperationException();
+                closed=true;
+                return Result.Accepted;
+            }
+            catch(Exception)
+            {
+                attempted.Reverse();
+                foreach(var item in attempted)
+                {
+                    try { if(present(item) || (restore(item) && present(item))) continue; }
+                    catch(Exception) { }
+                    Unrestored.Add(item);
+                }
+                if(Unrestored.Count==0) return Result.Failed;
+                closed=true;
+                return Result.Quarantined;
+            }
+            finally { busy=false; }
+        }
+        internal void Cancel() { if(!busy) closed=true; }
+    }
+}

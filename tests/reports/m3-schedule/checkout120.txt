@@ -1,0 +1,15 @@
+[M3] day=1 loaded line= favor=0 last=0 mask=0 early=0 tick=0 exposure=0
+[M3] day=1 memory spoken=False drug=False report=False introduced=False
+[M3] day=1 tick=1 line= exposure=0
+[svc] need=100 result=Short count=3 a=True b=True legal=True calls=0 cash=0
+[svc] amount=80 legal=True a=False b=False
+[svc] need=50 result=Failed count=3 a=True b=True legal=True calls=1 cash=0
+[svc] amount=80 legal=True a=False b=False
+[svc] need=50 result=Accepted count=1 a=False b=False legal=True calls=2 cash=0
+[svc] need=50 result=Busy count=1 a=False b=False legal=True calls=2 cash=0
+[M3] day=21 tick=21 line= exposure=0
+[M3] day=21 queued=plotlun_medical line= favor=0 native=0 count=3
+[M3] day=21 sale day=21 item=fanta_pill price=26 native=0->1
+[M3] day=21 trade=plotlun_medical credited=True native=1
+[M3] day=21 split=grey native=1 favor=10
+[svc] D21 safe pill cash=26 debit=26 line=grey addiction=1 mask=4

@@ -25,6 +25,11 @@ namespace PlotExpansion
             if (entry == null) return;
             batch = token;
             scenario = entry.Substring(key.Length);
+            if(scenario=="counter125" && StoreStation.GetDayCounter()==34)
+            {
+                DialogUIManager.Instance.StartCoroutine(CounterSample(token));
+                return;
+            }
             if(scenario=="execute125" && StoreStation.GetDayCounter()==34)
             {
                 DialogUIManager.Instance.StartCoroutine(ExecutionSample(token));

@@ -1,5 +1,9 @@
 # 游戏内验证记录
 
+## D-121/123 柜台实物恢复
+
+[测试记录](reports/m3-schedule/counter125.md) · [游戏日志](reports/m3-schedule/counter125.txt)。实物回滚、补价与重入定向验证，堆叠使用游戏内模拟商品。
+
 ## D-125 履约定向验证
 
 [执行报告](reports/m3-schedule/exec125.md) · [游戏日志](reports/m3-schedule/exec125.txt)。二级回白、四级处理器实机，三级五级仅离线。

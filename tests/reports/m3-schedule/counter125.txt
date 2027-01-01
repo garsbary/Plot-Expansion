@@ -1,0 +1,12 @@
+[counter125] native=pink_injector kind=General stack=False unit=50
+[counter125] native=pure_white_injector kind=General stack=False unit=30
+[counter125] native=dream_dust kind=Strong stack=False unit=18
+[counter125] native=fanta_pill kind=Strong stack=False unit=12
+[counter125] partial=Failed value=80 attempts=2 commits=0 intact=True
+[counter125] short=Short intact=True commits=0
+[counter125] accepted=Accepted stale=Busy commits=1 legalOnly=True
+[counter125] synthetic=Strong model=False read=True
+[counter125] split=2+1 source=Strong part=None
+[counter125] syntheticStack=True left=0 slots=1 unitsBefore=2
+[counter125] syntheticRollback=Failed quote=560 expected=560 original=True units=2
+[counter125] missingCompositionRead=False

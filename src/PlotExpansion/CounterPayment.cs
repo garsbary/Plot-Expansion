@@ -72,8 +72,11 @@ namespace PlotExpansion
                 return table.Expel(x) && x.parentInventory==null && !table.childItems.Contains(x);
             },Present,x=>{
                 if(x.parentInventory!=null || x.unitCount!=counts[x]) return false;
-                GraphUtils.TryAcceptAll(table,x,-1);
-                return Present(x) && x.unitCount==counts[x];
+                // TryAcceptAll can split or merge a stack, losing the original reference.
+                var slot=table.TryFindOneValidInventorySlot(x);
+                if(slot==null || slot.targetItem!=null || slot.numTransfer<counts[x] ||
+                    x.MaxNumRemove()<counts[x]) return false;
+                return slot.TryAcceptOnce(counts[x])==counts[x] && Present(x) && x.unitCount==counts[x];
             },amount=>taken.All(x=>x.parentInventory==null && !table.childItems.Contains(x) &&
                 x.unitCount==counts[x]) && !unresolved && commit(amount),
                 x=>eligible!=null ? eligible(x) : LunScheduler.ClassifyDrug(x)!=LunPurchase.Drug.None,

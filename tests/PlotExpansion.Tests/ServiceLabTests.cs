@@ -18,6 +18,26 @@ namespace PlotExpansion.Tests
             var offeredState=Promotions(0);
             offeredState.OverreachOffered=true;
             Check("offer only",(true,0),(ReloadWindow(offeredState).OverreachOffered,offeredState.OverreachHistory));
+            var silent=Promotions(0);
+            silent.Opps[0].State="open";
+            LunRules.CompleteOpportunity(silent,1,29);
+            silent.Favor=10;
+            var arrival=PromotionWindow.Open(silent,33);
+            foreach(int days in new[]{-1,0,1,2,9,10})
+            {
+                Check("silent VIP",null,arrival.Warning(true,50,days,true,false));
+                Check("silent missing seed",null,arrival.Warning(false,50,days,false,true));
+                Check("silent threshold",null,arrival.Warning(true,49,days,false,false));
+                Check("regular warning",days<1 || days>9 ? null : days==1?"TOMORROW-W":"DAYS",
+                    arrival.Warning(true,50,days,false,false));
+                Check("replacement warning",days<1 || days>9 ? null : days==1?"REPLACE-TOMORROW":"REPLACE-DAYS",
+                    arrival.Warning(true,50,days,false,true));
+            }
+            string last=null;
+            foreach(var line in arrival.Lines()) { arrival.Progress(silent,last); last=line; }
+            Check("no warning before demand",0,silent.ReportedMask);
+            arrival.Progress(silent,last);
+            Check("demand confirms",1,ReloadWindow(silent).ReportedMask);
             var interrupted=Promotions(0);
             interrupted.ThanksPending=true;
             interrupted.OverreachHistory=1;

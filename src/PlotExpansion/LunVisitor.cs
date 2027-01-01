@@ -16,6 +16,7 @@ namespace PlotExpansion
         private readonly StoreClient client;
         private readonly LunVisit visit = new LunVisit();
         private int rank;
+        private string farewell="[离场]";
         private bool helpAvailable = true;
         private Action<string> reportPhase;
         private StoreClientInstance instance;
@@ -119,14 +120,22 @@ namespace PlotExpansion
                     }
                     previous=id;
                 }
-                if (report.Warn)
+                if(report.Day==26)
                 {
-                    var m = store.storeClientManager;
-                    Append(m.inspectionSeeded && store.secData.GetTotalTraffickingCrimes() >= 50 ?
-                        "[盘查预警 剩余 " + m.dayUntilInspection + " 天]" : "[最近你的店没什么问题]");
+                    Append(report.Line == LunLines.Grey ? "[灰线开场]" : "[白线开场]");
+                    Append(report.Line == LunLines.Grey ? "[灰线购买需求]" : "[白线购买需求]");
                 }
-                if (report.Day == 26) Append(report.Line == LunLines.Grey ? "[灰线开场]" : "[白线开场]");
-                Append(report.Line == LunLines.Grey ? "[灰线购买需求]" : "[白线购买需求]");
+                else
+                {
+                    var m=store.storeClientManager;
+                    // An armed replacement alone cannot identify this inspection.
+                    string warning=report.Warning(m.inspectionSeeded,store.secData.GetTotalTraffickingCrimes(),
+                        m.dayUntilInspection,StoreReputation.IsPerkUnlocked("SEC_VIP"),false);
+                    if(warning!=null) Append(FridayPool.Warning(warning,m.dayUntilInspection));
+                    else if(first) Append(FridayPool.Pick(visitor.run,report,"HELLO"));
+                    Append(FridayPool.Pick(visitor.run,report,"BUY"));
+                    visitor.farewell=FridayPool.Pick(visitor.run,report,"LEAVE");
+                }
                 tail.SetEndAction(() =>
                 {
                     if (!visitor.Owns() || !visitor.visit.Open()) return;
@@ -209,7 +218,7 @@ namespace PlotExpansion
                 NegociationUIManager.Instance?.CloseUI();
                 if (helpAvailable && visit.CanOfferHelp(rank)) AddBranch(menu, number, LunVisit.Step.Help);
                 if (!visit.HandoffUsed) AddBranch(menu, number, LunVisit.Step.Handoff);
-                var goodbye = Line("[离场]").SetEndAction(() => {
+                var goodbye = Line(farewell).SetEndAction(() => {
                     if (Owns() && visit.Phase == LunVisit.Step.Exit)
                         DialogUIManager.Instance.StartCoroutine(Leave());
                 });

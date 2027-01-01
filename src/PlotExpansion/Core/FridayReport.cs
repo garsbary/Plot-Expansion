@@ -80,6 +80,15 @@ namespace PlotExpansion.Core
             id.StartsWith("[LEN-FRI-RANK5-INFO",StringComparison.Ordinal) ?
             (Line==LunLines.Grey?"另外，":"对了，"):"";
 
+        internal string Warning(bool seeded,int crimes,int days,bool vip,bool replacementConfirmed)
+        {
+            if(!Warn || !seeded || vip || crimes<50 || days<1 || days>9) return null;
+            if(replacementConfirmed) return days==1?"REPLACE-TOMORROW":"REPLACE-DAYS";
+            bool grey=Line==LunLines.Grey;
+            if(days==1) return grey?"TOMORROW-G":"TOMORROW-W";
+            return grey?"DAYS-G":"DAYS";
+        }
+
         internal void Freeze(LunState s)
         {
             s.Visit = new VisitSnapshot { Kind="fri", Day=Day, RankAtArrival=Rank,

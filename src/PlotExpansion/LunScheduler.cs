@@ -129,6 +129,8 @@ namespace PlotExpansion
                     LunRules.ApplyDailyExposureTick(state,day);
                     Trace($"tick={state.LastExposureTickDay} line={state.Line} exposure={state.Exposure}");
                 }
+                if (LunSchedule.BatteryBoundary(state,day,closing) &&
+                    !Change(token,s=>LunSchedule.BatteryBoundary(s,day,closing))) return;
                 if (LunSchedule.MissNight(state,day,closing) &&
                     !Change(token,s=>LunSchedule.MissNight(s,day,closing))) return;
                 if (PromotionWindow.Boundary(state,day,closing) &&
@@ -182,12 +184,13 @@ namespace PlotExpansion
                 if (id == null) { Trace("no visit"); return; }
                 var client = queue.Find(c => c?.identifier == id);
                 bool shortVisit = id==LunSchedule.Emergency || id==LunSchedule.Patrol;
-                bool custom = shortVisit || id == LunSchedule.Medical || id == LunSchedule.Friday || id == LunSchedule.Night;
+                bool errand=id==LunSchedule.Night || id==LunSchedule.Battery;
+                bool custom = shortVisit || id == LunSchedule.Medical || id == LunSchedule.Friday || errand;
                 if (custom)
                 {
                     if (client != null) return;
                     client = shortVisit ? Brief(store,token,state,day,id) :
-                        id == LunSchedule.Night ? Night(store,token,state) : id == LunSchedule.Medical ? Medical() :
+                        errand ? Errand(store,token,state,day) : id == LunSchedule.Medical ? Medical() :
                         LunVisitor.CreateFriday(store, state.Line, c => Arrive(c,token,day),
                             (report,finished) => {
                                 if (service.IsTokenCurrent(token) && StoreStation.GetDayCounter()==day && day>26)
@@ -205,7 +208,7 @@ namespace PlotExpansion
                 }
                 scheduled = client;
                 Protect(client,token,day);
-                if (shortVisit || id == LunSchedule.Night) { Trace("queued=" + id); return; }
+                if (shortVisit || errand) { Trace("queued=" + id); return; }
                 if (id != LunSchedule.Friday)
                     BindOffers(client,token,new LunPurchase(day,state.Line,state.Rank,LunRules.GetAddictionTier(LunLines.Grey,level)));
                 if (id != LunSchedule.Friday) BindTrade(client,store,day,token);

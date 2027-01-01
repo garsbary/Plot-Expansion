@@ -81,6 +81,20 @@ namespace PlotExpansion.Tests
                 Check("M3 旧剧情过滤 " + id, id == "officerLunInspection" || id == "officerLunSurplus", LunSchedule.Suppress(24,id));
             foreach (string invalid in new[]{"8","-1","true","1.5","\"1\""})
                 Check("M3 严格校验 " + invalid, false, LunStateCodec.TryDeserialize("{\"earlyTradeMask\":" + invalid + "}",out _,out _));
+            var cured=Promotions(0,false,"grey");
+            LunSchedule.BatteryBoundary(cured,36,false);
+            cured=ReloadWindow(cured);
+            cured.Line="white";
+            cured.ThanksPending=true;
+            LunSchedule.BatteryBoundary(cured,41,false);
+            Check("D40 cured keeps D41",LunSchedule.Battery,LunSchedule.Due(cured,41));
+            LunSchedule.Queued(cured,41);
+            Check("defer thanks",true,cured.ThanksPending);
+            Check("battery sale",true,LunRules.CompleteOpportunity(cured,2,41));
+            Check("battery duplicate",false,LunRules.CompleteOpportunity(cured,2,41));
+            Check("battery capacity",true,LunSchedule.BatteryTarget(true,true,250));
+            Check("remaining only",false,LunSchedule.BatteryTarget(true,true,1000));
+            Check("wrong type",false,LunSchedule.BatteryTarget(false,true,250));
             for (int mask = 0; mask < 8; mask++)
             foreach (int level in new[]{0,1,13})
             {
@@ -89,7 +103,8 @@ namespace PlotExpansion.Tests
                 int favor = 0;
                 for (int d = 1; d <= 48; d++)
                 {
-                    string id = d == 12 ? "officerLunShot" : d == 16 ? "officerLunBackOnDuty" :
+                    LunSchedule.BatteryBoundary(s,d,false);
+                    string id = d==(level==0?36:41) ? LunSchedule.Battery : d == 12 ? "officerLunShot" : d == 16 ? "officerLunBackOnDuty" :
                         d == 21 ? "plotlun_medical" : d == 29 ? "plotlun_night" : d == 26 || d == 33 || d == 40 || d == 47 ? "plotlun_fri" : null;
                     Check(key + d + " 日程", id, LunSchedule.Due(s,d));
                     if (id != null)

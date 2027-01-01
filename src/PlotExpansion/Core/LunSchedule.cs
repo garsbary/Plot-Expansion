@@ -24,12 +24,30 @@ namespace PlotExpansion.Core
         internal const int ThirdDay = 21;
         internal const string Medical = "plotlun_medical";
         internal const string Friday = "plotlun_fri";
+        internal const string Battery = "plotlun_battery";
         internal const string Night = "plotlun_night";
         internal const string Emergency = "plotlun_emergency";
         internal const string Patrol = "plotlun_patrol";
 
         internal static bool RetirementDue(int day,int anchor) =>
             day>=62 && anchor>=0 && day-anchor>=31;
+
+        internal static bool BatteryTarget(bool cell,bool source,int capacity) => cell && source && capacity==250;
+
+        internal static bool BatteryBoundary(LunState state,int day,bool closing)
+        {
+            if(state.Phase!=LunPhases.Post || day<36) return false;
+            var o=state.Opps[1];
+            if(o.State!=OpportunityStates.Locked && o.State!=OpportunityStates.Open) return false;
+            // Open without a D36 visit reserves D41 even if D40 treatment succeeds.
+            if(day==36 && state.Line==LunLines.Grey && o.State==OpportunityStates.Locked)
+            { o.State=OpportunityStates.Open; return true; }
+            if(day>41 || (day==41 && closing) ||
+                ((day>36 || (day==36 && closing)) && (state.LastVisitDay==36 ||
+                    (o.State==OpportunityStates.Locked && state.Line==LunLines.White))))
+            { o.State=OpportunityStates.Missed; return true; }
+            return false;
+        }
 
         internal static bool MissNight(LunState state, int day, bool closing)
         {
@@ -59,6 +77,11 @@ namespace PlotExpansion.Core
                 if (day <= state.LastEarlyDay || (state.EarlyTradeMask & Bit(day)) != 0) return null;
                 return day == 12 ? Shot : day == 16 ? Duty : day == ThirdDay ? Medical : null;
             }
+            if(state.Phase==LunPhases.Post &&
+               ((day==36 && state.Line==LunLines.White && state.Opps[1].State==OpportunityStates.Locked) ||
+                (day==41 && (state.Opps[1].State==OpportunityStates.Open ||
+                    (state.Line==LunLines.Grey && state.Opps[1].State==OpportunityStates.Locked)))))
+                return Battery;
             if (day == 29 && state.Phase == LunPhases.Post &&
                 (state.Line == LunLines.White || state.Line == LunLines.Grey) &&
                 state.Opps[0].State == OpportunityStates.Locked)
@@ -78,6 +101,12 @@ namespace PlotExpansion.Core
             if(id==Emergency || id==Patrol)
             {
                 state.LastVisitDay=day;
+                return;
+            }
+            if(id==Battery)
+            {
+                state.LastVisitDay=day;
+                state.Opps[1].State=OpportunityStates.Open;
                 return;
             }
             if (id == Night)

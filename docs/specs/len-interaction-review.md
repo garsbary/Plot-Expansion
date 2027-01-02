@@ -16,7 +16,7 @@
 
 **迁移建议**　新档复用 done 及已播集合，差集生成待播（逻辑上也可用未播集合）。旧档若历史不足，单个 pendingReport 只能证明该有效项待报；禁止将全部 done 重播，也不能把 pending 之外的全部默认为已播。仅对有可靠旧记录的项自动迁移。来源不明时保留原始状态、记录歧义并阻止破坏性回写，先检查是否存在真实可达旧档。缺失历史不能凭星期或自然周恢复。上次已报等级可从已确认批次推导，若中途可保存须分离模块进度与等级确认。不得在清空批次时丢掉同帧新完成项。
 
-**增量验收**　按完成日而非开场先后，枚举未达成、待兑现、已付未播、已播。核查两种排序、D61 短访、连续积压、单升双升、5 级、O-17 及旧档中断。
+**增量验收**　按完成日而非开场先后，枚举未达成、待兑现、已付未播、已播。核查两种排序、D61 短访、连续积压、单升双升、5 级、回白不排评查 及旧档中断。
 
 ### S-05 退休烧烤派对（静态复核，未改触发值）
 
@@ -88,7 +88,7 @@ CreateLunCriminel 设置 lunCriminel，SetWanted 在海报 ID 为空时取 ident
 
 ## 盘查隔离与声望
 
-CreateOfficerLunInspection 只扫直接麻醉品。普通 HandleInspectionClient → CreateInspectionClient → SecurityDialogInspectionLastLine → ContrabandHelper.StartInspection 会另建访客、筛选、处罚、写统计并自动离场。仅复用有作用域的扫描和结果能力。比较 inspectionSeeded、dayUntilInspection、ResetInspection、替换资格、内部清查与例行评查前后值。单列 lastInspectionLossDay/Value、罚单、低危保留、罚款回调、宽免、逮捕及强制离场，不能全局禁用原版。
+CreateOfficerLunInspection 只扫直接麻醉品。普通 HandleInspectionClient → CreateInspectionClient → SecurityDialogInspectionLastLine → ContrabandHelper.StartInspection 会另建访客、筛选、处罚、写统计并自动离场。仅复用有作用域的扫描和结果能力。比较 inspectionSeeded、dayUntilInspection、ResetInspection、替换资格、内部清查前后值。单列 lastInspectionLossDay/Value、罚单、低危保留、罚款回调、宽免、逮捕及强制离场，不能全局禁用原版。
 
 S-08-A 的普通查获基础扣分为 min(25, Σ(1+L+S))，按最终实例去重。违禁等级 L 为 0–4，赃物基础价值 ≤17、18–49、50–84、85–139、≥140 对应 S 为 0–4，缺标签对应项为 0。双标签只加一次基础分。UL_PETITION 负数先翻倍，再走实际损失倍率（舒适 0.5、普通 1、困难 1.25、挑战 2，自定义读配置），限幅 −200…200。只调用一次，日志分列基础与净值。
 

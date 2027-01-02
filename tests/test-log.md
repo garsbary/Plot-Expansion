@@ -1,5 +1,12 @@
 # 游戏内验证记录
 
+## D-126–131 总控离线复核
+
+[九条路径、假设及实施单](../docs/specs/len-audit-cycle.md) 对照编码 950c86f，运行 node tests/len-exposure-model.cjs。典型白线平均 28–29.4 天，活跃灰线 20.2–21 天。覆盖阈值、服务次数表、白线余值、回白、重复日、回拨、跳日、冻结和恢复的独立模型。无新游戏实测。旧 M1 半点步长、仅灰线增长、白线评查及旧 D40 推算不作为新版验收。
+
+[编码报告](https://github.com/garsbary/Plot-Expansion/blob/950c86f/tests/reports/m3-schedule/exec125.md) 有二级替换和四级消证的定向证据，非完整自然排期。三级和五级真实投递仍待接入。O-27 实验中的致死回滚及越级弱效抱怨不再适用。D-128 负向测试保留既往状态读入，验证无预约、无评查关闸、无问答、无奖励及无后续反馈。
+
+
 ## 0ea7aa6 与 ea43d0e 增量复核
 
 [编码分支报告](https://github.com/garsbary/Plot-Expansion/blob/0ea7aa659fea490afb78397f1d3f921690c90a9d/tests/reports/m3-schedule/services120.md) 记录 D33 请求、取消、重试受理、D34 原生跨进程读回、D41 余电 42 的 250 容量电池实售、两单件移除后登记失败恢复。取消修正和 D34 存档来自不同批次。D12/16 与 D21 芬太片实售也非同一连续流程。总控本轮为源码与报告复核，未重跑游戏。

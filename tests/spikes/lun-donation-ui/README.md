@@ -27,5 +27,8 @@ dotnet build -c Release `
 ## 边界
 
 - `DonationSheetSession` 的 `requiredValue` 必须由调用方从正式规则获取（如 `LunRules.GetOverreachContrabandValue`），原型不内置正式数值公式。
+- 展示口径与结算口径分离：`DonationSnapshot.DisplayTotalValue` 仅用于公开总价值（主动上缴 = 交公 + 灰线私留合并）；`PublicValue/RetainedValue` 保持后台语义，不得据此生成公开文案。
+- 点击入口与提交资格分离：`CanClickConfirm` 控制按钮可点击（越级不足仍可点击，产生 `LEN-OVER-SHORT` 反馈且不调用提交端口）；`CanSubmit` 才代表满足真实交易条件。
+- 右上角 `×` 只隐藏（`Hide`），真正取消（`Cancel`）走柜台旁独立人物对话选项；`Invalidate`/`ForceClose` 用于访客离场或强制关闭。
 - 真实物品读取、`CounterPayment` 事务接入、Unity 面板渲染都是适配层职责；`NativeDonationTabletView` 仅为编译通过的候选实现草案，未经实机运行。
-- 详细结论、待裁决问题与编码 A 实机核验清单见 `tests/reports/lun-donation-ui/native-donation-ui-investigation.md` 与 `prototype-report.md`。
+- 详细结论、裁决关闭状态、安全检查与编码 A 实机核验清单见 `tests/reports/lun-donation-ui/native-donation-ui-investigation.md` 与 `prototype-report.md`。

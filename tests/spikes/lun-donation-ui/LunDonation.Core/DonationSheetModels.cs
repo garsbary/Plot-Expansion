@@ -1,12 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace PlotExpansion.Spike.DonationUi
 {
     /// <summary>
-    /// 两种目标模式：主动上缴（免费交公，3级/5级留待后续）与越级交付（成瘾品足额全收）。
-    /// 仅原型：不复制正式规则公式，requiredValue 由调用方按正式规则传入。
+    /// 两种目标模式：主动上缴（免费交公）与越级交付（成瘾品足额全收）。
+    /// 仅原型：不复制正式规则公式，requiredValue 由调用方按正式规则传入（如 LunRules.GetOverreachContrabandValue）。
     /// </summary>
     public enum DonationSheetMode
     {
@@ -14,12 +13,16 @@ namespace PlotExpansion.Spike.DonationUi
         OverpayDelivery
     }
 
+    /// <summary>
+    /// 行的后台口径（结算/审计）。公开 UI 只能通过 <see cref="DonationRow.Collected"/>/<see cref="DonationRow.Rejected"/>
+    /// 判断灰显与是否收取，禁止把 Retained（灰线私留）当成"不接受"或单独公开。
+    /// </summary>
     public enum DonationRowStatus
     {
-        Eligible,   // 计入本次公共价值/门槛
-        Retained,   // 灰线私留：本次一并收走但不计公共价值/③
-        Ineligible, // 留在柜台（非成瘾品、合法品等）
-        Unreadable  // 估值或分类不可读：拒绝确认，保护实物
+        Eligible,   // 交公价值（Handoff 计入③）/ 越级门槛（Overpay 计入门槛）
+        Retained,   // 灰线私留（D-75/D-123）：一并收走，计入公开总价值但不计入 PublicValue / ③
+        Ineligible, // 留在柜台（合法品、非成瘾品等），公开界面灰显并标"不接受"
+        Unreadable  // 估值/分类/实例异常：拒绝确认，保护实物
     }
 
     public enum DonationSheetState
@@ -40,81 +43,143 @@ namespace PlotExpansion.Spike.DonationUi
         Busy,
         Failed,
         Quarantined,
-        /// <summary>由会话层拒绝：陈旧 epoch、已关闭、未就绪、重复提交等，未调用提交端口。</summary>
+        /// <summary>由会话层拒绝：陈旧令牌、已隐藏、未刷新、重复点击、外来会话等，未调用提交端口。</summary>
         Rejected
     }
 
-    // 候选文案：全部可注入，不写入剧情表，不代表最终对白（等待创作者/剧情窗口裁决）。
+    /// <summary>点击确认后的反馈类别（用于接入方选择对白/提示；不修改正式剧情文件）。</summary>
+    public enum DonationFeedbackKind
+    {
+        None,
+        Succeeded,
+        Short,
+        EmptyCounter,
+        NoQualifyingItem,
+        Unreadable,
+        Busy,
+        NotReady,
+        Invalid,
+        Failed,
+        Quarantined,
+        StaleCallback,
+        NotOpen
+    }
+
+    public struct DonationFeedback
+    {
+        public DonationFeedbackKind Kind;
+        /// <summary>正式对白 ID；仅金额不足为 "LEN-OVER-SHORT"，其余为空（不编造正式台词）。</summary>
+        public string DialogueId;
+        /// <summary>展示/对白文本（可配置；正式对白由剧情窗口定稿）。</summary>
+        public string Text;
+        public bool IsSuccess;
+    }
+
+    public interface IDonationFeedbackSink
+    {
+        void OnFeedback(DonationFeedback feedback);
+    }
+
+    /// <summary>堆叠价值计算的统一入口：避免单价 × 数量口径分叉（原型不复制正式规则，只提供安全的乘法）。</summary>
+    public static class DonationItemMath
+    {
+        public static bool TryStackTotal(long unitValue, int unitCount, out long total)
+        {
+            total = 0;
+            if (unitValue < 0 || unitCount <= 0) return false;
+            if (unitCount > 1 && unitValue > long.MaxValue / unitCount) return false;
+            total = unitValue * unitCount;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// 可配置界面文本。默认值来自创作者 2027-01-03 已确认的界面展示方案（第八节），
+    /// 仍保持可替换，方便剧情窗口润色；不足反馈引用剧情分支既有对白 LEN-OVER-SHORT。
+    /// 这里不写入剧情表，也不新增任何正式对白。
+    /// </summary>
     public sealed class DonationSheetTexts
     {
+        public string CharacterName = "";
         public string Title = "";
         public string CategoryLabel = "";
         public string[] CategoryTags = new string[0];
-        public string PublicTotalLabel = "";
-        public string RetainedLabel = "";
+        /// <summary>Handoff："上缴总价值"；Overpay："当前交付价值"。</summary>
+        public string TotalLabel = "";
         public string RequiredLabel = "";
-        public string ShortfallLabel = "";
+        /// <summary>格式串，{0} 为差额数字，例如 "尚缺 {0}¢"。</summary>
+        public string ShortfallFormat = "尚缺 {0}¢";
+        /// <summary>超额时提示。</summary>
+        public string OverpayNoChangeNote = "超额不返还";
         public string ConfirmLabel = "";
-        public string ConfirmBusyLabel = "";
-        public string InsufficientNote = "";
-        public string NonQualifyingNote = "";
-        public string EmptyNote = "";
-        public string UnreadableNote = "";
+        public string ConfirmBusyLabel = "处理中……";
+        /// <summary>柜台旁独立人物对话选项文案（不在面板内）。</summary>
         public string CancelLabel = "";
+        /// <summary>不符合条件商品的灰显标记。</summary>
+        public string RejectedRowNote = "不接受";
+        public string EmptyNote = "";
+        public string NoQualifyingNote = "";
+        public string UnreadableNote = "";
         public string HiddenNote = "";
-        public bool ShowRetainedRows = true;
-        public bool ShowIneligibleRows = true;
-        public bool ShowRetainedValue = false;
+        /// <summary>剧情分支既有不足对白 ID，仅金额不足时使用。</summary>
+        public string ShortDialogueId = "LEN-OVER-SHORT";
+        public string ShortDialogueText = "……这些还不够。";
+        public string CurrencySuffix = "¢";
+
+        public string FormatShortfall(long shortfall) => string.Format(ShortfallFormat, shortfall);
+        public string FormatValue(long value) => value + CurrencySuffix;
 
         public static DonationSheetTexts DefaultFor(DonationSheetMode mode)
         {
             return mode == DonationSheetMode.Handoff
                 ? new DonationSheetTexts
                 {
-                    Title = "[候选] 主动上缴",
-                    CategoryLabel = "上交范围",
+                    CharacterName = "伦警官",
+                    Title = "上缴物品",
+                    CategoryLabel = "接受类别",
                     CategoryTags = new[] { "违禁品", "赃物" },
-                    PublicTotalLabel = "交公合计",
-                    RetainedLabel = "私留（不计贡献）",
-                    RequiredLabel = "需要",
-                    ShortfallLabel = "差额",
+                    TotalLabel = "上缴总价值",
+                    RequiredLabel = "",
                     ConfirmLabel = "确认上缴",
                     ConfirmBusyLabel = "处理中……",
-                    InsufficientNote = "空台或没有可上缴的物品",
-                    NonQualifyingNote = "合法商品，留在柜台",
+                    CancelLabel = "取消上缴",
+                    RejectedRowNote = "不接受",
                     EmptyNote = "柜台上没有可上缴的物品",
+                    NoQualifyingNote = "柜台上没有可上缴的物品",
                     UnreadableNote = "物品无法核验，暂不能上缴",
-                    CancelLabel = "取消",
-                    HiddenNote = "面板已收起",
-                    ShowRetainedRows = true,
-                    ShowIneligibleRows = true,
-                    ShowRetainedValue = false
+                    HiddenNote = "面板已收起，可在柜台旁继续操作",
+                    ShowNoChangeNote = false
                 }
                 : new DonationSheetTexts
                 {
-                    Title = "[候选] 越级交付",
-                    CategoryLabel = "收取范围",
-                    CategoryTags = new[] { "真实成瘾品" },
-                    PublicTotalLabel = "当前价值",
-                    RetainedLabel = "",
+                    CharacterName = "伦警官",
+                    Title = "交付物品",
+                    CategoryLabel = "接受类别",
+                    CategoryTags = new[] { "成瘾品" },
+                    TotalLabel = "当前交付价值",
                     RequiredLabel = "要求价值",
-                    ShortfallLabel = "差额",
-                    ConfirmLabel = "交付",
+                    ConfirmLabel = "确认交付",
                     ConfirmBusyLabel = "处理中……",
-                    InsufficientNote = "价值不足，可继续补充",
-                    NonQualifyingNote = "非成瘾品，留在柜台",
+                    CancelLabel = "取消交付",
+                    RejectedRowNote = "不接受",
                     EmptyNote = "柜台上没有可计价的成瘾品",
+                    NoQualifyingNote = "柜台上没有可计价的成瘾品",
                     UnreadableNote = "物品无法核验，暂不能交付",
-                    CancelLabel = "取消",
-                    HiddenNote = "面板已收起",
-                    ShowRetainedRows = false,
-                    ShowIneligibleRows = true,
-                    ShowRetainedValue = false
+                    HiddenNote = "面板已收起，可在柜台旁继续操作",
+                    ShortDialogueId = "LEN-OVER-SHORT",
+                    ShortDialogueText = "……这些还不够。"
                 };
         }
+
+        /// <summary>仅主动上缴使用（默认不适用）。保留字段避免接入方误用未初始化属性。</summary>
+        public bool ShowNoChangeNote = true;
     }
 
-    /// <summary>由 Unity 适配层从背柜台 GameItem 计算后传入的不可变输入。</summary>
+    /// <summary>
+    /// 由 Unity 适配层从背柜台 GameItem 计算后传入的不可变输入。
+    /// Value 必须是该堆叠的**最终总价值**（与正式 CounterPayment 口径一致：逐件/逐堆栈结算后乘以真实 unitCount，
+    /// 不得盲目沿用原版 GetDonationCreditValue 或未乘数量的 GetNegociatedValue）。
+    /// </summary>
     public sealed class DonationCounterItem
     {
         public int InstanceId;
@@ -122,9 +187,9 @@ namespace PlotExpansion.Spike.DonationUi
         public string DisplayName = "";
         public int UnitCount = 1;
         public long Value;
-        /// <summary>Handoff: 具备交公资格（违禁/赃物）；Overpay: 真实成瘾品且已计价。</summary>
+        /// <summary>Handoff: 具备交公资格（违禁/赃物）或灰线私留；Overpay: 真实成瘾品且已计价。</summary>
         public bool Qualifies;
-        /// <summary>仅 Handoff 灰线：真实成瘾且违禁，按 D-123 私留。</summary>
+        /// <summary>仅 Handoff 灰线：真实成瘾且违禁，按 D-123 私留。属于"会被收走"，不得显示为不接受。</summary>
         public bool Retained;
         /// <summary>估值/分类读取失败时为 false。</summary>
         public bool ValueReadable = true;
@@ -149,10 +214,17 @@ namespace PlotExpansion.Spike.DonationUi
         public int UnitCount { get; }
         public long Value { get; }
         public DonationRowStatus Status { get; }
+        /// <summary>公开提示（"不接受"等）。Retained 行的 Note 恒为空，不泄露私留。</summary>
         public string Note { get; }
-        public bool Qualifies => Status == DonationRowStatus.Eligible;
-        public bool Retained => Status == DonationRowStatus.Retained;
+
+        /// <summary>会被本次收取并计入公开总价值（Eligible 或 Retained）。</summary>
+        public bool Collected => Status == DonationRowStatus.Eligible || Status == DonationRowStatus.Retained;
+        /// <summary>公开界面应灰显（Ineligible/Unreadable），不收取。</summary>
+        public bool Rejected => Status == DonationRowStatus.Ineligible || Status == DonationRowStatus.Unreadable;
         public bool Unreadable => Status == DonationRowStatus.Unreadable;
+        /// <summary>后台语义，仅用于结算/审计；不得用于公开 UI 文案。</summary>
+        public bool EligibleForPublicValue => Status == DonationRowStatus.Eligible;
+        public bool RetainedInternal => Status == DonationRowStatus.Retained;
     }
 
     public sealed class DonationSnapshot
@@ -176,18 +248,39 @@ namespace PlotExpansion.Spike.DonationUi
         public DonationSheetMode Mode { get; }
         public long RequiredValue { get; }
         public IReadOnlyList<DonationRow> Rows { get; }
+
+        /// <summary>后台交公/门槛口径：Handoff 仅交公部分（③ 的输入），Overpay 仅真实成瘾品合计。</summary>
         public long PublicValue { get; }
+        /// <summary>后台私留口径（D-75/D-123）。禁止直接展示，也不得与 PublicValue 混用。</summary>
         public long RetainedValue { get; }
+
+        /// <summary>
+        /// 公开面板显示的合计：Handoff = 本次实际收取的全部物品总价值（交公 + 灰线私留）；
+        /// Overpay = 当前交付价值（仅真实成瘾品）。仅用于显示，不参与结算。
+        /// </summary>
+        public long DisplayTotalValue => Mode == DonationSheetMode.Handoff
+            ? checked(PublicValue + RetainedValue)
+            : PublicValue;
+
+        public bool HasRetained => RetainedCount > 0;
         public int EligibleCount { get; }
         public int RetainedCount { get; }
         public int IneligibleCount { get; }
         public int UnreadableCount { get; }
-        public long Shortfall => RequiredValue > PublicValue ? RequiredValue - PublicValue : 0;
+        public long Shortfall => Mode != DonationSheetMode.OverpayDelivery || RequiredValue <= PublicValue
+            ? 0
+            : RequiredValue - PublicValue;
+        /// <summary>Overpay 实际超额（用于"超额不返还"提示）；Handoff 恒为 0。</summary>
+        public long Overage => Mode == DonationSheetMode.OverpayDelivery && PublicValue > RequiredValue
+            ? PublicValue - RequiredValue
+            : 0;
         public bool HasUnreadable => UnreadableCount > 0;
         public bool IsEmpty => Rows.Count == 0;
         public string Signature { get; }
 
+        /// <summary>是否满足门槛：Handoff 无门槛；Overpay 要求 PublicValue ≥ RequiredValue。</summary>
         public bool MeetsThreshold => Mode == DonationSheetMode.Handoff || PublicValue >= RequiredValue;
+        /// <summary>是否存在本次会收取的物品（交公或灰线私留均可）。</summary>
         public bool HasAcceptableItems => EligibleCount + RetainedCount > 0;
 
         internal static DonationSnapshot Empty(DonationSheetMode mode, long requiredValue)
@@ -201,8 +294,13 @@ namespace PlotExpansion.Spike.DonationUi
         public string SessionId;
         public DonationSheetMode Mode;
         public long RequiredValue;
+        /// <summary>后台交公/门槛合计（正式规则输入）。</summary>
         public long PublicValue;
+        /// <summary>后台私留合计（正式规则输入；不得据此生成公开文案）。</summary>
         public long RetainedValue;
+        /// <summary>提交时的快照签名，供正式交易逻辑复核"柜台实例集合未变化"。</summary>
+        public string SnapshotSignature;
+        public long SnapshotEpoch;
         public IReadOnlyList<DonationRow> Rows;
     }
 
@@ -212,16 +310,21 @@ namespace PlotExpansion.Spike.DonationUi
         DonationCommitOutcome Commit(DonationCommitRequest request);
     }
 
-    /// <summary>越级交付 D-122 的"每次实际摆上只评价一次"回调；刷新不会重复触发。</summary>
+    /// <summary>越级交付 D-122 的"每次实际摆上只评价一次"回调；刷新/隐藏/重开不重播。按访客去重由接入方跨会话负责。</summary>
     public interface IDonationRemarkSink
     {
-        void Remark(DonationRow row);
+        void Remark(string visitorKey, DonationRow row);
     }
 
     public struct DonationConfirmResult
     {
+        /// <summary>true 仅当真正调用了提交端口。不足、空台、不可读、陈旧令牌等一律为 false。</summary>
         public bool Submitted;
         public DonationCommitOutcome Outcome;
+        public DonationFeedbackKind Feedback;
+        /// <summary>仅金额不足时为 LEN-OVER-SHORT，其余为空。</summary>
+        public string DialogueId;
+        public string FeedbackText;
         public string Reason;
     }
 }

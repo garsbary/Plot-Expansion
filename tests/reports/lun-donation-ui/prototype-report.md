@@ -1,113 +1,169 @@
 # 独立原型与离线测试报告（编码 B）
 
 > 分支 `spike/lun-donation-ui`。上游调查见 `native-donation-ui-investigation.md`。**离线原型/离线测试结果不等于原版实机通过**；Unity 渲染与实机交互全部未运行、未验证。
+> 本版按创作者 2027-01-03 正式 UI 裁决（任务单第七、八、九、十节）修订，替代上一轮原型与报告中与之冲突的内容。
 
 ## 一、本轮产出
 
 | 文件 | 作用 |
 |---|---|
-| `tests/spikes/lun-donation-ui/LunDonation.Core/DonationSheetModels.cs` | 模式、行状态、快照、提交请求/结果、可注入候选文案、评价回调接口 |
-| `tests/spikes/lun-donation-ui/LunDonation.Core/DonationSheetSession.cs` | 刷新（签名比较）、合计/门槛、确认/取消/隐藏/失效状态机、双令牌防迟到回调 |
-| `tests/spikes/lun-donation-ui/LunDonation.Tests/Program.cs` + `.csproj` | 离线自动化测试（net10.0，无第三方包） |
-| `tests/spikes/lun-donation-ui/LunDonation.UnityAdapter/NativeDonationTabletView.cs` + `.csproj` | 复用原版 `NegotiationTabletFrame` prefab 与 `TabletUI` 的 Unity 适配**编译校验**原型 |
+| `tests/spikes/lun-donation-ui/LunDonation.Core/DonationSheetModels.cs` | 模式、行状态、快照（展示合计与后台口径分离）、提交请求/结果、反馈事件、已确认默认文案（可注入）、评价回调接口、堆叠价值安全乘法 |
+| `tests/spikes/lun-donation-ui/LunDonation.Core/DonationSheetSession.cs` | 刷新（签名比较 + 内容变化推进 epoch）、合计/门槛、**点击可交互与真实提交资格分离**、不足反馈（`LEN-OVER-SHORT`）、确认/取消/隐藏/失效状态机（提交中拒绝并延后意图）、双令牌防迟到回调 |
+| `tests/spikes/lun-donation-ui/LunDonation.Tests/Program.cs` + `.csproj` | 离线自动化测试（net10.0，无第三方包，43 项 / 302 断言） |
+| `tests/spikes/lun-donation-ui/LunDonation.UnityAdapter/NativeDonationTabletView.cs` + `.csproj` | 复用原版 `NegotiationTabletFrame` prefab 与 `TabletUI` 的 Unity 适配**编译校验**原型（含会话拒绝时不隐藏/不销毁、隔离不表现成功、反馈事件） |
 | `tests/spikes/lun-donation-ui/README.md` | 运行方式与边界 |
 
 未修改 `src/PlotExpansion/`、共享测试工程、总控文档、剧情文档；未新增正式存档字段；未部署任何 DLL。
 
-## 二、原型设计要点
+## 二、按裁决修订的内容（相对上一轮）
 
-1. **两种模式独立数据模型**
-   - `Handoff`（主动上缴）：`requiredValue` 必须为 0。`Eligible` 计入公共合计（③ 口径按现有 `StageHandoff` 只取交公值）；`Retained`（灰线真实成瘾且违禁，D-123 私留）一并收走但**不计公共合计**，单列 `RetainedValue`，默认不展示；`Ineligible`（合法品等）仅在柜台、不收取；任一 `Unreadable` 直接封锁确认。
-   - `OverpayDelivery`（越级交付）：`requiredValue` 必须为正（由调用方按 `50 × 越级级数` 传入）。仅 `Eligible`（真实成瘾且可计价）计入 `PublicValue`；`Ineligible`（非成瘾品等）留台；`Shortfall = max(0, required - public)`；`CanConfirm` 要求足额、至少一件可收、无不可读、已刷新、非忙碌。
-2. **商品行与显示策略**：行记录 `InstanceId / Identifier / DisplayName / UnitCount / Value / Status / Note`；`VisibleRows()` 可按 `DonationSheetTexts.ShowIneligibleRows/ShowRetainedRows` 过滤显示，但底层模型保留全部行供事务校验与审计。
-3. **金额**：纯汇总输入快照的 `Value`（适配层按正式估值口径给值）；原型不乘、不除 `unitCount`；`unitCount` 仅用于行展示与签名（堆叠数量变化会触发刷新）。
-4. **刷新幂等**：`Refresh(items)` 只在 `Open` 状态生效，按 `InstanceId/UnitCount/Value/Status` 签名比较返回是否变化；不调用提交端口、不改 epoch；`Show()` 后必须重新 `Refresh` 才可确认（`stale` 标记）。
-5. **评价去重**：可注入 `IDonationRemarkSink`；同一会话同一 `InstanceId` 只回调一次；刷新、取消重开不重播；重新摆上产生新 `InstanceId` 才会再次回调。当前 `Submit`/`Payment` 的 `ObservePayment` 可改为把去重交给会话（或继续用其自身 `HashSet` 后置空本回调）。
-6. **单飞与幂等确认**：`Confirm(sessionId, epoch)` 校验会话 id + epoch（隐藏、显示、取消、确认成功/隔离都会推进 epoch）→ 检查状态/`stale`/busy/可读性/可收项/门槛 → 置 busy → 调一次 `IDonationCommitPort.Commit` → 捕获异常归为 `Failed` → 结束清 busy。
-   - `Accepted`：`Confirmed`，epoch++，面板不可再确认；`Quarantined`：`Quarantined`，epoch++，锁定；`Short/Invalid/Failed/Busy`：保持 `Open`、保留行与快照、**不推进 epoch**，允许下一次刷新/重试；`Rejected`：会话层直接拒绝，不调用提交端口（陈旧回调、隐藏后、重复点击、未刷新、外来会话）。
-7. **关闭 ≠ 取消**：`Hide()` 仅隐藏并推进 epoch（旧按钮闭包失效），不取消不提交；`Show()` 可重开但必须刷新；`Cancel()` 幂等终止（对话取消路径）；`Invalidate()` 用于访客离场/切槽/runId 变化，终止一切后续回调。
-8. **跨访客/跨存档隔离**：每次会话携带 `VisitorKey` + 独立 `SessionId`（默认 GUID，可注入确定性 id 供测试）；即便两个会话初始 epoch 数值相同，`Confirm` 也因 `SessionId` 不匹配拒绝外来回调。提交请求同时携带 `VisitorKey`/`SessionId`/`Mode`/`RequiredValue`/`PublicValue`/`RetainedValue`/全部行，供适配层做最终会话与快照复核。
-9. **候选文案可注入**：`DonationSheetTexts` 含标题、类别标签、页脚标签、按钮/忙碌文字、不足/空台/留台/不可读提示、取消文案等；默认值全部带 `[候选]` 标记并集中在原型内，**不写入剧情表、不登记为对白**，仅验证"标题/类别/合计/按钮可替换"。
-10. **事务边界留给现有 `CounterPayment`**：`IDonationCommitPort` 的正式实现应由编码 A 包一层，内部调用现有 `CounterPayment.ConfirmService`（越级交付）或 `CounterPayment.Confirm(0, ...)`（主动上缴），复用其"固定整批证据 → 整批移除并复核 → 提交 → 失败原实例恢复 / Quarantined 隔离"，不得复用原版 `SellMultiple`。原型无任何现金、声望、礼物、售出袋、`bribeDonation` 特征或标签写入逻辑。
+1. **不接受商品灰显**：`Ineligible` 行保留并灰显（`Rejected=true`、`Note="不接受"`），不计入合计；`Unreadable` 同样灰显并禁用点击。`VisibleRows()` 始终返回全部行（移除旧 `ShowIneligibleRows/ShowRetainedRows` 过滤开关，因裁决要求两模式均保留相关柜台商品行）。
+2. **灰线私留不再公开**：移除旧 `RetainedLabel`、`ShowRetainedValue` 公开开关；`Retained` 行对外与普通收取行一致（`Collected=true`、灰显=false、`Note=""`）；新增派生展示属性 `DonationSnapshot.DisplayTotalValue`（Handoff = `PublicValue + RetainedValue`，Overpay = `PublicValue`），**后台 `PublicValue/RetainedValue` 含义不变**（`PublicValue` 仍只计交公/③ 或越级门槛，`RetainedValue` 仅后台私留）。仅私留时显示 100 而非 0，`CanSubmit` 为真。`SummaryLine()/TotalLine()` 不出现"私留/交公/贡献"字样与 400/100 拆分。
+3. **确认上缴单击即提交**：无二次确认弹窗；防双击/单飞/迟到回调/重复收取保留。
+4. **越级不足可点击**：新增 `CanClickConfirm`（可点击）与 `CanSubmit`（真实提交资格）。不足时 `CanClickConfirm=true`、`CanSubmit=false`；点击返回 `Submitted=false, Outcome=Rejected, Feedback=Short, DialogueId="LEN-OVER-SHORT", FeedbackText="……这些还不够。"`，**不调用提交端口**、不改 epoch、不改状态、物品留台可补交。
+5. **空台 / 无合格商品 / 不可读分别反馈**：按钮不可点击；若经回调到达，分别返回 `EmptyCounter` / `NoQualifyingItem` / `Unreadable`，文本取现有可配置提示，不编造新对白 ID。
+6. **超额与足额**：足额即全收 `PublicValue`（不取最小子集、不找零、非成瘾品留台）；`Overage > 0` 时输出「超额不返还」；`DonationCommitRequest` 带全部行与 `PublicValue/RetainedValue/SnapshotSignature/SnapshotEpoch`。
+7. **关闭与取消分离**：`Hide()` 只进 `Hidden` 并使旧令牌失效；`Show()` 必须重新 `Refresh`；`Cancel()` 独立（对话选项路径），隐藏中也可取消；`Invalidate()` 为访客离场/切换/强制关闭。
+8. **提交期间意图**：`busy` 时 `Hide()/Cancel()` 返回 `false` 并记录延后意图；提交 `Accepted/Quarantined` 时忽略（成功/隔离胜出），`Failed/Short/Invalid/Busy` 时按延后意图转为 `Hidden/Canceled`。`Invalidate()` 在提交中立即生效，返回结果不再进入 `Confirmed`，`Feedback=StaleCallback`。
+9. **结果分类处理**：`Accepted → Confirmed + Succeeded`；`Quarantined → Quarantined + Quarantined（IsSuccess=false，锁定不可刷新/取消）`；`Failed/Busy → 保留可重试`；`Short/Invalid → 要求重新刷新（stale=true、epoch++）`；`Rejected` 为会话层拒绝且未调端口。
+10. **内容变化使旧回调失效**：`Refresh` 签名包含 `InstanceId:UnitCount:Value:Status:Identifier:DisplayName`；签名变化即 `epoch++`，此前渲染的按钮闭包令牌被拒（`stale callback`）。
+11. **D-122 评价去重收紧**：仅 `OverpayDelivery` 对 `Eligible` 行触发；回调带 `visitorKey`；同一 `InstanceId` 在会话内（含刷新/隐藏/显示）只评价一次；`Handoff` 不触发。
+12. **金额口径**：新增 `DonationItemMath.TryStackTotal(unitValue, unitCount, out total)`（负单价、0/负数量、溢出返回 `false`）；`UnitCount<=0` 或 `Value<0` 的行标记为 `Unreadable` 并禁止确认。适配层约定 `Value` 传"该堆叠最终总价值"，与正式 `CounterPayment` 口径一致，不得沿用原版捐赠信用值。
+13. **默认文案**：改为已确认展示方案（伦警官 / 上缴物品 / 交付物品 / 确认上缴 / 确认交付 / 取消上缴 / 取消交付 / 上缴总价值 / 当前交付价值 / 要求价值 / 尚缺 XX¢ / 超额不返还），仍全部可注入替换；引用剧情分支既有 `LEN-OVER-SHORT`。
+14. **Unity 适配层安全修订**：
+    - `OnCloseClicked`：仅当 `session.Hide()` 返回 true 才隐藏窗口；
+    - `CancelAndClose()`：仅当 `session.Cancel()` 返回 true 才 `DisposeNow()`，返回 `bool`；新增 `ForceClose()`（`Invalidate` + 销毁）用于离场/强制关闭；
+    - `Dispose()`：`session.Busy` 时只记 `pendingDispose`，由提交返回后收尾；
+    - `OnConfirmClicked`：仅 `Accepted && State==Confirmed` 时隐藏并触发 `Settled`；`Quarantined && State==Quarantined` 走 `Quarantined` 回调（不成功、不隐藏）；其余触发 `Feedback` 并保留面板；随后按 `Hidden/Canceled/Invalidated` 处理延后意图与收尾；
+    - 新增 `Show()` 重新显示并强制重新读取快照（隐藏后新增柜台商品可重开）。
 
-### 2.1 Unity 适配层（仅编译校验）
+## 三、逐项安全检查（任务单第九节 10 项）
 
-`NativeDonationTabletView`（方案 B 草案）：
+| # | 检查点 | 结论 | 证据 |
+|---|---|---|---|
+| 1 | 金额不足点击入口与正式提交资格分离 | 已解决：`CanClickConfirm` 与 `CanSubmit` 分离；不足点击不调端口 | 测试 `overpay 49/50/51…`、`overpay: short click keeps items…`、`feedback sink…` |
+| 2 | 显示总价值与后台交公价值分离 | 已解决：`DisplayTotalValue` 仅用于展示；`PublicValue/RetainedValue` 不变；提交请求仍带后台口径 | 测试 `handoff: 400 public + 100 retained…`、`retained-only…`、`public text never leaks…` |
+| 3 | 关闭重开先读新快照 | 已解决：`Show()` 置 stale，未 `Refresh` 不可提交；重新读取的新值进入提交 | 测试 `hide invalidates old callbacks; show requires fresh refresh…`（重开后读到 80 而非旧 50） |
+| 4 | 同一商品真实取下重摆与普通刷新区分 | 部分模型化：会话内以 `InstanceId` 区分"每次摆上"；真实取下重摆产生新实例才重新评价，普通刷新不重评。真实实例号规则由适配层/编码 A 保证 | 测试 `D-122 remark: not replayed on refresh/hide/show…` |
+| 5 | 仅关闭/重开/刷新不重复评价 | 已解决 | 同上；`handoff never triggers overpay remark sink` |
+| 6 | 商品增减/数量/改价/身份变化使旧回调失效，提交前正式逻辑再核对 | 已解决（模型侧）：签名变化 → epoch++；请求带 `SnapshotSignature/SnapshotEpoch/全部行` 供正式端口复核 | 测试 `counter change invalidates previous confirm token`、`unit/name/identifier change also bumps epoch` |
+| 7 | Commit 中收到取消/隐藏/强制关闭 | 已解决（模型+视图）：会话拒绝并延后；`Invalidate` 立即生效且不确认；视图按会话接受结果才隐藏/销毁 | 测试 `cancel requested during commit…`、`hide requested during commit…`、`invalidate during commit…` |
+| 8 | Accepted/Quarantined/Failed/Invalid/Busy/Short 分别处理 | 已解决 | 测试 `quarantined result locks sheet and is not reported as success`、`port Invalid requires refresh; Failed does not`、`port Busy…`、`port Short…`；视图 `OnConfirmClicked` 分支 |
+| 9 | 不同访客/会话/同日重进/延迟回调隔离 | 已解决（模型侧）：双令牌 + `Invalidate` | 测试 `cross-visitor and cross-session callbacks rejected…`、`same visitor re-entering gets new session…`、`two visitors keep independent…` |
+| 10 | 真实金额与 `CounterPayment` 口径一致 | 模型侧已提供安全乘法与不可读判定；**真实取价仍需实机 V6 核对** | 测试 `invalid stack (units<=0 / negative value)…`、`stack math helper…`；待 V6 |
 
-- `Open()`：`CustomUIManager.Instance.CreateWindow("plotlun_donation_tablet", null, "paper", NegociationUIManager.Instance.tabletPrefab).SetDraggable(true).GetWindow()`（与原版 `NegociationUIManager.CreateWindow` 相同调用形式，但独立窗口 id，不覆盖原版窗口）→ `root.GetComponent<NegotiationTabletFrame>()`；自行绑定 `frame.closeButton` 为"仅隐藏"；隐藏 resize/bargain 按钮；不触碰 `PlayerStore`/`StoreClient`/`NegociationUIManager` 的私有状态。
-- `Tick(dt)`：0.2s 节拍读取 `EmporiumEntry.Instance.backInvinvElement.childItems`，经 `INativeDonationItemMapper` 转为输入后 `session.Refresh`，签名或 epoch 变化才 `Render()`，否则只 `SyncConfirmButton()`。
-- `Render()`：`frame.sectionHeader.text = texts.Title`；`TabletUI.InfoRow` 画类别标签；`TabletUI.ListRow` 建清单（`Ineligible/Unreadable` 以灰显 refused 样式）；`TabletUI.FooterLine` 画当前/要求/差额（差额标红）；`TabletUI.BigButton` 建确认按钮并在闭包里捕获**渲染时 epoch**；最后 `TabletUI.LayoutSection(frame, infoHeight, true, 432f)`。
-- `OnConfirmClicked(epoch)`：只调 `session.Confirm(SessionId, epoch)`；`Accepted/Quarantined` 隐藏窗口并通过 `Settled` 通知接入方推进对话；`Short/Invalid/Failed/Busy` 保留面板等待重试；未提交直接忽略。
-- 显示/隐藏/关闭/取消：`OnCloseClicked → session.Hide()+window.Hide()`；`CancelAndClose → session.Cancel()+Dispose()`；`Dispose` 关闭自建窗口并解绑点击监听。
+## 四、实际运行结果
 
-**编译校验结果**：`dotnet build -c Release -p:GameDir="E:\SteamLibrary\steamapps\common\Probably Stolen"` → **成功，0 警告、0 错误**（netstandard2.1；只读引用 `Assembly-CSharp.dll`、`UnityEngine*.dll`、`Unity.TextMeshPro.dll`，`Private=false`，未复制、未安装、未启动游戏）。构建只证明类型/签名在本地 102-REV2 程序集上可编译，**不证明运行期行为**。
-
-### 2.2 与现有正式源码的最小接线建议（编码 A）
-
-1. **打开时机**：`CounterInteractions.Submit` 进入 `Handoff`（`BeginHandoff` 成功，对话 Prompt（"行，放柜台上吧。"）`SetStartAction`）时创建 `DonationSheetSession(Handoff, visitorKey, 0, ...)` 与 `NativeDonationTabletView` 并 `Open()`；`ServiceMenu.Payment`（fee > 0 的越级交付）同样在 `prompt.SetStartAction` 创建 `OverpayDelivery` 会话，`requiredValue = fee`（来自 `LunRules.GetOverreachContrabandValue`）。不打开 `NegociationUIManager`，不修改 `client.clientIntent`（继续由现有菜单切 `DIALOGUE`）。
-2. **映射器**：实现 `INativeDonationItemMapper`，按现有 `CounterPayment` 口径逐件计算 `Value`、按 `LunScheduler.ClassifyDrug` / `KeepsHandoff` 给出 `Qualifies/Retained/ValueReadable`。`InstanceId` 用物品实例运行期唯一编号；若原 `ObservePayment` 需按"每次实际摆上"重评，摆上/取下时由适配层刷新或换发新编号。
-3. **提交端口**：实现 `IDonationCommitPort`，把行里的实例映射回 `GameItem`（按 `InstanceId` 的字典），在 `Commit` 里重新核对：会话/访客/槽/runId 仍有效、柜台仍是同一批实例与数量。之后调用现有 `CounterPayment.ConfirmService(fee, commit)`（越级交付，或复用 `ServiceOrder.Stage` 的 commit 回调）或 `CounterPayment.Confirm(0, commit, eligible, received)`（主动上缴）：`Delivery<GameItem>.Result.Accepted → Accepted`、`Short → Short`、`Invalid → Invalid`、`Busy → Busy`、`Failed → Failed`、`Quarantined → Quarantined`；映射失败/异常 → `Failed`/`Invalid`。现有 `Quarantined` 时置 `isolated=true` 的治理保持。
-4. **对话与回调**：确认按钮的 `Settled` 回调里推进对话到现有成功分支（`Accepted`）；`Quarantined` 走现有隔离分支；`Cancel` 走现有取消选项（`算了`）；`Settled`/对话跳转前再次核验 `Owns()/ticket/page` 等现有令牌，面板 epoch/会话锁只作第一道防线。
-5. **离场/异常**：`LunVisitor.Leave()` / `Reset()` / `DismissCurrentClient` 实际解绑后调用 `view.CancelAndClose()`（或 `session.Invalidate()` + `Dispose()`）；不做任何跨访客复用。
-6. **不改正式规则**：`LunRules.StageHandoff`、`ServiceOrder.Stage`、`LunRules.MarkAccepted`、费用/越界/越界成功史/待办/首办、D-122/126/127 全部沿用现有实现；本原型不新增任何存档字段（理由见上游报告第六节：访客在台时原版手动/自动保存被 `AutosaveHelper.FindUnsettledReason` 阻断，面板状态是单次来访瞬态）。
-
-## 三、实际运行结果
-
-### 3.1 离线测试（已实际运行）
+### 4.1 离线测试（已实际运行）
 
 命令（工作目录 `tests/spikes/lun-donation-ui/LunDonation.Tests`，`dotnet run -c Release`）退出码 **0**：
 
 ```text
-tests passed=32 failed=0 assertions=165
+tests passed=43 failed=0 assertions=302
 ```
 
-覆盖场景（完整测试名见 `LunDonation.Tests/Program.cs`）：
+覆盖场景（测试名见 `LunDonation.Tests/Program.cs`）：
 
-| 要求 | 对应测试 |
+| 裁决测试要求 | 对应测试 |
 |---|---|
-| 两种模式独立数据模型 | handoff builds rows…；overpay short threshold…；overpay requires positive threshold… |
-| 商品行构建、合格/不合格显示策略 | handoff builds rows…；visible rows can hide ineligible or retained rows；showRetainedValue only toggles display |
-| 金额合计与门槛比较 | handoff public/retained totals；overpay 70/100 shortfall 30；exact 50；99+2=101 |
-| 不足与足额状态切换 | overpay short threshold（禁用）；overpay exact 50（足额启用）；overpay 99 then top-up 2 |
-| 关闭/取消/隐藏区分 | hide invalidates old callbacks…；cancel is idempotent…；cancel while hidden works…；invalidate blocks… |
-| 重复点击与重复回调防护 | double click after accepted…；reentrant confirm from inside port… |
-| 刷新不产生重复扣费/重复评价 | refresh is idempotent…；remark not replayed…；stack count change… |
-| 面板关闭后回调失效 | hide invalidates old callbacks…（旧 epoch 拒绝、隐藏期间拒绝） |
-| 不同访客/跨会话隔离 | cross-visitor and cross-session callbacks rejected…；two visitors keep independent rows/totals/state；visitor key and session id carried… |
-| 失败保留与重试 | failed commit keeps rows…；short result keeps sheet open… |
-| 隔离锁定与异常 | quarantined result locks sheet…；port exception maps to Failed…；busy returned by port… |
-| 不可读/重复实例保护 | readable=false blocks confirm…；duplicate instance id marks unreadable… |
-| 文案与类别可替换 | texts are injectable…；default candidate texts… |
+| 灰线交公 400、私留 100，显示 500 | `handoff: 400 public + 100 retained shows 500, backend keeps 400/100` |
+| 只有私留物品时的显示及可提交资格 | `handoff: retained-only item shows its value and still submit` |
+| 合法物品和不接受物品灰显 | `handoff: legal/non-qualifying rows kept, greyed, marked not accepted…`；`overpay: non-addictive mixed in stays on counter…` |
+| 公开界面不出现私留标签和私留合计 | `handoff: public text never leaks private-keep labels or split` |
+| 越级 49/50/51 | `overpay 49/50/51 lifecycle…` |
+| 越级 99/100/101 | `overpay 99/100/101: top-up collects all, no change, no subset` |
+| 不足点击产生对白反馈但提交次数为 0 | `overpay 49/50/51 lifecycle…`、`overpay: short click keeps items…`、`feedback sink receives each click result…` |
+| 不足后补交成功 | `overpay: short click keeps items; later top-up submits once` |
+| 超额全部收取 | `overpay 99/100/101…`（请求 `PublicValue=101`、无需子集选择） |
+| 非成瘾物品混放留台 | `overpay: non-addictive mixed in stays on counter…` |
+| 确认时物品变化 | `counter change invalidates previous confirm token`、`port Short (counter changed at commit) forces refresh…` |
+| 关闭重开后重新读取 | `hide invalidates old callbacks; show requires fresh refresh…` |
+| 隐藏不触发取消 | `hide does not cancel; cancel works while hidden and is idempotent` |
+| 空柜台仍可真正取消 | `overpay: empty counter cannot click; real cancel still works` |
+| 重复刷新不重复评价 | `D-122 remark: not replayed on refresh/hide/show…` |
+| 迟到回调 | `hide invalidates old callbacks…`、`cross-visitor and cross-session…` |
+| 重复快速确认 | `double click after accepted…`、`rapid reentrant confirm from inside port…` |
+| 提交期间尝试取消或关闭 | `cancel requested during commit…`、`hide requested during commit…` |
+| 真实取消与强制离场区分 | `cancel after confirmed is ignored`、`invalidate during commit (forced leave) never yields Confirmed`、`invalidate blocks refresh/confirm/cancel/hide/show…` |
+| 失败恢复与隔离状态区分 | `failed commit keeps rows, epoch and open state…`、`port exception maps to Failed…`、`quarantined result locks sheet…` |
+| 切换访客时旧会话失效 | `same visitor re-entering gets new session; old session invalidated…`、`two visitors keep independent…` |
+| 保留旧有有效测试 | 不可读/重复实例、门槛约束、签名幂等、堆叠数量变化、异常/忙碌重试、文案可注入、默认文案校验等 |
 
-### 3.2 适配层编译（已实际运行）
+### 4.2 被新裁决替代的旧测试（说明旧预期为何改变）
+
+- 旧 `visible rows can hide ineligible or retained rows by configuration` → **删除替换为** `handoff: legal/non-qualifying rows kept, greyed, marked not accepted…`：裁决要求两模式都保留不符合条件的柜台商品行（灰显），不再允许按配置隐藏；底层模型仍保留全部行。
+- 旧 `showRetainedValue only toggles display, never public total` → **删除替换为** `handoff: 400 public + 100 retained shows 500…` 与 `handoff: public text never leaks…`：裁决改为显示"实际收取的全部总价值"（合并 500），并禁止公开私留标记/金额/拆分；旧"可单独显示私留 70"的逻辑与裁决冲突，已从公开接口移除（`ShowRetainedValue/ShowRetainedRows/RetainedLabel`）。
+- 旧 `overpay short threshold: totals, shortfall, disabled confirm` 中断言"不足禁用且点击被拒" → **替换为** `overpay 49/50/51 lifecycle…` 与 `overpay: short click keeps items…`：裁决改为不足可点击、只播 `LEN-OVER-SHORT`、仍不提交；`Rejected`、`Submitted=false`、端口零调用等保护性断言保留。
+- 旧 `default candidate texts are marked as candidates` → **替换为** `default texts follow confirmed display scheme and cite LEN-OVER-SHORT`：标题/按钮等已是创作者确认的界面展示方案，不再需要 `[候选]` 前缀；可配置性测试 `texts are injectable…` 保留。
+- 旧 `overpay exact 50…`/`overpay non-addictive only…` 等的"禁用/启用"断言 → 改读 `CanClickConfirm`/`CanSubmit` 两属性（例如 `overpay: non-addictive only cannot click or submit…`），因为旧单一 `CanConfirm` 已拆分。
+
+### 4.3 失败测试与修复记录（如实保留）
+
+- 本轮首次运行：`tests passed=42 failed=1 assertions=297`。唯一失败为测试断言写法问题：`overpay…` 中 `!s.TotalLine().Contains("0¢")` 误匹配 `"100¢"` 的子串（`1[00¢]`），与模型行为无关；断言已改为精确相等 `"上缴总价值 100¢"`。修复后重跑：43/0/302。
+- 上一轮历史失败记录（28/4 → 32/0）保留在 git 历史与本报告旧版本中，未删除。
+
+### 4.4 适配层编译（已实际运行）
 
 ```text
-LunDonation.UnityAdapter -> ...\bin\Release\netstandard2.1\LunDonation.UnityAdapter.dll
 已成功生成。 0 个警告 0 个错误
 ```
 
-### 3.3 失败测试与修复记录（如实保留）
+`netstandard2.1`，只读引用 `Assembly-CSharp.dll`、`UnityEngine*.dll`、`Unity.TextMeshPro.dll`（`Private=false`），未复制、未安装、未启动游戏。构建只证明类型/签名在本地 102-REV2 程序集上可编译，**不证明运行期行为**。
 
-首次运行 `passed=28 failed=4 assertions=162`，四项均非环境问题：
+## 五、与现有正式源码的最小接线建议（编码 A）
 
-1. `handoff legal-only…`：`SummaryLine()` 在"无任何可收项但不为空台"时未输出不足提示 → 修正汇总条件为 `!CanConfirm && !busy` 时追加不足提示。
-2. `overpay non-addictive only…`：测试断言笔误（把 500 价值当成件数）→ 断言改为件数 1；模型行为本身正确。
-3. `hide…show`：`Show()` 后仍用隐藏前快照直接可确认 → 模型新增 `stale` 标志：首次刷新前、每次 `Show()` 后置为 true，`Refresh` 清除，`CanConfirm/Confirm` 要求非 stale。该修复强化了"面板重开后先刷新再确认"的防旧数据语义。
-4. `showRetainedValue…`：测试把"公合计 30 + 私留 70"误期望显示 100 → 断言改为公合计仍 30、配置后才单列 70，确认该开关只影响展示不影响合计。
+1. **打开时机**：`CounterInteractions.Submit` 进入 Handoff（`BeginHandoff` 成功，Prompt `SetStartAction`）创建 `DonationSheetSession(Handoff, visitorKey, 0, ...)` + `NativeDonationTabletView.Open()`；`ServiceMenu.Payment`（fee > 0 越级交付）创建 `OverpayDelivery` 会话，`requiredValue = fee`（来自 `LunRules.GetOverreachContrabandValue`）。不打开 `NegociationUIManager`，不修改 `client.clientIntent`。
+2. **映射器**：`INativeDonationItemMapper` 按现有 `CounterPayment` 口径给 `Value`（堆叠用 `DonationItemMath.TryStackTotal(unitPrice, unitCount, out total)`，乘法失败或不可读置 `ValueReadable=false`），按 `LunScheduler.ClassifyDrug` / `KeepsHandoff` 给 `Qualifies/Retained`，`InstanceId` 用物品运行期唯一编号（重摆/拆并需换新号才能触发 D-122 重新评价）。`Identifier/DisplayName` 用原版可见商品名，不使用隐藏品质/真实毒性。
+3. **提交端口**：`IDonationCommitPort` 把行按 `InstanceId` 映射回 `GameItem`，核对 `SnapshotSignature/SnapshotEpoch`、访客/槽/runId 仍有效、柜台仍是同一批实例与数量后，调用现有 `CounterPayment.ConfirmService(fee, commit)`（越级）或 `CounterPayment.Confirm(0, commit, eligible, received)`（上缴）；只处理 `Collected` 行（`Eligible + Retained`），`Ineligible` 留台。结果映射：`Accepted→Accepted`、`Short→Short`、`Invalid→Invalid`、`Busy→Busy`、`Failed→Failed`、`Quarantined→Quarantined`；异常→`Failed`/`Invalid`。现有 `isolated` 治理保持。
+4. **反馈与流程**：`Feedback` 事件里 `Short` 直接走 `LEN-OVER-SHORT` 对白；空台/无合格商品/不可读用现有提示，不新增正式台词。`Settled`（仅 Accepted）里关闭面板并按既有成功流程推进对话/返回菜单；`Quarantined` 走既有隔离分支；取消选项调用 `CancelAndClose()` 并按返回值决定是否收起（内部 `false` 时不销毁窗口，等提交返回后由 `OnConfirmClicked` 收尾）；离场/强制关闭调用 `ForceClose()`。
+5. **隐藏后重开**：玩家在柜台新增商品后由接入方（`GameItem.onSlotAddItemFunc` 或物品放置回调）调用 `view.Show()`；不把 × 当取消，也不在面板内加取消按钮。
+6. **不改正式规则/不新增存档字段**：`LunRules.StageHandoff`、`ServiceOrder.Stage`、`LunRules.MarkAccepted`、费用/越界/越界成功史/待办/D-122/126/127 全部沿用；访客在台时原版手动/自动保存被 `AutosaveHelper.FindUnsettledReason` 阻断，面板状态仍为单次来访瞬态。
 
-修复后重新运行：32 项通过、0 失败、165 条断言、退出码 0。
+## 六、已知限制与未验证项
 
-## 四、已知限制与未验证项
+- **Unity 运行期完全未验证**：`NativeDonationTabletView` 未在游戏内运行；prefab 第二实例层级/焦点/滚动/关闭按钮、与对话气泡共存、`CustomUIManager` 窗口 id 冲突均待编码 A 按上游报告第七节 V1–V13 实机核验。
+- **ESC 行为未证实**：不预设为取消，列入 V8。
+- **估值口径待实机 V6**：`GetNegociatedValue/GetDonationCreditValue` 不乘 `unitCount` 与 `CounterPayment` 不同，真实取值需实机确认；原型仅提供安全乘法与不可读判定。
+- **提交中的真实重入时序**：Unity 同步端口内是否可能触发 UI 回调/重入只有实机可验（V13）；原型已按"会话拒绝 + 延后意图 + 强制失效优先"建模。
+- 未实现：面板内展开行详情、分页、悬停提示、音效；是否需要由总控裁决。
+- 物资投递专项（`spike/lun-stash-delivery`）在 UI 专项稳定提交后独立开展，不混入本分支。
 
-- **Unity 运行期完全未验证**：`NativeDonationTabletView` 未经游戏内运行；prefab 第二实例的层叠/输入/滚动/关闭按钮、与对话气泡共存、`CustomUIManager` 窗口 id 冲突、`NegotiationTabletFrame` 在 `paper` 层的实际表现均待编码 A 按上游报告第七节 V1–V12 实机核验。
-- **静态反编译未实机对照**：反编译基于本地 102-REV2 程序集哈希 `EF911B18…CDE59`；其它游戏版本可能变化。
-- **未验证原版真实堆叠/拆并行为对本面板的影响**：`InstanceId`、`unitCount` 与剔除/合并时序需实机（V6）；上游报告已指出 `GetNegociatedValue` 不乘 `unitCount` 与现有 `CounterPayment` 口径不同。
-- **未实现**：面板内展开行详情、StockPage 分页、鼠标悬停提示、音效；是否需要在原型/正式版提供由总控裁决。
-- **未决定**：上游报告第八节的 10 项交互问题（私留金额是否公开、不足是禁用还是提示、关闭是否等于取消等）仍需创作者裁决；原型中的默认值只是可配置的候选，不是正式决定。
-- **物资投递专项（`spike/lun-stash-delivery`）本轮未开展**：远端无该分支、本地无相关提交，未夹带任何物资专项改动，仍按补充说明保留待总控安排。
+## 七、提交总控复核
 
-## 五、提交与复现
+### 已完成及验证结果
+
+- 创作者 2027-01-03 的 UI 裁决 10 项已全部落地到独立原型与离线测试：43 项测试通过 / 0 失败 / 302 断言（`dotnet run -c Release` 退出码 0）；适配层仅编译校验 0 警告 0 错误；未部署、未实机、未修改正式源码与权威文档。
+- 第九节 10 项安全核验中，1–9 项在模型/视图层已落实并有测试对应；第 10 项模型侧已提供安全乘法与不可读判定，真实取价仍需 V6 实机核对。
+- 旧测试被裁决替代的四类已逐条说明并给出替换测试，未简单删除断言。
+
+### 未解决的技术问题
+
+1. ESC 原版行为（`closeOnEscape=false` + `EscapeUIManager`）需实机 V8；当前不定义为取消。
+2. 平板 prefab 第二实例的运行期层级/输入/焦点/滚动需实机 V1、V4、V13。
+3. `CounterPayment` 真实估值口径与堆叠/拆并（V6）需实机比价后固定 mapper。
+4. 提交期间真实重入时序（同步端口内是否能触发 UI 事件）需实机 V13 确认；原型已按最保守模型处理。
+5. 面板隐藏后"重新显示"的触发源（`onSlotAddItemFunc`/放置回调/其他）需在正式接入时由编码 A 选择并复核是否覆盖所有新增路径。
+
+### 等待创作者裁决的事项
+
+- **无新增裁决项**。上一轮 10 项已关闭。
+- 可选文案配置：`ShowNoChangeNote`（"超额不返还"是否在超额时显示，默认显示）与「确认上缴/确认交付」等文案可由剧情窗口润色；属配置，不阻塞开发。
+- 若实机 V8 发现 ESC 会误关面板或误触取消，需总控决定是否拦截 ESC；当前未做任何 ESC 处理。
+
+### 与其他窗口的接口依赖
+
+- **编码 A**：`INativeDonationItemMapper`、`IDonationCommitPort`、`Settled/Quarantined/Feedback` 回调、`CancelAndClose()/ForceClose()/Show()` 的接入位置（见第五节）；`OnConfirmClicked` 依赖正式端口同步返回 `DonationCommitOutcome`。
+- **剧情窗口**：`LEN-OVER-SHORT` 与"……这些还不够。"引用自既有对白，本轮未改动；界面文案（标题/类别/按钮/提示）由剧情窗口润色，代码侧可替换。
+- **总控**：请复核本报告与上游调查第八节的裁决登记，并将 2027-01-03 UI 裁决同步到机制分支文档；请复核 `CanClickConfirm` 与 `CanSubmit` 的职责切分是否符合 D-120/D-122 的"不足可补交"语义。
+
+### 下一阶段建议
+
+1. 编码 A 优先实机 V1、V2、V6、V10，确认面板共存、零副作用刷新、估值口径与不触发隐藏标签暴露。
+2. V6 定稿后固定 mapper 取价，再接入 `CounterPayment` 与对话/菜单流程；接入后由总控复核按钮可点击性与提交资格分离。
+3. 实机 V12/V13/V4 通过后再评估是否需要正式测试工程纳入本原型用例（由总控决定，本轮不改共享测试入口）。
+
+## 八、提交与复现
 
 - 专项分支：`spike/lun-donation-ui`，自 `6e5d40b5afb41a3035074ea2b474f241f19403dc` 创建。
-- 复现：先 `dotnet run -c Release --project tests/spikes/lun-donation-ui/LunDonation.Tests`，再按 README 执行适配层编译校验（需要本机 `GameDir`；不部署任何产物）。
+- 复现：`dotnet run -c Release --project tests/spikes/lun-donation-ui/LunDonation.Tests`；适配层编译按 README（需本机 `GameDir`；不部署任何产物）。
 - 推送后可用 `git ls-remote origin refs/heads/spike/lun-donation-ui` 核对最新提交哈希。

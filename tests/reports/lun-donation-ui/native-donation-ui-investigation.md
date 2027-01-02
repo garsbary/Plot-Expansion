@@ -178,7 +178,7 @@
 
 - `DonationSheetSession`（纯 C#，无 Unity 依赖）：保存模式（`Handoff` / `OverpayDelivery`）、访客会话键、`requiredValue`、显示文本、`state`（Open/Hidden/Confirmed/Canceled/Quarantined）、`epoch`、`busy`、最近一次 `DonationSnapshot`；对重复点击/迟到回调/隐藏后旧回调/旧访客回调全部以 epoch+会话键拒绝；刷新幂等、只读。
 - `NativeDonationTabletView`（Unity 侧薄适配）：创建独立 `CustomUIWindow("plotlun_donation_tablet", null, "paper", NegociationUIManager.Instance.tabletPrefab)` → `NegotiationTabletFrame`；绑定自己的 `closeButton`（隐藏即 `session.Hide()` + 窗口隐藏）；用 `TabletUI.SubHeader / InfoRow(TagSpec) / ListRow / FooterLine / BigButton / LayoutSection` 根据 `DonationSnapshot` 重建；`Update`/`LateUpdate` 与 `PlayerStore` 放置/移除回调触发刷新；点击主按钮调用 `session.Confirm(epoch)`，Core 再调注入的 `IDonationCommitPort`（实现类内部调用现有 `CounterPayment.ConfirmService / Confirm`）。
-- 两个模式的建议文本（候选，**不是正式对白，不写入剧情稿**）：上缴为标题/类别标签/合计/`确认上缴` 与 `取消`；越级交付为 `当前价值 X / 需要 Y（差额 Z）` 与 `交付`，不足时按钮禁用。所有文案走可注入 `DonationSheetTexts`，由创作者/总控最终裁决。
+- 两个模式的已确认展示方案（2027-01-03 创作者裁决，见第八节；文本仍走可注入 `DonationSheetTexts`，由剧情窗口后续润色）：主动上缴为「上缴物品 / 违禁品、赃物 / 上缴总价值 / 确认上缴」，取消为柜台旁独立对话选项「取消上缴」；越级交付为「交付物品 / 成瘾品 / 当前交付价值 / 要求价值 / 尚缺 XX¢ / 超额不返还 / 确认交付」，取消为「取消交付」。不足时按钮仍可点击，只播 `LEN-OVER-SHORT` 对白反馈、不进入提交；足额才允许真实提交。已按此修订核心模型（见 `prototype-report.md`）。
 
 ## 七、需要编码 A 的最小实机核验清单
 
@@ -189,31 +189,75 @@
 | V1 | 运行中创建第二个 `NegotiationTablet` 窗口（新 id）并与对话同时存在 | 面板可见、可滚动、可拖动、关闭按钮只隐藏；对话选项气泡可点；无异常日志 | P0 |
 | V2 | 面板开启时玩家手动拖入/取回/移动/堆叠物品；观察 0.2s 内行与合计变化 | 行、类别、合计、按钮状态与背柜台一致；现金、声望、`secData`、`sold bag`、`soldItemsTracker`、`isSantaVisited`、`soldStolenOrContrabandThisRun` 均无变化 | P0 |
 | V3 | 用隔离替身分别模拟正常/不足/整批移除失败/提交失败/隔离确认 | 单次提交；成功才清行；失败原实例与数量恢复；隔离后锁按钮并提示 | P0 |
-| V4 | 面板隐藏/重开/双击/重复回车确认；隐藏后点旧按钮（若可达） | 不重复提交；隐藏不产生结算；重开按当前快照刷新 | P0 |
+| V4 | 面板隐藏/重开/双击/重复回车确认；隐藏后点旧按钮（若可达）；隐藏后新增柜台商品再重开 | 隐藏不产生结算；重开按当前快照刷新且未刷新前不可确认；新增商品后可重新显示面板；不重复提交 | P0 |
 | V5 | 面板开启时按红铃、ESC 打开暂停菜单、关店/离场；随后手动保存并重读 | 面板关闭、无残留窗口/回调；手动保存被原版条件正确阻断或完成；读档无残留状态 | P0 |
-| V6 | 同物品比价：`GetNegociatedValue`、`GetDonationCreditValue`、`GetCurrentValue(false,false,true,false,0)` 与 `× unitCount` | 确认单件/堆叠/拆并后各口径数值；决定界面行值与合计使用哪一套；不得把整堆再乘数量造成偏差 | P0 |
-| V7 | 灰线混交：真实成瘾且违禁（私留）、普通违禁/赃物（交公计③）、合法品、非成瘾成瘾品等 | 行分类/合计/③贡献与 `StageHandoff` 现有语义一致；私留值是否展示按创建者裁决 | P1 |
-| V8 | 面板开启时按 ESC，再返回 | 不误触发取消/提交；说明原版暂停菜单对面板的遮挡与恢复 | P1 |
+| V6 | 同物品比价：`GetNegociatedValue`、`GetDonationCreditValue`、`GetCurrentValue(false,false,true,false,0)` 与 `× unitCount` | 确认单件/堆叠/拆并后各口径数值；决定界面行值与合计使用哪一套；不得把整堆再乘数量造成偏差；与正式 `CounterPayment` 口径一致 | P0 |
+| V7 | 灰线混交：真实成瘾且违禁（私留）、普通违禁/赃物（交公计③）、合法品、非成瘾成瘾品等 | 行分类/合计/③贡献与 `StageHandoff` 现有语义一致；面板只显示合并总价值（如 400+100 显示 500），不出现私留标记/拆分；③ 仍仅 400 | P1 |
+| V8 | 面板开启时按 ESC，再返回 | 记录原版真实行为（是否仅开暂停菜单、是否影响本面板）；不误触发取消/提交；**不预设 ESC 为取消** | P1 |
 | V9 | 普通顾客与圣诞老人/其他 `bribeDonation` 客户对照 | 我方面板不影响原版议价平板、原版捐赠与普通交易；不共享窗口 id | P1 |
 | V10 | 带隐藏/伪造标签的成瘾品放在背柜台并开启面板 | 面板刷新与确认**不**触发 `TryReinspectBeforeSale`/`ClientExposeFeature`/`TakeDonation` 的标签暴露，不触发原版对峙与声望 -4 | P1 |
 | V11 | 访客离场后再次进入、以及中途发生异常（退出进程/切槽）后重进 | 旧面板/旧 epoch 回调不作用于新访客；跨访客/跨 runId 无状态复用 | P1 |
-| V12 | 越级交付 49/50/51、99/100/101 与补件后足额 | 不足按钮禁用或按裁决提示；足额后全收、不找零、非成瘾留台；数值沿用现有 `Stage`/D-122 规则 | P1 |
+| V12 | 越级交付 49/50/51、99/100/101 与补件后足额 | 不足按钮可点击、只播 `LEN-OVER-SHORT`、不扣费/不增越界/不记次数/不写待办、物品留台；足额后全收、不找零、非成瘾留台；数值沿用现有 `Stage`/D-122 规则 | P1 |
+| V13 | 点击确认后提交处理期间触发关闭按钮、红铃、取消选项 | 会话拒绝隐藏/取消时不销毁或隐藏窗口；原子提交结束后按真实结果收尾；不出现"交易已执行但界面已结束"或永久锁定 | P1 |
 
-## 八、待创作者/总控裁决的交互问题（候选设计，非正式决定）
+## 八、交互问题的裁决状态（2027-01-03 更新）
 
-1. 主动上缴清单是否列出不可交公物品（合法品、灰线私留品）？列出时是否灰显并显示不计入合计的说明？
-2. 灰线私留品的金额是否公开显示？③ 仅计交公部分，原型默认把私留单列但不计入公合计。
-3. 主动上缴是否需要在"确认上缴"后再弹一次确认（原版 Donate 为单击即结算）？
-4. 越级交付界面的门槛显示格式："当前 / 需要" 还是 "已足额 / 差额"？金额是否含货币图标？
-5. 不足时：直接禁用按钮（原型默认）还是可点击后播 `LEN-OVER-SHORT` 型反馈？两者与 D-122"不足提示可补"如何衔接？
-6. 超额不找零是否在界面明示？"超额部分不返还"是否作为提示文案？
-7. 面板关闭按钮与取消选项的语义：关闭是否等于取消并返回服务菜单？ESC 是否也要被面板吞掉？
-8. 越级交付足额但含非成瘾混放时，非成瘾品是否显示在清单并标注"留台"？
-9. 两种面板的标题、类别标签、底部行与按钮的最终文案（剧情窗口定稿前只使用占位文本）。
-10. 确认成功后是否沿用现有流程：关闭面板 → 播成功句 → 回近况；确认期间菜单/红铃是否一律锁定。
+上一轮第八节列出的 10 项候选问题，已由创作者 2027-01-03 裁决（见本轮任务单第七、八节）全部关闭。裁决**尚未同步到总控机制分支文档**（总控基线仍为 `570eeaa`），本轮不修改总控权威文档，只在本报告与原型中记录与实现。
+
+| # | 上一轮候选问题 | 裁决结果 | 原型落地（`DonationSheetSession` / `NativeDonationTabletView`） |
+|---|---|---|---|
+| 1 | 不可交公物品是否列出、是否灰显 | **已解决**：两个模式均保留全部柜台商品行；不符合条件者灰显并显示「不接受」，不计入合计；合法品留台；灰线私留**不得**归为不接受 | 行状态 `Ineligible` → `Rejected=true`、`Note="不接受"`；`Retained` → `Collected=true`、灰显=false、`Note=""`；`VisibleRows()` 保留全部行 |
+| 2 | 灰线私留金额是否公开 | **已解决**：主动上缴只显示本次实际收取的全部总价值（交公 + 私留合并），不显示私留标记/金额/数量/拆分/③进度/后台成瘾；仅私留时不得显示 0 或禁止确认；展示与结算字段职责分离 | 新增 `DisplayTotalValue = PublicValue + RetainedValue`（仅 Handoff）；`PublicValue/RetainedValue` 后台含义不变；移除旧 `RetainedLabel/ShowRetainedValue/ShowRetainedRows` 公开开关；`TotalLine()` 只输出单一合计 |
+| 3 | 确认上缴是否二次确认 | **已解决**：单击直接提交，无二次确认弹窗；保留防双击/竞争/迟到回调/重复收取保护 | 保持：`Confirm` 单飞 + 双令牌；无确认弹窗 |
+| 4 | 越级交付门槛显示格式 | **已解决**：人物「伦警官」、标题「交付物品」、类别「成瘾品」、第一行当前交付价值、第二行要求价值、不足「尚缺 XX¢」、超额「超额不返还」、按钮「确认交付」、取消「取消交付」 | `TotalLine()/RequiredLine()/ShortfallLine()/OverageLine()` 与 `DonationSheetTexts.DefaultFor` 默认值 |
+| 5 | 不足时禁用按钮还是可点击反馈 | **已解决**：不足可点击，点击后调用既有 `LEN-OVER-SHORT`（"……这些还不够。"）；不收取物品、不扣好感、不增越界、不计服务次数、不登记成功历史、不占名额、不写待办；物品留台可补交或取消；不得以放开按钮为由让不足进入真实提交事务 | 拆分 `CanClickConfirm`（交互入口）与 `CanSubmit`（真实提交资格）；不足点击返回 `Submitted=false, Feedback=Short, DialogueId="LEN-OVER-SHORT"`，不调用 `IDonationCommitPort`、不改 epoch/状态 |
+| 6 | 超额不找零是否明示 | **已解决**：界面明确提示「超额不返还」；足额全收柜台真实成瘾品、不找零、不自动取最小子集、不收非成瘾品 | `OverageLine()` 在 `PublicValue > RequiredValue` 时输出「超额不返还」；`DonationCommitRequest` 携带全部行与 `PublicValue`，由端口按行状态整批处理 |
+| 7 | 关闭按钮与取消语义 | **已解决**：右上角 × 仅隐藏，不触发取消/收取/盘查/退台/结算/退出对话；隐藏后可重新显示；真正取消为柜台旁独立人物对话选项（参考原版"结束捐赠"位置）；不在面板内加第二个取消按钮；上缴取消沿用 D-67/68/71/83/96，越级取消回服务菜单（D-120）；ESC 原版行为待编码 A 实机核验，不自行定义为取消 | `Hide()` 只转 `Hidden`；`Show()` 需重新 `Refresh`；`Cancel()` 独立；视图 `OnCloseClicked` 仅在会话接受隐藏时隐藏窗口 |
+| 8 | 非成瘾品混放是否显示并标注留台 | **已解决**：不符合条件商品灰显 +「不接受」，不收取、不计入合计；越级中非成瘾品留台 | 同 #1；`DonationCommitRequest.Rows` 带行状态供端口只处理 `Collected` 行 |
+| 9 | 两面板最终标题/类别/页脚/按钮文案 | **已解决（界面展示方案）**：见 #4 与任务单第八节主动上缴文案；默认值不再带 `[候选]` 前缀，仍保留可配置性供剧情窗口润色 | `DonationSheetTexts.DefaultFor` 已改为已确认文案；不修改剧情权威文件 |
+| 10 | 成功流程、确认期间是否锁定 | **已解决**：成功后关闭面板并按既有流程播放反馈、回到对应菜单/结束交互；提交处理中防重复确认/取消竞争/迟到回调，仅在必要原子提交期间限制冲突操作，不造成永久锁定；真实死亡、隔离、交易失败不得走成功反馈 | `Confirm` 期间 `busy` 拒绝再次确认与取消/隐藏（意图延后到未成功时执行）；`Accepted` 才进 `Confirmed` 并触发 `Settled`；`Quarantined` 单独回调不作成功；`Failed/Short/Invalid/Busy` 保留面板可重试 |
+
+**仍未关闭的原版行为项**（需实机，非创作者裁决项）：
+- `ESC` 在本面板与对话同时存在时的原版行为（`CustomUIWindow.closeOnEscape=false`、原版 ESC 走暂停菜单且此时手动/自动保存被 `AutosaveHelper` 阻断）→ 编码 A 实机核验（V8），**不预设为取消**。
+- 第二份 `NegotiationTablet` prefab 实例与对话气泡共存时的层级/焦点/滚动（V1）。
+- 确认期间红铃/主菜单的实际交互顺序（V5、V13）。
 
 ## 九、调研证据与复现方式
 
 - 反编译只读证据保留在仓库外 `asm-analysis/`（未入库、未上传）：`NegociationUIManager.cs`、`StoreClient.cs`、`StoreClientUniqueList.cs`、`XmasHelper.cs`、`PlayerStore.cs`、`GameItem.cs`、`ItemFeature.cs`、`ItemFeatureList.cs`、`TabletUI.cs`、`NegotiationTabletFrame.cs`、`SoldItem.cs`、`SecData.cs`、`AutosaveHelper.cs`、`EscapeUIManager.cs`、`CustomUIManager.cs` 等。
 - 复核命令（只读，仓库外输出）：`ilspycmd -t NegociationUIManager <Assembly-CSharp.dll>`；`ilspycmd -t StoreClientUniqueList <...>` 等。`ilspycmd` 为本地临时工具，不入库、不分发。
 - 离线原型与测试见 `tests/spikes/lun-donation-ui/`，实测结果与接入建议见 `tests/reports/lun-donation-ui/prototype-report.md`。
+
+## 提交总控复核
+
+### 已完成及验证结果
+
+- 原版圣诞老人捐赠/议价平板完整调用链、A–N 逐项回答、三方案比较（`SellMultiple`/`SellItem`/`TakeDonation` 副作用清单）已完成并静态取证；方案 B 已获总控认可为下一阶段优先技术路线。
+- 2027-01-03 创作者 UI 裁决 10 项已在本报告第八节逐项登记为**已解决**，并在独立原型中落地（详见 `prototype-report.md`）。本裁决**尚未同步总控机制分支**（当前机制基线 `570eeaa`），本轮未修改总控权威文档。
+- 离线回归：43 项通过 / 0 失败 / 302 断言，退出码 0；Unity 适配层仅编译校验 0 警告 0 错误（未部署、未运行）。静态调查基于本地 `Assembly-CSharp.dll` SHA-256 `EF911B18…CDE59`（与项目 102-REV2 基线一致）。
+
+### 未解决的技术问题
+
+1. **ESC 行为未证实**：静态看平板窗口 `closeOnEscape=false`、ESC 走 `EscapeUIManager` 暂停菜单；实机是否吞键、是否遮挡面板、是否影响对话气泡需要编码 A 按 V8 核验。裁决要求不得自行把 ESC 定义为取消。
+2. **第二份平板 prefab 实例的运行期表现未证实**：`CustomUIManager.CreateWindow` 以独立 id 复用 `NegociationUIManager.tabletPrefab` 的层级、输入、滚动、焦点与关闭按钮行为只能实机确认（V1、V4、V13）。
+3. **估值口径差异（V6）**：原版 `GetNegociatedValue/GetDonationCreditValue` 不乘 `unitCount`，现有 `CounterPayment` 乘 `unitCount`；裁决要求真实金额必须与 `CounterPayment` 口径一致。原型新增 `DonationItemMath.TryStackTotal` 作为统一乘法入口并要求适配层传"该堆叠最终总价值"，但真实取值仍需实机比价后由编码 A 固定。
+4. **视图层在提交期间的行为**：`NativeDonationTabletView` 已改为"会话拒绝隐藏/取消时不改变窗口状态、按会话最终状态收尾"，但 Unity 主线程内端口是否可能触发同步回调/重入，只有实机可验证（V13）。
+5. 无 Harmony、无新存档字段、无原版全局状态修改；如后续实机发现必须 patch 原版，需重新提交总控评估。
+
+### 等待创作者裁决的事项
+
+- **无新增裁决项**。上一轮 10 项候选已由 2027-01-03 裁决关闭，原型默认文案已改为已确认展示方案。
+- 仅保留 `ShowNoChangeNote`（是否始终显示"超额不返还"）为可配置项，默认在超额时显示；如创作者希望始终常显，属文案配置，不属机制裁决。
+- 确认失败/隔离时除既有流程外的额外提示文案未获正式对白，原型仅提供事件与可配置文本，不构成新对白。
+
+### 与其他窗口的接口依赖
+
+- **编码 A（正式接入与实机）**：实现 `INativeDonationItemMapper`（背柜台 `GameItem` → `DonationCounterItem`，`Value` 用与 `CounterPayment` 一致的总价值）与 `IDonationCommitPort`（接入现有 `CounterPayment.ConfirmService / Confirm`，不得走 `SellMultiple`）；在 `CounterInteractions.Submit`（Handoff）与 `ServiceMenu.Payment`（Overpay）创建会话与视图；柜台旁独立对话选项调用 `CancelAndClose()`（返回 `false` 时不得销毁）；离场/强制关闭调用 `ForceClose()`；点击失败/不足通过 `Feedback` 事件接入，不足直接引用 `LEN-OVER-SHORT`。
+- **剧情窗口**：`LEN-OVER-SHORT` 及"……这些还不够。"来自剧情分支现有对白，本轮未修改；界面标题/类别/按钮/提示文字由剧情窗口按需润色（可配置，不改代码逻辑）。
+- **总控**：需把 2027-01-03 UI 裁决同步到机制分支文档；本轮报告仅作记录，不替代权威文档。
+
+### 下一阶段建议
+
+1. 编码 A 优先实机核验 V1、V2、V6、V10（面板共存、实时刷新零副作用、估值口径、不触发隐藏标签暴露），再验 V12、V13、V4。
+2. 实机确认 V6 后固定 mapper 的价值算法，再接入正式 `CounterPayment`；接入后由总控复核按钮可点击性（`CanClickConfirm`）与提交资格（`CanSubmit`）是否仍被正确区分。
+3. 本专项后续文档以本轮报告为准；物资投递专项按任务单在 `spike/lun-stash-delivery` 独立开展，不含任何 UI 专项提交。

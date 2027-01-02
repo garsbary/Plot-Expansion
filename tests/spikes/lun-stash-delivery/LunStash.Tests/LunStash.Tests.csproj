@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    离线投递原型测试（纯内存模拟，不启动游戏、不读写真实存档、不部署任何产物）。
+    只读链接正式仓库 Core 源码，用于验证真实 ServiceOrder.StageDrop / LunState / LunStateCodec 行为；
+    正式源码不会被修改。Newtonsoft.Json 仅用于正式编码器的序列化属性与 JSON 解析。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>LunStash.Tests</AssemblyName>
+    <RootNamespace>PlotExpansion.Spike.Stash.Tests</RootNamespace>
+    <NoWarn>$(NoWarn);CS0649;CS0169;CS0414;CS8600;CS8601;CS8602;CS8603;CS8604;CS8618</NoWarn>
+    <GameDir Condition="'$(GameDir)' == '' and '$(GAME_DIR)' != ''">$(GAME_DIR)</GameDir>
+    <ManagedDir>$(GameDir)\Probably Stolen_Data\Managed</ManagedDir>
+  </PropertyGroup>
+  <Target Name="CheckGameDir" BeforeTargets="PrepareForBuild" Condition="'$(GameDir)' == ''">
+    <Error Text="未找到 GameDir：请传 -p:GameDir=&quot;E:\SteamLibrary\steamapps\common\Probably Stolen&quot; 或设置 GAME_DIR（仅用于只读引用 Newtonsoft.Json.dll）。" />
+  </Target>
+
+  <ItemGroup>
+    <Compile Include="..\LunStash.Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\..\src\PlotExpansion\Core\*.cs" Link="FormalCore\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(ManagedDir)\Newtonsoft.Json.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

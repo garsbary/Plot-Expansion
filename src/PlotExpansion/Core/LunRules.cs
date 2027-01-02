@@ -6,7 +6,7 @@ namespace PlotExpansion.Core
     /// <summary>
     /// 伦警官线纯规则层（M1-A）。
     /// 只实现已审核的规则与数值；不读写存档、不访问任何游戏对象。
-    /// 变量命名按规格：`addictionTier`（成瘾档：0–3）与 `dailyExposureRate`（每日越界增量：0 / 1 / 1.5 / 2）分开；
+    /// 变量命名按规格：`addictionTier`（成瘾档：0–3）与 `dailyExposureRate`（根据路线、成瘾档、越界值与本轮成功服务数推导）分开；
     /// 周五判定公式：E = V + 5 × dailyExposureRate（V = 当前 exposure，E = 周五结算后预期越界值）。
     /// </summary>
     public static class LunRules
@@ -19,7 +19,7 @@ namespace PlotExpansion.Core
 
         public const double ExposureMin = 0.0;
         public const double ExposureMax = 30.0;
-        public const double ExposureStep = 0.5;
+        public const double ExposureStep = 0.25;
 
         /// <summary>清查判定阈值：V ≥ 30 或 E ≥ 30（含等号）。</summary>
         public const double InspectionThreshold = 30.0;
@@ -192,34 +192,21 @@ namespace PlotExpansion.Core
             return GetAddictionTier(state.Line, state.Addiction);
         }
 
-        /// <summary>
-        /// `dailyExposureRate`（每日越界增量）：由成瘾档查表。
-        /// 0 → 0、1 → 1、2 → 1.5、3 → 2。不是成瘾档本身。
-        /// </summary>
-        public static double GetDailyExposureRate(int addictionTier)
+        /// <summary>D-129 日增速。白线使用本轮受理次数和余值，灰线按成瘾档与次数封顶。</summary>
+        public static double GetDailyExposureRate(LunState state)
         {
-            switch (addictionTier)
-            {
-                case 1:
-                    return 1.0;
-                case 2:
-                    return 1.5;
-                case 3:
-                    return 2.0;
-                default:
-                    return 0.0;
-            }
+            if (state.Phase != LunPhases.Post || state.LunDead || state.DeathPending) return 0.0;
+            int count = state.ServiceCount;
+            if (state.Line == LunLines.White)
+                return count == 0 && state.Exposure == 0.0 ? 0.0 : 0.75 + 0.25 * Math.Min(3, Math.Max(1, count));
+
+            int tier = GetAddictionTier(state);
+            return tier == 0 ? 0.0 : Math.Min(2.0, 0.75 + 0.25 * (tier + Math.Min(4, count)));
         }
 
         // ───────────────────────── 越界与周五清查判定 ─────────────────────────
 
-        /// <summary>E = V + 5 × dailyExposureRate（V = exposure；不做封顶，判定时与 30 比较）。</summary>
-        public static double ExpectedExposure(double exposure, int addictionTier)
-        {
-            return exposure + ExposureForecastDays * GetDailyExposureRate(addictionTier);
-        }
-
-        /// <summary>按当前状态计算 E（内部先取 `addictionTier` 再查 `dailyExposureRate`）。</summary>
+        /// <summary>E = V + 5 × 日增速，不截顶。</summary>
         public static double ExpectedExposure(LunState state)
         {
             if (state == null)
@@ -227,20 +214,10 @@ namespace PlotExpansion.Core
                 throw new ArgumentNullException(nameof(state));
             }
 
-            return ExpectedExposure(state.Exposure, GetAddictionTier(state));
+            return state.Exposure + ExposureForecastDays * GetDailyExposureRate(state);
         }
 
-        /// <summary>
-        /// 周五对话结束判定：V ≥ 30 或 E ≥ 30（含等号）→ 触发内部清查。
-        /// 时机：周五当天每日开始 tick 已执行后，对话结束时调用。
-        /// </summary>
-        public static bool IsInspectionTriggered(double exposure, int addictionTier)
-        {
-            return exposure >= InspectionThreshold
-                || ExpectedExposure(exposure, addictionTier) >= InspectionThreshold;
-        }
-
-        /// <summary>按当前状态执行周五对话结束判定（不修改状态；清零/冻结由后续里程碑接入时处理）。</summary>
+        /// <summary>日增与交易结算后，判断是否达到周五内部清查阈值。</summary>
         public static bool IsInspectionTriggered(LunState state)
         {
             if (state == null)
@@ -248,10 +225,12 @@ namespace PlotExpansion.Core
                 throw new ArgumentNullException(nameof(state));
             }
 
-            return IsInspectionTriggered(state.Exposure, GetAddictionTier(state));
+            return state.Phase == LunPhases.Post && (state.Line == LunLines.White || state.Line == LunLines.Grey) &&
+                !state.LunDead && !state.DeathPending &&
+                (state.Exposure >= InspectionThreshold || ExpectedExposure(state) >= InspectionThreshold);
         }
 
-        /// <summary>把越界值夹到 0–30，并按 0.5 最小步长取整（四舍五入到最近半点）。</summary>
+        /// <summary>把越界值夹到 0–30，并按 0.25 最小步长取整。</summary>
         public static double ClampExposure(double value)
         {
             double clamped = value < ExposureMin ? ExposureMin : (value > ExposureMax ? ExposureMax : value);
@@ -270,7 +249,7 @@ namespace PlotExpansion.Core
             return snapped;
         }
 
-        /// <summary>越界增减：结果限定 0–30、步长 0.5。</summary>
+        /// <summary>越界增减：结果限定 0–30、步长 0.25。</summary>
         public static double AddExposure(double current, double delta)
         {
             return ClampExposure(current + delta);
@@ -280,8 +259,7 @@ namespace PlotExpansion.Core
         /// 每日越界 tick（日切用）：带持久化去重水位 `LastExposureTickDay`。
         /// 仅当 `day &gt;= 1` 且 `day &gt; state.LastExposureTickDay` 时执行当日处理，并**无条件**写回
         /// `state.LastExposureTickDay = day`（白线 / `pre` / 冻结日 / 已达 30 也算该日已处理）。
-        /// 涨越界条件仍为：灰线、`phase=post`、`day &gt; frozenUntilDay`、`rate &gt; 0`；加当天的 `dailyExposureRate`。
-        /// 白线不加；冻结日（含冻结结束的周三当天）不加；跨多日只按传入当天执行一次、不补算中间日；
+        /// D26 起按当前路线增长。冻结日及未结清查不涨，跳日不补算。
         /// 日期回拨或同一天重复调用直接返回 false、不改状态。
         /// 返回是否实际改变了 exposure。调用顺序：每天开始时执行一次（含周五当天）；
         /// 周五对话结束再用更新后的 V 计算 E = V + 5 × dailyExposureRate。
@@ -301,14 +279,13 @@ namespace PlotExpansion.Core
             // 先推进水位：无论当天是否实际加越界，同一游戏日都只处理一次。
             state.LastExposureTickDay = day;
 
-            if (!string.Equals(state.Line, LunLines.Grey, StringComparison.Ordinal)
-                || !string.Equals(state.Phase, LunPhases.Post, StringComparison.Ordinal)
-                || day < 26 || day <= state.FrozenUntilDay)
+            if (day < 26 || day <= state.FrozenUntilDay ||
+                state.Inspection?.Status == "paper" || state.Inspection?.Status == "auditor")
             {
                 return false;
             }
 
-            double rate = GetDailyExposureRate(GetAddictionTier(state));
+            double rate = GetDailyExposureRate(state);
             if (rate <= 0.0)
             {
                 return false;

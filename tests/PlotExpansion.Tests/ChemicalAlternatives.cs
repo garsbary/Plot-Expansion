@@ -85,6 +85,7 @@ namespace PlotExpansion.Tests
                         fatal?4:6,fatal?2:3),
                     (state.DeathPending,state.Visit.ServiceUsed,state.Favor,state.Exposure,
                         state.OverreachHistory,state.ServiceHistory));
+                Check("D-130 only successful service counts", fatal?0:1,state.ServiceCount);
                 Check("D-127 outstanding orders", (!fatal,fatal?0:34,fatal?0:2),
                     (state.InspectionReplaceArmed,state.EvidenceRemoveDay,state.StashDeliveries.Count));
                 Check("D-126 independent source", !fatal && euphoria>=1000, state.Visit.OverturnAddiction);

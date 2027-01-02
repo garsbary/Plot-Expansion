@@ -81,7 +81,7 @@ namespace PlotExpansion
             ModHelper.AddDebugFunction(modId, CategoryEdit, "好感 -10", Wrap("好感 -10", () => EditFavor(-10)));
             ModHelper.AddDebugFunction(modId, CategoryEdit, "成瘾 +1", Wrap("成瘾 +1", () => EditAddiction(1)));
             ModHelper.AddDebugFunction(modId, CategoryEdit, "成瘾 -1", Wrap("成瘾 -1", () => EditAddiction(-1)));
-            ModHelper.AddDebugFunction(modId, CategoryEdit, "越界 +0.5", Wrap("越界 +0.5", () => EditExposure(0.5)));
+            ModHelper.AddDebugFunction(modId, CategoryEdit, "越界 +0.25", Wrap("越界 +0.25", () => EditExposure(0.25)));
             ModHelper.AddDebugFunction(modId, CategoryEdit, "越界 -1", Wrap("越界 -1", () => EditExposure(-1.0)));
             ModHelper.AddDebugFunction(modId, CategoryEdit, "切换白线/灰线", Wrap("切换白线/灰线", ToggleLine));
             ModHelper.AddDebugFunction(modId, CategoryEdit, "推进一个晋升机会", Wrap("推进一个晋升机会", AdvanceOpportunity));
@@ -390,11 +390,11 @@ namespace PlotExpansion
                     + ", lunReviewedAtRank=" + copy.ReviewFlags.LunReviewedAtRank + "}"));
 
             int tier = LunRules.GetAddictionTier(copy.Line, copy.Addiction);
-            double rate = LunRules.GetDailyExposureRate(tier);
+            double rate = LunRules.GetDailyExposureRate(copy);
             double expected = LunRules.ExpectedExposure(copy);
             int calculatedRank = LunRules.CalculateRank(copy);
             bool inspectionTriggered = LunRules.IsInspectionTriggered(copy);
-            log.Log("派生值：addictionTier=" + tier + "；dailyExposureRate=" + Fmt(rate)
+            log.Log("清查：serviceCount=" + copy.ServiceCount + "；addictionTier=" + tier + "；dailyExposureRate=" + Fmt(rate)
                 + "；E(ExpectedExposure)=" + Fmt(expected)
                 + "；rank(CalculateRank)=" + calculatedRank
                 + "；isInspectionTriggered=" + inspectionTriggered);
@@ -1113,20 +1113,16 @@ namespace PlotExpansion
             SelfCheck(ref pass, ref fail, "addictionTier 白线 12→0", LunRules.GetAddictionTier(LunLines.White, 12) == 0, LunRules.GetAddictionTier(LunLines.White, 12));
             SelfCheck(ref pass, ref fail, "addictionTier 未定线 12→0", LunRules.GetAddictionTier(LunLines.Unset, 12) == 0, LunRules.GetAddictionTier(LunLines.Unset, 12));
 
-            // 每日越界增量表
-            SelfCheck(ref pass, ref fail, "dailyExposureRate 档0→0", Math.Abs(LunRules.GetDailyExposureRate(0) - 0.0) < 1e-9, Fmt(LunRules.GetDailyExposureRate(0)));
-            SelfCheck(ref pass, ref fail, "dailyExposureRate 档1→1", Math.Abs(LunRules.GetDailyExposureRate(1) - 1.0) < 1e-9, Fmt(LunRules.GetDailyExposureRate(1)));
-            SelfCheck(ref pass, ref fail, "dailyExposureRate 档2→1.5", Math.Abs(LunRules.GetDailyExposureRate(2) - 1.5) < 1e-9, Fmt(LunRules.GetDailyExposureRate(2)));
-            SelfCheck(ref pass, ref fail, "dailyExposureRate 档3→2", Math.Abs(LunRules.GetDailyExposureRate(3) - 2.0) < 1e-9, Fmt(LunRules.GetDailyExposureRate(3)));
+            var forecast = new LunState { Phase = LunPhases.Post, Line = LunLines.White, ServiceCount = 2, Exposure = 23.5 };
+            double forecastRate = LunRules.GetDailyExposureRate(forecast);
+            SelfCheck(ref pass, ref fail, "白线 C=2 日增 1.25", forecastRate == 1.25, Fmt(forecastRate));
+            double expected = LunRules.ExpectedExposure(forecast);
+            SelfCheck(ref pass, ref fail, "E=29.75 未达清查阈值", expected == 29.75 && !LunRules.IsInspectionTriggered(forecast), Fmt(expected));
+            forecast.Exposure = 23.75;
+            SelfCheck(ref pass, ref fail, "E=30 达清查阈值", LunRules.IsInspectionTriggered(forecast),
+                Fmt(LunRules.ExpectedExposure(forecast)));
 
-            // E 公式与 ≥30 判定
-            double e1 = LunRules.ExpectedExposure(10.0, 3);
-            SelfCheck(ref pass, ref fail, "E=V+5×rate（V=10,档3→20）", Math.Abs(e1 - 20.0) < 1e-9, Fmt(e1));
-            SelfCheck(ref pass, ref fail, "清查判定 V=19.5,档3→E=29.5 不触发", !LunRules.IsInspectionTriggered(19.5, 3), LunRules.IsInspectionTriggered(19.5, 3));
-            SelfCheck(ref pass, ref fail, "清查判定 V=20,档3→E=30 触发（含等号）", LunRules.IsInspectionTriggered(20.0, 3), LunRules.IsInspectionTriggered(20.0, 3));
-            SelfCheck(ref pass, ref fail, "清查判定 V=30,档0→触发", LunRules.IsInspectionTriggered(30.0, 0), LunRules.IsInspectionTriggered(30.0, 0));
-
-            // 越界夹取与 0.5 步长
+            // 越界夹取与 0.25 步长
             SelfCheck(ref pass, ref fail, "AddExposure(29.5,+1)=30", Math.Abs(LunRules.AddExposure(29.5, 1.0) - 30.0) < 1e-9, Fmt(LunRules.AddExposure(29.5, 1.0)));
             SelfCheck(ref pass, ref fail, "AddExposure(0,-1)=0", Math.Abs(LunRules.AddExposure(0.0, -1.0) - 0.0) < 1e-9, Fmt(LunRules.AddExposure(0.0, -1.0)));
             SelfCheck(ref pass, ref fail, "AddExposure(1,+0.5)=1.5", Math.Abs(LunRules.AddExposure(1.0, 0.5) - 1.5) < 1e-9, Fmt(LunRules.AddExposure(1.0, 0.5)));
@@ -1144,7 +1140,7 @@ namespace PlotExpansion
                 tickDay6 + "|E=" + Fmt(tickState.Exposure));
             LunState whiteTick = new LunState { Phase = LunPhases.Post, Line = LunLines.White, Addiction = 5, Exposure = 4.0, LastExposureTickDay = 0 };
             bool whiteTickResult = LunRules.ApplyDailyExposureTick(whiteTick, 3);
-            SelfCheck(ref pass, ref fail, "tick 白线不加越界但水位推进", !whiteTickResult && Math.Abs(whiteTick.Exposure - 4.0) < 1e-9 && whiteTick.LastExposureTickDay == 3,
+            SelfCheck(ref pass, ref fail, "tick D26 前白线只推水位", !whiteTickResult && Math.Abs(whiteTick.Exposure - 4.0) < 1e-9 && whiteTick.LastExposureTickDay == 3,
                 whiteTickResult + "|E=" + Fmt(whiteTick.Exposure) + "|water=" + whiteTick.LastExposureTickDay);
 
             // 好感夹取

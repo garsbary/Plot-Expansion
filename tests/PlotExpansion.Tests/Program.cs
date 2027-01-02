@@ -110,73 +110,57 @@ namespace PlotExpansion.Tests
             Check("addictionTier：line=grey addiction=12", 3, LunRules.GetAddictionTier(LunLines.Grey, 12));
             Check("addictionTier：line=white addiction=9（白线恒 0）", 0, LunRules.GetAddictionTier(LunLines.White, 9));
             Check("addictionTier：line=空 addiction=9（未定线恒 0）", 0, LunRules.GetAddictionTier(LunLines.Unset, 9));
-
-            Check("dailyExposureRate：tier=0", 0.0, LunRules.GetDailyExposureRate(0));
-            Check("dailyExposureRate：tier=1", 1.0, LunRules.GetDailyExposureRate(1));
-            Check("dailyExposureRate：tier=2", 1.5, LunRules.GetDailyExposureRate(2));
-            Check("dailyExposureRate：tier=3", 2.0, LunRules.GetDailyExposureRate(3));
-
-            var whiteState = new LunState { Phase = LunPhases.Post, Line = LunLines.White, Addiction = 12 };
-            Check("state：白线 addiction=12 → addictionTier=0、dailyExposureRate=0",
-                "0/0.0",
-                LunRules.GetAddictionTier(whiteState) + "/" + Fmt(LunRules.GetDailyExposureRate(LunRules.GetAddictionTier(whiteState))));
-
-            var greyState = new LunState { Phase = LunPhases.Post, Line = LunLines.Grey, Addiction = 9 };
-            Check("state：灰线 addiction=9 → addictionTier=3、dailyExposureRate=2",
-                "3/2.0",
-                LunRules.GetAddictionTier(greyState) + "/" + Fmt(LunRules.GetDailyExposureRate(LunRules.GetAddictionTier(greyState))));
         }
 
         private static void TestExposureForecastAndTrigger()
         {
-            Section("2. E = V + 5 × dailyExposureRate 与周五触发边界（V ≥ 30 或 E ≥ 30，含等号）");
-
-            Check("E：V=20, tier=3(rate=2) → 20+10", 30.0, LunRules.ExpectedExposure(20.0, 3));
-            Check("触发：V=20, tier=3 → E=30（等号）", true, LunRules.IsInspectionTriggered(20.0, 3));
-            Check("E：V=19.5, tier=3 → 29.5", 29.5, LunRules.ExpectedExposure(19.5, 3));
-            Check("触发：V=19.5, tier=3 → E=29.5 不触发", false, LunRules.IsInspectionTriggered(19.5, 3));
-
-            Check("E：V=22.5, tier=2(rate=1.5) → 30", 30.0, LunRules.ExpectedExposure(22.5, 2));
-            Check("触发：V=22.5, tier=2 → E=30（等号）", true, LunRules.IsInspectionTriggered(22.5, 2));
-            Check("E：V=22, tier=2 → 29.5", 29.5, LunRules.ExpectedExposure(22.0, 2));
-            Check("触发：V=22, tier=2 → E=29.5 不触发", false, LunRules.IsInspectionTriggered(22.0, 2));
-
-            Check("E：V=25, tier=1(rate=1) → 30", 30.0, LunRules.ExpectedExposure(25.0, 1));
-            Check("触发：V=25, tier=1 → E=30（等号）", true, LunRules.IsInspectionTriggered(25.0, 1));
-            Check("触发：V=24.5, tier=1 → E=29.5 不触发", false, LunRules.IsInspectionTriggered(24.5, 1));
-
-            Check("E：白线(tier=0) V=29.5 → E=V=29.5", 29.5, LunRules.ExpectedExposure(29.5, 0));
-            Check("触发：白线 V=29.5 → 不触发", false, LunRules.IsInspectionTriggered(29.5, 0));
-            Check("触发：白线 V=30 → E=V=30 触发", true, LunRules.IsInspectionTriggered(30.0, 0));
-            Check("触发：V ≥ 30 直接触发（tier=0）", true, LunRules.IsInspectionTriggered(30.0, 0));
-            Check("触发：灰线 tier=1、V=30（V ≥ 30 直接触发）", true, LunRules.IsInspectionTriggered(30.0, 1));
-
-            var grey = GreyPost(9, 20.0);
-            Check("state：灰线 addiction=9（tier=3）V=20 → E", 30.0, LunRules.ExpectedExposure(grey));
-            Check("state：灰线 addiction=9 V=20 → 触发", true, LunRules.IsInspectionTriggered(grey));
-            grey.Exposure = 19.5;
-            Check("state：灰线 addiction=9 V=19.5 → 不触发", false, LunRules.IsInspectionTriggered(grey));
-            Check("state：灰线 addiction=9 V=19.5 → E", 29.5, LunRules.ExpectedExposure(grey));
-
-            var white = new LunState { Phase = LunPhases.Post, Line = LunLines.White, Addiction = 12, Exposure = 30.0 };
-            Check("state：白线 addiction=12 V=30 → 触发（白线 rate=0，E=V）", true, LunRules.IsInspectionTriggered(white));
-            white.Exposure = 29.5;
-            Check("state：白线 addiction=12 V=29.5 → 不触发", false, LunRules.IsInspectionTriggered(white));
+            Section("2. 双线日增速与周五清查阈值");
+            double[,] rates = {
+                { 0.0, 1.0, 1.25, 1.5 },
+                { 1.0, 1.25, 1.5, 1.75 },
+                { 1.25, 1.5, 1.75, 2.0 },
+                { 1.5, 1.75, 2.0, 2.0 },
+                { 1.5, 2.0, 2.0, 2.0 }
+            };
+            foreach (int count in new[] { 0, 1, 2, 3, 4, 10, int.MaxValue })
+            for (int tier = 0; tier < 4; tier++)
+            {
+                var model = GreyPost(new[] { 0, 1, 5, 9 }[tier], 0);
+                if (tier == 0) model.Line = LunLines.White;
+                model.ServiceCount = count;
+                Check($"D-129 count {count} tier {tier}", rates[Math.Min(count, 4), tier], LunRules.GetDailyExposureRate(model));
+            }
+            var white = new LunState { Phase = LunPhases.Post, Line = LunLines.White, ServiceCount = 2 };
+            foreach (double value in new[] { 23.5, 23.75, 24.0, 30.0 })
+            {
+                white.Exposure = value;
+                Check("D-130 white threshold", (value + 6.25, value >= 23.75),
+                    (LunRules.ExpectedExposure(white), LunRules.IsInspectionTriggered(white)));
+            }
+            white.DeathPending = true;
+            Check("D-130 terminal never triggers", false, LunRules.IsInspectionTriggered(white));
+            var grey = GreyPost(5, 17.75);
+            grey.ServiceCount = 2;
+            Check("D-129 grey two services", 1.75, LunRules.GetDailyExposureRate(grey));
+            grey.Line = LunLines.White;
+            Check("D-129 recovery keeps exposure and uses white rate", (17.75, 2, 1.25),
+                (grey.Exposure, grey.ServiceCount, LunRules.GetDailyExposureRate(grey)));
         }
 
         private static void TestExposureOperationsAndDailyTick()
         {
-            Section("3. 越界增减（0–30、步长 0.5）与每日 tick 去重（lastExposureTickDay，含周五时序）");
+            Section("3. 越界增减（0–30、步长 0.25）与每日 tick 去重（lastExposureTickDay，含周五时序）");
 
             Check("AddExposure(0, 0.5)", 0.5, LunRules.AddExposure(0.0, 0.5));
             Check("AddExposure(10, 1.5)", 11.5, LunRules.AddExposure(10.0, 1.5));
             Check("AddExposure(29.5, 2) → 封顶 30", 30.0, LunRules.AddExposure(29.5, 2.0));
             Check("AddExposure(0, -1) → 下限 0", 0.0, LunRules.AddExposure(0.0, -1.0));
-            Check("ClampExposure(1.2) → 按 0.5 步长取 1.0", 1.0, LunRules.ClampExposure(1.2));
-            Check("ClampExposure(1.3) → 按 0.5 步长取 1.5", 1.5, LunRules.ClampExposure(1.3));
+            Check("ClampExposure(1.2) 按 0.25 步长取 1.25", 1.25, LunRules.ClampExposure(1.2));
+            Check("ClampExposure(1.3) 按 0.25 步长取 1.25", 1.25, LunRules.ClampExposure(1.3));
 
             // ── 基础 tick 与同日去重 ──
-            var tick = GreyPost(9, 5.0); // tier 3 → rate 2
+            var tick = GreyPost(9, 5.0);
+            tick.ServiceCount = 2;
             Check("tick：初始水位 lastExposureTickDay=0（默认）", 0, tick.LastExposureTickDay);
             Check("tick：灰线 post day=26 frozenUntilDay=0 exposure=5 → 涨", true, LunRules.ApplyDailyExposureTick(tick, 26));
             Check("tick：涨后 exposure=7", 7.0, tick.Exposure);
@@ -190,6 +174,7 @@ namespace PlotExpansion.Tests
 
             // ── 冻结日与解冻 ──
             var frozen = GreyPost(9, 5.0);
+            frozen.ServiceCount = 2;
             frozen.FrozenUntilDay = 35;
             Check("tick：冻结日 day=35（= frozenUntilDay）不涨", false, LunRules.ApplyDailyExposureTick(frozen, 35));
             Check("tick：冻结日 exposure 保持 5", 5.0, frozen.Exposure);
@@ -201,7 +186,11 @@ namespace PlotExpansion.Tests
             Check("tick：解冻后 exposure=7", 7.0, frozen.Exposure);
             Check("tick：解冻后水位=36", 36, frozen.LastExposureTickDay);
 
-            // ── pre / 白线：不涨但推进水位 ──
+            frozen.Inspection = new InspectionState { Status = "auditor" };
+            Check("D-131 unresolved audit holds after Wednesday", false, LunRules.ApplyDailyExposureTick(frozen, 37));
+            Check("D-131 unresolved audit still advances the watermark", (7.0, 37), (frozen.Exposure, frozen.LastExposureTickDay));
+
+            // ── pre / D26 前：只推进水位 ──
             var pre = new LunState { Phase = LunPhases.Pre, Line = LunLines.Grey, Addiction = 9, Exposure = 5.0 };
             Check("tick：phase=pre day=1 不涨", false, LunRules.ApplyDailyExposureTick(pre, 1));
             Check("tick：phase=pre exposure 保持 5", 5.0, pre.Exposure);
@@ -216,9 +205,12 @@ namespace PlotExpansion.Tests
             Check("tick：白线同日重复 day=1 → 拒绝", false, LunRules.ApplyDailyExposureTick(white, 1));
             Check("tick：白线 day=2 仍不涨、水位到 2", 2, AdvanceTickAndGetWatermark(white, 2));
             Check("tick：白线 exposure 仍 5", 5.0, white.Exposure);
+            Check("D-129 old white residual adds at D26", true, LunRules.ApplyDailyExposureTick(white, 26));
+            Check("D-129 old white count remains zero", (6.0, 0), (white.Exposure, white.ServiceCount));
 
             // ── rate 1.5 / 封顶 / 已 30 ──
-            var half = GreyPost(5, 10.0); // tier 2 → rate 1.5
+            var half = GreyPost(5, 10.0);
+            half.ServiceCount = 1;
             Check("tick：tier=2(rate=1.5) day=28 exposure=10 → 涨", true, LunRules.ApplyDailyExposureTick(half, 28));
             Check("tick：tier=2 涨后 exposure=11.5", 11.5, half.Exposure);
             Check("tick：tier=2 水位=28", 28, half.LastExposureTickDay);
@@ -238,6 +230,7 @@ namespace PlotExpansion.Tests
 
             // ── 日期回拨 / 跳日 / 非法 day / 旧档默认 ──
             var rollback = GreyPost(9, 5.0);
+            rollback.ServiceCount = 2;
             Check("tick：day=30 首次 → 涨至 7", true, LunRules.ApplyDailyExposureTick(rollback, 30));
             Check("tick：day=30 后 exposure=7", 7.0, rollback.Exposure);
             Check("tick：日期回拨 day=29 → 拒绝", false, LunRules.ApplyDailyExposureTick(rollback, 29));
@@ -248,6 +241,7 @@ namespace PlotExpansion.Tests
             Check("tick：day=31 后 exposure=9、水位=31", "9.0/31", Fmt(rollback.Exposure) + "/" + rollback.LastExposureTickDay);
 
             var jump = GreyPost(9, 5.0);
+            jump.ServiceCount = 2;
             Check("tick 跳日：day=30 首次执行 → 7", true, LunRules.ApplyDailyExposureTick(jump, 30));
             Check("tick 跳日：day=30 → day=33 只执行一次（+2 而非 +6）", true, LunRules.ApplyDailyExposureTick(jump, 33));
             Check("tick 跳日：跳日后 exposure=9（不补算 31/32）", 9.0, jump.Exposure);
@@ -263,19 +257,20 @@ namespace PlotExpansion.Tests
 
             var legacy = GreyPost(9, 5.0); // LastExposureTickDay 默认 0
             Check("tick 旧档默认：LastExposureTickDay=0 可处理 D26", true, LunRules.ApplyDailyExposureTick(legacy, 26));
-            Check("tick 旧档默认：D26 后 exposure=7、水位=26", "7.0/26", Fmt(legacy.Exposure) + "/" + legacy.LastExposureTickDay);
+            Check("tick 旧档默认：D26 后 exposure=6.5、水位=26", "6.5/26", Fmt(legacy.Exposure) + "/" + legacy.LastExposureTickDay);
 
             var persisted = GreyPost(9, 5.0);
             persisted.LastExposureTickDay = 44;
             Check("tick 已持久化水位：day=44 同日拒绝", false, LunRules.ApplyDailyExposureTick(persisted, 44));
             Check("tick 已持久化水位：拒绝后 exposure=5、水位=44", "5.0/44", Fmt(persisted.Exposure) + "/" + persisted.LastExposureTickDay);
             Check("tick 已持久化水位：day=45 正常涨", true, LunRules.ApplyDailyExposureTick(persisted, 45));
-            Check("tick 已持久化水位：day=45 后 exposure=7、水位=45", "7.0/45", Fmt(persisted.Exposure) + "/" + persisted.LastExposureTickDay);
+            Check("tick 已持久化水位：day=45 后 exposure=6.5、水位=45", "6.5/45", Fmt(persisted.Exposure) + "/" + persisted.LastExposureTickDay);
 
             // ── 周五时序（T-08）：周五当天每日开始先 tick 一次；对话结束再用更新后的 V 判 E ──
             // D26 是周五（第 1 天周一）。tier=3 → rate=2：
             //   对话前 V=18 → 周五开始 tick 后 V=20 → 对话结束 E = 20 + 5×2 = 30 → 触发。
             var friday = GreyPost(12, 18.0);
+            friday.ServiceCount = 2;
             Check("周五时序：日切 tick 前 V=18, E=28 → 尚未触发", false, LunRules.IsInspectionTriggered(friday));
             Check("周五时序：周五每日开始 tick（day=26）执行", true, LunRules.ApplyDailyExposureTick(friday, 26));
             Check("周五时序：tick 后当前 V=20", 20.0, friday.Exposure);
@@ -285,6 +280,7 @@ namespace PlotExpansion.Tests
             Check("周五时序：对话结束 E=20+5×2=30 → 触发", true, LunRules.IsInspectionTriggered(friday));
 
             var fridayBelow = GreyPost(12, 16.0);
+            fridayBelow.ServiceCount = 2;
             Check("周五时序对照：tick（day=26）执行", true, LunRules.ApplyDailyExposureTick(fridayBelow, 26));
             Check("周五时序对照：tick 后 V=18", 18.0, fridayBelow.Exposure);
             Check("周五时序对照：对话结束 E=18+10=28 → 不触发", false, LunRules.IsInspectionTriggered(fridayBelow));
@@ -1032,7 +1028,7 @@ namespace PlotExpansion.Tests
         // ───────────────────────── M1-B-1：LunStateCodec（A 组） ─────────────────────────
 
         private const string AllTopLevelKeys =
-            "schema,phase,line,favor,addiction,exposure,frozenUntilDay,lastExposureTickDay,rank,opps,pendingReport,reportedMask,thirdReachedGrey," +
+            "schema,phase,line,favor,addiction,exposure,serviceCount,frozenUntilDay,lastExposureTickDay,rank,opps,pendingReport,reportedMask,thirdReachedGrey," +
             "peace,peaceDays,patrolDay,lastOpening,overreachOffered,overreachHistory,serviceHistory,historyUnknown,riotPlanned," +
             "earlyTradeMask,lastEarlyDay,addictionWeek,weeklyAddictionGained,d12RefusalSpoken,d12MedicalSold,assailantReported,sanapusSeen,sanapusDenied,okomoxiIntroduced,lastVisitDay,visit,pendingAddictionDelta,pendingAddictionReduction,thanksPending,priorPending,lowPotencyFeedbackPending," +
             "inspectionReplaceArmed,evidenceRemoveDay,stashDeliveries,contrabandTotal,inspection,routineReview," +
@@ -1057,7 +1053,7 @@ namespace PlotExpansion.Tests
                 names.Add(p.Name);
             }
 
-            Check("A-01 顶层字段数量", 49, names.Count);
+            Check("A-01 顶层字段数量", 50, names.Count);
             Check("A-01 顶层字段名称与顺序（§5.1）", AllTopLevelKeys, string.Join(",", names));
 
             bool dok = LunStateCodec.TryDeserialize(defaultJson, out LunState parsedDefault, out string derr);
@@ -1142,7 +1138,7 @@ namespace PlotExpansion.Tests
             string fullAgain = LunStateCodec.TrySerialize(back, out string fullJson2, out _) ? fullJson2 : "<失败>";
             Check("A-02 全字段状态往返后再次序列化逐字符一致", fullJson, fullAgain);
 
-            CheckTypeJsonProperty(typeof(LunState), 49, AllTopLevelKeys);
+            CheckTypeJsonProperty(typeof(LunState), 50, AllTopLevelKeys);
             CheckTypeJsonProperty(typeof(Opportunity), 2, "state,day");
             CheckTypeJsonProperty(typeof(PendingReport), 2, "oppId,weekday");
             CheckTypeJsonProperty(typeof(VisitSnapshot), 13,
@@ -1397,6 +1393,15 @@ namespace PlotExpansion.Tests
             ExpectJsonOk("A-14 exposure=0.5 边界", "{\"exposure\":0.5}");
             ExpectJsonOk("A-14 exposure=17.5 步长内", "{\"exposure\":17.5}");
             ExpectJsonOk("A-14 exposure=30 边界", "{\"exposure\":30}");
+
+            ExpectJsonOk("D-129 exposure=23.75 and exact count", "{\"exposure\":23.75,\"serviceCount\":12}");
+            ExpectJsonFail("D-129 exposure=0.1", "{\"exposure\":0.1}");
+            ExpectJsonFail("D-129 exposure is finite", "{\"exposure\":1e309}");
+            foreach(string invalidCount in new[] { "-1", "1.0", "\"1\"", "true", "null", "2147483648" })
+                ExpectJsonFail("D-129 strict serviceCount "+invalidCount, "{\"serviceCount\":"+invalidCount+"}");
+            Check("D-129 old missing count and half-point state", true,
+                LunStateCodec.TryDeserialize("{\"exposure\":17.5,\"lastExposureTickDay\":33}", out var priorAudit, out _)
+                && priorAudit.ServiceCount==0 && priorAudit.Exposure==17.5 && priorAudit.LastExposureTickDay==33);
 
             ExpectJsonFail("A-14 rank=-1", "{\"rank\":-1}");
             ExpectJsonFail("A-14 rank=6", "{\"rank\":6}");

@@ -40,9 +40,13 @@ namespace PlotExpansion.Core
         [JsonProperty("addiction")]
         public int Addiction { get; set; }
 
-        /// <summary>越界值（0–30，最小步长 0.5）。</summary>
+        /// <summary>越界值（0–30，最小步长 0.25）。</summary>
         [JsonProperty("exposure")]
         public double Exposure { get; set; }
+
+        /// <summary>本轮成功受理的服务次数。旧档缺少此字段时从零开始。</summary>
+        [JsonProperty("serviceCount")]
+        public int ServiceCount { get; set; }
 
         /// <summary>每日越界 tick 冻结到哪一天（清查周三结束日）；0 = 未冻结。</summary>
         [JsonProperty("frozenUntilDay")]

@@ -54,9 +54,9 @@ namespace PlotExpansion.Tests
             grey.Addiction = 5;
             Check("arrival tier locked",false,LunRules.ApplyDailyExposureTick(grey,26));
             Check("first day",1.0,grey.Exposure);
-            Check("post trade forecast",8.5,LunRules.ExpectedExposure(grey));
+            Check("post trade forecast",7.25,LunRules.ExpectedExposure(grey));
             LunRules.ApplyDailyExposureTick(grey,27);
-            Check("next day",2.5,grey.Exposure);
+            Check("next day",2.25,grey.Exposure);
             foreach (bool spoken in new[]{false,true})
             foreach (bool sold in new[]{false,true})
             {

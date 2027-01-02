@@ -68,6 +68,7 @@ namespace PlotExpansion.Core
                 return true;
             }
 
+            int serviceCount=checked(s.ServiceCount+1);
             int fee=LunRules.GetServiceFavorCost(target);
             switch(target)
             {
@@ -77,6 +78,7 @@ namespace PlotExpansion.Core
                     DeliverDay=checked(day+3),PoolVersion=1,Seed=seed}); break;
             }
             s.Favor-=fee;
+            s.ServiceCount=serviceCount;
             s.Exposure=LunRules.AddExposure(s.Exposure,LunRules.GetTotalServiceExposureGain(v.RankAtArrival,target));
             if(required>0)
             {

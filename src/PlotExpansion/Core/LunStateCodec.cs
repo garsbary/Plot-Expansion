@@ -27,7 +27,6 @@ namespace PlotExpansion.Core
         /// <summary>允许的最大 JSON 嵌套深度（本模型最深 3 层：根 → visit → reductionItemIds）。</summary>
         public const int MaxJsonDepth = 16;
 
-        private const double ExposureStepTolerance = 1e-9;
 
         private static readonly string[] PhaseValues = { LunPhases.Pre, LunPhases.Post };
         private static readonly string[] LineValues = { LunLines.Unset, LunLines.White, LunLines.Grey };
@@ -41,7 +40,7 @@ namespace PlotExpansion.Core
 
         private static readonly HashSet<string> TopLevelFields = new HashSet<string>(StringComparer.Ordinal)
         {
-            "schema", "phase", "line", "favor", "addiction", "exposure", "frozenUntilDay",
+            "schema", "phase", "line", "favor", "addiction", "exposure", "serviceCount", "frozenUntilDay",
             "lastExposureTickDay", "rank", "opps", "pendingReport", "earlyTradeMask", "lastEarlyDay",
             "addictionWeek", "weeklyAddictionGained",
             "reportedMask", "thirdReachedGrey",
@@ -307,6 +306,12 @@ namespace PlotExpansion.Core
                 }
 
                 s.Exposure = v;
+            }
+
+            if (TryGetProperty(root, "serviceCount", out t))
+            {
+                if (!TryInt(t, "serviceCount", 0, int.MaxValue, out int count, out error)) return false;
+                s.ServiceCount = count;
             }
 
             if (TryGetProperty(root, "frozenUntilDay", out t))
@@ -1377,10 +1382,10 @@ namespace PlotExpansion.Core
                 return false;
             }
 
-            double doubled = d * 2.0;
-            if (Math.Abs(doubled - Math.Round(doubled)) > ExposureStepTolerance)
+            double steps = d / LunRules.ExposureStep;
+            if (steps != Math.Truncate(steps))
             {
-                error = path + ": 必须是 0.5 的整数倍";
+                error = path + ": 必须是 0.25 的整数倍";
                 return false;
             }
 

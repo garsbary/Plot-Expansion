@@ -11,6 +11,8 @@ namespace PlotExpansion.Tests
         {
             if (!LunStateCodec.TryDeserialize(Console.ReadLine(), out var s, out _) ||
                 s.AddictionWeek != 4 || s.WeeklyAddictionGained != 2 || s.Addiction != 11 ||
+                s.Exposure != 23.75 || s.ServiceCount != 7 || s.LastExposureTickDay != 26 ||
+                LunRules.ApplyDailyExposureTick(s,26) ||
                 !s.D12MedicalSold || s.D12RefusalSpoken || s.EarlyTradeMask != 1 ||
                 s.LastEarlyDay != 23 || s.LastVisitDay != 26) return 1;
             s.Visit = new VisitSnapshot { Day = 28, Kind = "fri" };
@@ -104,6 +106,9 @@ namespace PlotExpansion.Tests
                 s.D12MedicalSold = true;
                 s.LastEarlyDay = 23;
                 s.LastVisitDay = 26;
+                s.Exposure = 23.75;
+                s.ServiceCount = 7;
+                s.LastExposureTickDay = 26;
                 Check("week save", true, LunStateCodec.TrySerialize(s, out var json, out _));
                 if (pillFirst)
                 {
@@ -165,6 +170,8 @@ namespace PlotExpansion.Tests
             var a = GreyPost(5, 0);
             a.AddictionWeek = 4;
             a.WeeklyAddictionGained = 2;
+            a.Exposure = 20.25;
+            a.ServiceCount = 7;
             var first = guard.BeginSession(a, "one", 1);
             foreach (int slot in new[] { 2, 1 })
             {
@@ -174,7 +181,8 @@ namespace PlotExpansion.Tests
                 fresh.Visit = new VisitSnapshot { Day = 26 };
                 LunRules.TryAccrueAddiction(fresh, AddictionSource.Purchase);
                 LunRules.CommitPendingAddiction(fresh);
-                Check("isolated " + slot, (1, 2), (fresh.WeeklyAddictionGained, a.WeeklyAddictionGained));
+                Check("isolated " + slot, (1,2,0.0,0,20.25,7),
+                    (fresh.WeeklyAddictionGained,a.WeeklyAddictionGained,fresh.Exposure,fresh.ServiceCount,a.Exposure,a.ServiceCount));
             }
         }
     }

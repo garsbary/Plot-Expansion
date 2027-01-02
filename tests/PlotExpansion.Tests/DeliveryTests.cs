@@ -95,7 +95,7 @@ namespace PlotExpansion.Tests
                 bool Pay(bool stash,long price)=>ServiceOrder.Stage(s,33,target,stash,price,123,gap==0?ServicePaymentEffect.Ineffective:ServicePaymentEffect.Effective);
                 if(target==3 || target==5) Check("stash guard",false,Pay(false,100));
                 if(gap>0) Check("short",false,Pay(true,50*gap-1));
-                Check("no premature fee",100,s.Favor);
+                Check("no premature fee or count",(100,0),(s.Favor,s.ServiceCount));
                 Check("not consumed",0,s.ServiceHistory);
                 Check("first",new[]{"LEN-SERVICE-DONE","LEN-SEIZED-FIRST","LEN-EVIDENCE-FIRST-G","LEN-SUPPLY-FIRST"}[target-2],
                     ServiceOrder.Feedback(s,target));
@@ -106,7 +106,7 @@ namespace PlotExpansion.Tests
                 copy.Line="white";
                 Check("shared repeat",target==2 || target==4?"LEN-SERVICE-DONE":"LEN-SERVICE-PICKUP",ServiceOrder.Feedback(copy,target));
                 Check("cost",100-LunRules.GetServiceFavorCost(target),copy.Favor);
-                Check("service marked",true,copy.Visit.ServiceUsed);
+                Check("service marked and counted", (true,1),(copy.Visit.ServiceUsed,copy.ServiceCount));
                 Check("overreach bit",gap==0?0:1<<(target-2),copy.OverreachHistory);
                 Check("source",gap>0,copy.Visit.OverturnAddiction);
                 Check("pending",false,ServiceOrder.Available(copy,33,target));

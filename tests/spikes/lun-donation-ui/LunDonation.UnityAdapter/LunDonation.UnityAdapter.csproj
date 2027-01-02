@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    仅编译校验用的 Unity 适配层原型：不部署、不复制游戏 DLL、不参与正式 Mod 构建。
+    需要本机游戏 Managed 目录（只读引用，Private=false）：
+      dotnet build -c Release -p:GameDir="E:\SteamLibrary\steamapps\common\Probably Stolen"
+    也可用环境变量 GAME_DIR。
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>LunDonation.UnityAdapter</AssemblyName>
+    <RootNamespace>PlotExpansion.Spike.DonationUi</RootNamespace>
+    <GameDir Condition="'$(GameDir)' == '' and '$(GAME_DIR)' != ''">$(GAME_DIR)</GameDir>
+    <ManagedDir>$(GameDir)\Probably Stolen_Data\Managed</ManagedDir>
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
+  </PropertyGroup>
+
+  <Target Name="CheckGameDir" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(GameDir)' == ''" Text="未找到 GameDir：请传 -p:GameDir=&quot;E:\SteamLibrary\steamapps\common\Probably Stolen&quot; 或设置 GAME_DIR。" />
+    <Error Condition="!Exists('$(ManagedDir)\Assembly-CSharp.dll')" Text="未找到 $(ManagedDir)\Assembly-CSharp.dll" />
+  </Target>
+
+  <ItemGroup>
+    <Compile Include="..\LunDonation.Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(ManagedDir)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(ManagedDir)\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(ManagedDir)\Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

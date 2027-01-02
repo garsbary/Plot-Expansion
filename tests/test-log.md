@@ -1,5 +1,9 @@
 # 游戏内验证记录
 
+## D-126/127 越级支付效果及安全回滚
+
+[D34 定向报告](reports/m3-schedule/payment126.md) · [游戏日志](reports/m3-schedule/payment126.txt)。两组有效、一组有毒样品均按实际价格进入替身登记，随后恢复原实例。正式服务终止和自然履约待实机。
+
 ## D-128 取消白线例行评查
 
 [离线回归与实机缺口](reports/m3-schedule/review128.md)。本项暂无新增游戏内证据。

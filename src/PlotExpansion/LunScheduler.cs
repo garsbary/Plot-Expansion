@@ -21,6 +21,7 @@ namespace PlotExpansion
             paidRequest=null;
             paidToken=null;
             scheduled = null;
+            queuedReplacement = default;
             tracking = null;
             if (loaded && service.TryCopyState(service.CurrentToken, out var s, out _))
             {
@@ -259,7 +260,11 @@ namespace PlotExpansion
             {
                 if (phase == null) LunRules.FinishFriday(s);
                 else s.Visit.Phase = phase;
-            })) Trace("friday=" + (phase ?? "cleared"));
+            }))
+            {
+                if(phase==null && (state.DeathPending || state.LunDead)) CancelQueuedReplacement(PlayerStore.Instance);
+                Trace("friday=" + (phase ?? "cleared"));
+            }
         }
 
         private void BindTrade(StoreClient client, PlayerStore store, int day, SaveSessionToken token)

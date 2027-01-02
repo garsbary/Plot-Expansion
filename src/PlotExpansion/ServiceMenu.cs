@@ -111,35 +111,45 @@ namespace PlotExpansion
             Dialogue Finish(int target,int fee,CounterPayment payment)
             {
                 string feedback=null;
-                bool Commit(long total)
+                bool fatal=false;
+                bool Commit(long total,ServicePaymentEffect effect)
                 {
                     if(!Allowed(target) || !Stash(target)) return false;
                     bool staged=false;
-                    return write(s=>{
+                    bool committed=write(s=>{
                         feedback=ServiceOrder.Feedback(s,target);
                         staged=ServiceOrder.Stage(s,arrival.Day,target,store.dumpingGroundStashFound,
-                            total,unchecked(arrival.Day*31+target));
+                            total,unchecked(arrival.Day*31+target),effect);
                     }) && staged;
+                    fatal=committed && effect==ServicePaymentEffect.Toxic;
+                    return committed;
                 }
                 if(!Allowed(target) || !Stash(target)) return Page();
                 if(payment==null)
                 {
-                    if(!Commit(0)) return Page();
+                    if(!Commit(0,ServicePaymentEffect.Ineffective)) return Page();
                 }
                 else
                 {
-                    var result=payment.Confirm(fee,Commit);
+                    var result=payment.ConfirmService(fee,Commit);
                     Trace("payment "+result);
                     if(result==Delivery<GameItem>.Result.Quarantined) isolated=true;
                     if(result!=Delivery<GameItem>.Result.Accepted)
                     {
                         if(!isolated)
-                            return Payment(target,fee,result==Delivery<GameItem>.Result.PendingPolicy?"[药效结算待确认，物品保留]":result==Delivery<GameItem>.Result.Short?
+                            return Payment(target,fee,result==Delivery<GameItem>.Result.Short?
                                 "……这些还不够。":"[未完成，请检查柜台]");
                         Return(false);
                         return Line("[交付异常，已停止重试]").SetNextDialogue(Back());
                     }
                 }
+                if(fatal)
+                {
+                    Trace("LEN-OVER-PAYMENT-TERMINAL");
+                    if(visit.EndHelp(number)) DialogUIManager.Instance.StartCoroutine(Leave());
+                    return null;
+                }
+
                 Return(true);
                 Trace(feedback);
                 return ServiceLines.Chain(feedback,client.displayName,Back());

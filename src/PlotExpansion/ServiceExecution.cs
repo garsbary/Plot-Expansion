@@ -7,13 +7,28 @@ namespace PlotExpansion
 {
     internal sealed partial class LunScheduler
     {
+        private (StoreClient Original,StoreClient Replacement,SaveSessionToken Token) queuedReplacement;
+
+        private void CancelQueuedReplacement(PlayerStore store)
+        {
+            var (original,replacement,token)=queuedReplacement;
+            if(replacement==null) return;
+            queuedReplacement=default;
+            var queue=store?.storeClientManager?.clientStack;
+            if(queue==null || !service.IsTokenCurrent(token)) return;
+            int index=queue.IndexOf(replacement);
+            if(index<0) return;
+            queue[index]=original;
+            ReleaseGate(replacement,"service canceled");
+        }
+
         private void EvidenceNight()
         {
             try
             {
                 int day=StoreStation.GetDayCounter();
                 if(day<=0 || !Live(out var owner,out var token) || owner!=this ||
-                    !service.TryCopyState(token,out var s,out _) || s.EvidenceRemoveDay!=day) return;
+                    !service.TryCopyState(token,out var s,out _) || s.LunDead || s.DeathPending || s.EvidenceRemoveDay!=day) return;
                 var p=PlayerStore.Instance;
                 var crimes=p.secData.crimeAmount;
                 int percent=NetworkUpgradeList.WILD_FIXER_PERCENT[1],flat=NetworkUpgradeList.WILD_FIXER_FLAT[1];
@@ -65,10 +80,11 @@ namespace PlotExpansion
                     if(index!=-1) return;
                     index=i;
                 }
-                if(index<0 || !a.service.TryCopyState(t,out var s,out _) || !s.InspectionReplaceArmed) return;
+                if(index<0 || !a.service.TryCopyState(t,out var s,out _) || s.LunDead || s.DeathPending || !s.InspectionReplaceArmed) return;
                 int day=StoreStation.GetDayCounter();
                 var c=a.Replacement(t,day);
                 a.Protect(c,t,day);
+                a.queuedReplacement=(queue[index],c,t);
                 queue[index]=c;
                 Trace("ordinary replacement queued");
             }
@@ -97,7 +113,7 @@ namespace PlotExpansion
                 p.DismissCurrentClient(false,true,true);
             }
             c.mainDialogue.SetText(c.displayName,"……").SetStartAction(()=>{
-                if(!Current() || !service.TryCopyState(t,out var s,out _) || !s.InspectionReplaceArmed ||
+                if(!Current() || !service.TryCopyState(t,out var s,out _) || s.LunDead || s.DeathPending || !s.InspectionReplaceArmed ||
                     !Change(t,v=>v.InspectionReplaceArmed=false))
                 {
                     DialogUIManager.Instance.StartCoroutine(Leave());
@@ -113,7 +129,10 @@ namespace PlotExpansion
             c.CompleteClientCreation(false);
             c.CanReturn=c.CanReturnAsBuyer=false;
             c.tryInterceptDismiss=Block;
-            c.OnDismiss=()=>ended=true;
+            c.OnDismiss=()=>{
+                ended=true;
+                if(queuedReplacement.Replacement==c) queuedReplacement=default;
+            };
             return c;
         }
     }

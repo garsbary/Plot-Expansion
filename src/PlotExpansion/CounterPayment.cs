@@ -35,14 +35,20 @@ namespace PlotExpansion
             return true;
         }
         internal Delivery<GameItem>.Result Confirm(int required,Func<long,bool> commit,Func<GameItem,bool> eligible=null,Action<GameItem,long> received=null)
+            => Confirm(required,(amount,_)=>commit(amount),eligible,received);
+
+        internal Delivery<GameItem>.Result ConfirmService(int required,Func<long,ServicePaymentEffect,bool> commit)
+            => Confirm(required,commit,null,null);
+
+        private Delivery<GameItem>.Result Confirm(int required,Func<long,ServicePaymentEffect,bool> commit,
+            Func<GameItem,bool> eligible,Action<GameItem,long> received)
         {
             var table=EmporiumEntry.Instance.backInvinvElement;
-            var counts=new Dictionary<GameItem,int>();
+            var evidence=new Dictionary<GameItem,(int Count,long Value,ServicePaymentEffect Effect)>();
             var taken=new List<GameItem>();
             bool Present(GameItem x)=>table.childItems.Contains(x) && x.parentInventory==table;
             Quoted=0;
-            bool unresolved=false;
-            var values=new Dictionary<GameItem,long>();
+            var batchEffect=ServicePaymentEffect.Ineffective;
             long? Price(GameItem x)
             {
                 var kind=LunScheduler.ClassifyDrug(x);
@@ -56,35 +62,37 @@ namespace PlotExpansion
                     Debug.LogWarning("[PlotExpansion] payment evidence unavailable "+x.identifier);
                     return null;
                 }
-                // O-27 does not change the quote. Only commit when both proposed policies agree.
-                unresolved|=chemical && (toxic || effect<2);
-                if(counts.TryGetValue(x,out int count) && count!=x.unitCount) return null;
-                counts[x]=x.unitCount;
                 long unit=x.GetCurrentValue(false,false,true,false,0);
                 if(unit<0) return null;
                 long value=checked(unit*x.unitCount);
-                values[x]=value;
+                var itemEffect=eligible!=null ? ServicePaymentEffect.Ineffective : ServiceOrder.PaymentEffect(chemical,effect,toxic);
+                var current=(x.unitCount,value,itemEffect);
+                if(evidence.TryGetValue(x,out var quoted) && quoted!=current) return null;
+                evidence[x]=current;
                 return value;
             }
             var result=tx.Confirm(table.childItems.ToArray(),required,Price,x=>{
-                received?.Invoke(x,values[x]);
+                var entry=evidence[x];
+                if(entry.Effect>batchEffect) batchEffect=entry.Effect;
+                received?.Invoke(x,entry.Value);
                 taken.Add(x);
                 return table.Expel(x) && x.parentInventory==null && !table.childItems.Contains(x);
             },Present,x=>{
-                if(x.parentInventory!=null || x.unitCount!=counts[x]) return false;
+                int count=evidence[x].Count;
+                if(x.parentInventory!=null || x.unitCount!=count) return false;
                 // TryAcceptAll can split or merge a stack, losing the original reference.
                 var slot=table.TryFindOneValidInventorySlot(x);
-                if(slot==null || slot.targetItem!=null || slot.numTransfer<counts[x] ||
-                    x.MaxNumRemove()<counts[x]) return false;
-                return slot.TryAcceptOnce(counts[x])==counts[x] && Present(x) && x.unitCount==counts[x];
+                if(slot==null || slot.targetItem!=null || slot.numTransfer<count ||
+                    x.MaxNumRemove()<count) return false;
+                return slot.TryAcceptOnce(count)==count && Present(x) && x.unitCount==count;
             },amount=>taken.All(x=>x.parentInventory==null && !table.childItems.Contains(x) &&
-                x.unitCount==counts[x]) && !unresolved && commit(amount),
+                x.unitCount==evidence[x].Count) && commit(amount,batchEffect),
                 x=>eligible!=null ? eligible(x) : LunScheduler.ClassifyDrug(x)!=LunPurchase.Drug.None,
-                total=>{ Quoted=total; return !unresolved; });
+                total=>Quoted=total);
             if(result==Delivery<GameItem>.Result.Accepted)
                 foreach(var x in taken) x.Destroy();
             if(result==Delivery<GameItem>.Result.Quarantined)
-                foreach(var x in tx.Unrestored) Debug.LogError("[PlotExpansion] payment isolated "+x.identifier+" count="+counts[x]);
+                foreach(var x in tx.Unrestored) Debug.LogError("[PlotExpansion] payment isolated "+x.identifier+" count="+evidence[x].Count);
             return result;
         }
     }

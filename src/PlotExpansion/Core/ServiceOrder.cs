@@ -3,8 +3,16 @@ using System.Collections.Generic;
 
 namespace PlotExpansion.Core
 {
+    internal enum ServicePaymentEffect { Ineffective, Effective, Toxic }
+
     internal static class ServiceOrder
     {
+        internal static ServicePaymentEffect PaymentEffect(bool chemical,int euphoriaLevel,bool toxic)
+        {
+            if(toxic) return ServicePaymentEffect.Toxic;
+            return !chemical || euphoriaLevel>=2 ? ServicePaymentEffect.Effective : ServicePaymentEffect.Ineffective;
+        }
+
         internal static int ReduceEvidence(int raw,int percent,int flat)
         {
             if(raw<=0) return 0;
@@ -44,13 +52,22 @@ namespace PlotExpansion.Core
         }
 
         // Mutate only a transaction copy, after the counter has been revalidated.
-        internal static bool Stage(LunState s,int day,int target,bool stash,long paid,int seed)
+        internal static bool Stage(LunState s,int day,int target,bool stash,long paid,int seed,ServicePaymentEffect effect)
         {
             if(!Available(s,day,target) || ((target==3 || target==5) && !stash)) return false;
             var v=s.Visit;
             int required=LunRules.GetOverreachContrabandValue(v.RankAtArrival,target);
-            if(paid<required || (required==0 && paid!=0) ||
+            if(paid<required || (required==0 && (paid!=0 || effect!=ServicePaymentEffect.Ineffective)) ||
                (required>0 && (!s.OverreachOffered || v.OverturnAddiction))) return false;
+            if(effect==ServicePaymentEffect.Toxic)
+            {
+                s.DeathPending=true;
+                s.InspectionReplaceArmed=false;
+                s.EvidenceRemoveDay=0;
+                s.StashDeliveries.Clear();
+                return true;
+            }
+
             int fee=LunRules.GetServiceFavorCost(target);
             switch(target)
             {
@@ -63,7 +80,8 @@ namespace PlotExpansion.Core
             s.Exposure=LunRules.AddExposure(s.Exposure,LunRules.GetTotalServiceExposureGain(v.RankAtArrival,target));
             if(required>0)
             {
-                LunRules.TryAccrueAddiction(s,AddictionSource.Overreach);
+                if(effect==ServicePaymentEffect.Effective)
+                    LunRules.TryAccrueAddiction(s,AddictionSource.Overreach);
                 s.OverreachHistory|=1<<(target-2);
             }
             if(target>=3) s.ServiceHistory|=1<<(target-3);
@@ -75,12 +93,12 @@ namespace PlotExpansion.Core
     // Counter items remain intact until the durable effect has been staged successfully.
     internal sealed class Delivery<T> where T:class
     {
-        internal enum Result { Short, PendingPolicy, Invalid, Busy, Failed, Quarantined, Accepted }
+        internal enum Result { Short, Invalid, Busy, Failed, Quarantined, Accepted }
         private bool busy,closed;
         internal readonly List<T> Unrestored=new List<T>();
         internal Result Confirm(IEnumerable<T> items,int required,Func<T,long?> price,
             Func<T,bool> remove,Func<T,bool> present,Func<T,bool> restore,Func<long,bool> commit,
-            Func<T,bool> include=null,Func<long,bool> allow=null)
+            Func<T,bool> include=null,Action<long> quote=null)
         {
             if(closed || busy) return Result.Busy;
             busy=true;
@@ -101,7 +119,11 @@ namespace PlotExpansion.Core
                     batch.Add((item,amount.Value));
                 }
                 if(batch.Count==0 || total<required) return Result.Short;
-                if(allow!=null && !allow(total)) return Result.PendingPolicy;
+                quote?.Invoke(total);
+                // Verify the entire quote before any item leaves the counter.
+                foreach(var entry in batch)
+                    if(!present(entry.Item) || (include!=null && !include(entry.Item)) || price(entry.Item)!=entry.Value)
+                        return Result.Invalid;
                 foreach(var entry in batch)
                 {
                     if((include!=null && !include(entry.Item)) || !present(entry.Item) || price(entry.Item)!=entry.Value) throw new InvalidOperationException();

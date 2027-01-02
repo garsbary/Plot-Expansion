@@ -31,14 +31,17 @@ namespace PlotExpansion
                 long want=x.GetCurrentValue(false,false)+other.GetCurrentValue(false,false);
                 int calls=0;
                 var tx=new CounterPayment();
-                var result=tx.Confirm(50,total=>{calls++;return false;});
+                var result=tx.ConfirmService(50,(total,outcome)=>{
+                    calls++;
+                    Debug.Log($"[chem] staged substitute total={total} outcome={outcome}");
+                    return false;
+                });
                 Debug.Log($"[chem] result={result} actual={tx.Quoted} expected={want} calls={calls} originals={table.childItems.Contains(x) && table.childItems.Contains(other)}");
                 if(!table.Expel(x) || !table.Expel(other)) yield break;
                 x.Destroy(); other.Destroy();
             }
             Debug.Log("[chem] complete samples="+seen.Count);
-            if(!Valid(t) || table.childItems.Count!=0) yield break;
-            yield return BatterySample(t,true);
+            Debug.Log("[chem] table empty after cleanup="+(table.childItems.Count==0));
         }
     }
 }

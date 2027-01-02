@@ -1,0 +1,11 @@
+[chem] sample=dream_dust/2/False read=True model=True purity=70.8 native=2/False
+[chem] staged substitute total=68 outcome=Effective
+[chem] result=Failed actual=68 expected=68 calls=1 originals=True
+[chem] sample=fanta_pill/4/False read=True model=True purity=62.4 native=4/False
+[chem] staged substitute total=62 outcome=Effective
+[chem] result=Failed actual=62 expected=62 calls=1 originals=True
+[chem] sample=fanta_pill/4/True read=True model=True purity=75.2 native=4/True
+[chem] staged substitute total=62 outcome=Toxic
+[chem] result=Failed actual=62 expected=62 calls=1 originals=True
+[chem] complete samples=3
+[chem] table empty after cleanup=True

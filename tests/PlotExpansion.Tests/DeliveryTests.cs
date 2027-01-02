@@ -92,7 +92,7 @@ namespace PlotExpansion.Tests
                 s.Addiction=9;
                 s.OverreachOffered=true;
                 s.Visit=new VisitSnapshot { Kind="fri",Day=33,RankAtArrival=target-gap,TierAtArrival=3 };
-                bool Pay(bool stash,long price)=>ServiceOrder.Stage(s,33,target,stash,price,123);
+                bool Pay(bool stash,long price)=>ServiceOrder.Stage(s,33,target,stash,price,123,gap==0?ServicePaymentEffect.Ineffective:ServicePaymentEffect.Effective);
                 if(target==3 || target==5) Check("stash guard",false,Pay(false,100));
                 if(gap>0) Check("short",false,Pay(true,50*gap-1));
                 Check("no premature fee",100,s.Favor);

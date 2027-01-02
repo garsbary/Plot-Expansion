@@ -90,6 +90,13 @@ namespace PlotExpansion.Core
             return true;
         }
 
+        internal bool EndHelp(int number)
+        {
+            if(Phase!=Step.Help || MenuNumber!=number || MenuPending) return false;
+            Phase=Step.Exit;
+            return true;
+        }
+
         internal bool Finish()
         {
             if (Phase != Step.Exit) return false;

@@ -14,10 +14,10 @@
 
 ```powershell
 # 离线测试（不引用游戏程序集、不联网）
-C:\Users\garsbary\.dotnet\dotnet.exe run -c Release --project tests/spikes/lun-donation-ui/LunDonation.Tests
+dotnet run -c Release --project tests/spikes/lun-donation-ui/LunDonation.Tests
 
 # 适配层仅编译校验（只读引用游戏 DLL，不复制到输出，不安装到游戏目录）
-C:\Users\garsbary\.dotnet\dotnet.exe build -c Release `
+dotnet build -c Release `
   -p:GameDir="E:\SteamLibrary\steamapps\common\Probably Stolen" `
   tests/spikes/lun-donation-ui/LunDonation.UnityAdapter
 ```

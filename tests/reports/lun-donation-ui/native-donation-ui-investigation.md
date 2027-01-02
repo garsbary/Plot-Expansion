@@ -22,7 +22,7 @@
 | 参考总控机制 | `docs/lun-mechanics-review` @ `570eeaa4f15bc4220be7e04a491597af1f2c18cb` |
 | 参考剧情 | `docs/len-dialogue-d26-draft` @ `ea43d0e1bcd17f90d62f91a25337c0ce81acddbd`（仅对接口径，未改剧情稿） |
 | 阶段 | 仅静态只读反编译 + 离线原型/离线测试；**无游戏实机证据** |
-| 工具链 | .NET SDK 10.0.405（`C:\Users\garsbary\.dotnet\dotnet.exe`）；git 2.55.0；无游戏内运行 |
+| 工具链 | .NET SDK 10.0.405（`dotnet`）；git 2.55.0；无游戏内运行 |
 
 **已核对的分支现状**：远端不存在 `spike/lun-stash-delivery` 与 `spike/lun-donation-ui`；本专项未夹带物资专项改动。
 

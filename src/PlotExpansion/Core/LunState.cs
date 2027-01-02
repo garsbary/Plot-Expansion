@@ -70,6 +70,7 @@ namespace PlotExpansion.Core
         [JsonProperty("reportedMask")]
         public int ReportedMask { get; set; }
 
+        /// <summary>D-128 停用后的历史字段，仅为旧档保留。</summary>
         [JsonProperty("thirdReachedGrey")]
         public bool ThirdReachedGrey { get; set; }
 
@@ -182,11 +183,11 @@ namespace PlotExpansion.Core
         [JsonProperty("inspection")]
         public InspectionState Inspection { get; set; }
 
-        /// <summary>例行评查对象（scheduledDay / done / result / applied）；默认 null。</summary>
+        /// <summary>D-128 停用后的例行评查记录，仅为旧档保留。</summary>
         [JsonProperty("routineReview")]
         public RoutineReviewState RoutineReview { get; set; }
 
-        /// <summary>评查后的后续台词标记；默认 null。</summary>
+        /// <summary>D-128 停用后的评查反馈标记，仅为旧档保留。</summary>
         [JsonProperty("reviewFlags")]
         public ReviewFlags ReviewFlags { get; set; }
 

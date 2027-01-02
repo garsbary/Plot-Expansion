@@ -13,7 +13,6 @@ namespace PlotExpansion.Core
         internal readonly string Line;
         internal readonly bool Thanks, Prior, Warn, Help, Weak;
         private readonly int priorMask;
-        private readonly bool review;
         private bool confirmed;
         private readonly string lastPromotion;
 
@@ -44,7 +43,6 @@ namespace PlotExpansion.Core
             Weak = s.LowPotencyFeedbackPending;
             Warn = Rank >= 1 && Favor >= 30;
             Help = LunRules.CanRequest(Rank,Tier,Line==LunLines.Grey,2);
-            review = Line == LunLines.White && Rank >= 3 && (s.ThirdReachedGrey ? Thanks : Previous < 3);
             if(Batch!=0) foreach(var id in Lines()) lastPromotion=id;
         }
 
@@ -97,7 +95,7 @@ namespace PlotExpansion.Core
 
         internal bool Checkpoint(string id) => id!=null && (id==lastPromotion ||
             id=="[LEN-FRI-RECOVER-THANKS]" || id=="[LEN-FRI-RECOVER-PRIOR]" ||
-            id=="[LEN-LOW-POTENCY]" || id.StartsWith("[LEN-FRI-RANK-",StringComparison.Ordinal));
+            id=="[LEN-LOW-POTENCY]");
 
         internal void Progress(LunState s,string finished)
         {
@@ -105,13 +103,10 @@ namespace PlotExpansion.Core
                s.ReportedMask!=priorMask || s.LastOpening!=Day) return;
             if(finished==lastPromotion) { Confirm(s); return; }
             if(finished=="[LEN-LOW-POTENCY]" && Weak) s.LowPotencyFeedbackPending=false;
-            if(finished.StartsWith("[LEN-FRI-RANK-",StringComparison.Ordinal) && !s.ThirdReachedGrey)
-                ScheduleReview(s);
             if(finished=="[LEN-FRI-RECOVER-THANKS]" && Thanks && s.ThanksPending)
             {
                 s.ThanksPending=false;
                 s.PriorPending=Prior;
-                if(s.ThirdReachedGrey) ScheduleReview(s);
             }
             if(finished=="[LEN-FRI-RECOVER-PRIOR]" && Prior) s.PriorPending=false;
         }
@@ -122,15 +117,7 @@ namespace PlotExpansion.Core
                 s.Visit.Day != Day || priorMask != s.ReportedMask || (Done(s) & Batch) != Batch) return false;
             confirmed = true;
             s.ReportedMask |= Batch;
-            if(!s.ThirdReachedGrey) ScheduleReview(s);
             return true;
-        }
-
-        private void ScheduleReview(LunState s)
-        {
-            if (review && s.RoutineReview?.Done != true && s.RoutineReview?.Applied != true &&
-                (s.RoutineReview?.ScheduledDay ?? 0) == 0 && (s.ReviewFlags?.LunReviewedAtRank ?? 0) == 0)
-                s.RoutineReview = new RoutineReviewState { ScheduledDay = Day+1 };
         }
     }
 }

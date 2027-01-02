@@ -13,13 +13,14 @@ namespace PlotExpansion.Tests
         {
             if (!LunStateCodec.TryDeserialize(Console.In.ReadToEnd(),out var s,out _) ||
                 s.LastOpening!=61 || s.Rank!=4 || s.Favor!=80 || s.ReportedMask!=3 ||
-                FridayReport.Done(s)!=15 || s.RoutineReview?.ScheduledDay!=62 ||
+                FridayReport.Done(s)!=15 || (s.RoutineReview!=null && s.RoutineReview.ScheduledDay!=62) ||
                 s.LowPotencyFeedbackPending || !s.Opps.Select(x=>x.Day).SequenceEqual(new[]{29,36,54,57,0,0}))
             {
                 Console.Error.WriteLine("UNKNOWN: missing or incompatible D62 sample");
                 return 2;
             }
             void Log(string stage) => Console.WriteLine($"{stage} rank={s.Rank} favor={s.Favor} paid={FridayReport.Done(s)} told={s.ReportedMask} review={s.RoutineReview?.ScheduledDay} last={s.LastOpening} weak={s.LowPotencyFeedbackPending} days={string.Join(",",s.Opps.Select(x=>x.Day))}");
+            int? legacyReviewDay=s.RoutineReview?.ScheduledDay;
             Log("disk62");
             if(!W.Record(s,5,63)) return 1;
             foreach(int day in new[]{68,75})
@@ -48,7 +49,7 @@ namespace PlotExpansion.Tests
                 Log($"sim{day}-warning");
                 LunRules.FinishFriday(s);
                 s=ReloadWindow(s);
-                if(s.ReportedMask!=(old|batch) || s.RoutineReview?.ScheduledDay!=62 ||
+                if(s.ReportedMask!=(old|batch) || s.RoutineReview?.ScheduledDay!=legacyReviewDay ||
                     s.Opps[4].Day!=63 || W.Open(s,day)!=null || W.Open(s,day-7)!=null) return 1;
             }
             Console.WriteLine("PASS disk decode + simulated Friday callbacks");
@@ -77,7 +78,7 @@ namespace PlotExpansion.Tests
                 bool ranked=told || point=="rank";
                 if(ranked) r.Progress(s,lines[n]);
                 if(told) r.Progress(s,lines.Last());
-                Check("observed "+point,(ranked?69:0,told?3|batch:3),
+                Check("observed "+point,(0,told?3|batch:3),
                     (s.RoutineReview?.ScheduledDay??0,s.ReportedMask));
                 LunRules.FinishFriday(s);
                 r.Progress(s,lines.Last());
@@ -92,7 +93,7 @@ namespace PlotExpansion.Tests
                     Check("stale callback",3,s.ReportedMask);
                     if(point=="twice") { s=ReloadWindow(s); f+=7; retry=W.Open(s,f); }
                     retry.Progress(s,retry.Lines().Last());
-                    Check("review once",ranked?69:f+1,s.RoutineReview.ScheduledDay);
+                    Check("interrupted promotion never schedules a review",true,s.RoutineReview==null);
                     f+=7;
                 }
                 var next=W.Open(s,f);

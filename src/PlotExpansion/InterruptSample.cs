@@ -41,12 +41,12 @@ namespace PlotExpansion
             else if(station.dayCounter==62)
             {
                 if(load.Rank!=4 || load.Favor!=80 || load.ReportedMask!=3 || load.LastOpening!=61 ||
-                   load.Opps[4].State!="locked" || load.RoutineReview?.ScheduledDay!=62) yield break;
+                   load.Opps[4].State!="locked") yield break;
                 if(!Change(t,s=>PromotionWindow.Record(s,5,63))) yield break;
             }
             else if(station.dayCounter!=69 || load.Rank!=4 || load.Favor!=80 || load.ReportedMask!=15 ||
-                load.LastOpening!=68 || load.Opps[4].State!="earned" || load.Opps[4].Day!=63 ||
-                load.RoutineReview?.ScheduledDay!=62) yield break;
+                load.LastOpening!=68 || load.Opps[4].State!="earned" || load.Opps[4].Day!=63) yield break;
+            int? legacyReviewDay=load.RoutineReview?.ScheduledDay;
             // Load the native save from the previous process before advancing to another Friday.
             foreach(int day in new[]{first?61:station.dayCounter==62?68:75})
             {
@@ -67,6 +67,8 @@ namespace PlotExpansion
                 p.TryCallNextClient();
                 bool arrived=false,forced=false,bell=false,leave=false;
                 Dialogue seen=null;
+                int openingIndex=-1;
+                int afterRankAnnouncement=-1;
                 for(int i=0;i<130;i++)
                 {
                     yield return new WaitForSecondsRealtime(.35f);
@@ -79,10 +81,25 @@ namespace PlotExpansion
                         int index=0;
                         var cursor=lun.mainDialogue;
                         while(cursor!=null && cursor!=seen && index<80) { cursor=cursor.nextDialogue; index++; }
-                        if(cursor==seen) Log("opening-index="+index);
+                        openingIndex=cursor==seen?index:-1;
+                        if(openingIndex>=0) Log("opening-index="+index);
                     }
-                    if(!arrived && s.LastOpening==day) { Log("paid"); arrived=true; }
-                    if(arrived && !forced && ((day==61 && s.RoutineReview?.ScheduledDay==62 && s.ReportedMask==3) ||
+                    if(!arrived && s.LastOpening==day)
+                    {
+                        Log("paid");
+                        arrived=true;
+                        if(day==61)
+                        {
+                            var report=new FridayReport(s,day);
+                            afterRankAnnouncement=0;
+                            foreach(string id in report.Lines())
+                            {
+                                afterRankAnnouncement+=FridayText.Resolve(id,report.Rank).Length;
+                                if(id.StartsWith("[LEN-FRI-RANK-",System.StringComparison.Ordinal)) break;
+                            }
+                        }
+                    }
+                    if(arrived && !forced && ((day==61 && afterRankAnnouncement>=0 && openingIndex==afterRankAnnouncement && s.ReportedMask==3) ||
                         (day==68 && s.ReportedMask==15)))
                     {
                         Log(day==61?"first-intro":"warning");
@@ -113,7 +130,7 @@ namespace PlotExpansion
                 if(!p.CanEndDay() || !service.TryCopyState(t,out var result,out _) ||
                    result.LastOpening!=day || result.ReportedMask!=(day==61?3:day==68?15:31) ||
                    result.Favor!=(day==75?100:80) || result.Rank!=(day==75?5:4) ||
-                   result.RoutineReview?.ScheduledDay!=62 || result.Visit!=null) yield break;
+                   result.RoutineReview?.ScheduledDay!=legacyReviewDay || result.Visit!=null) yield break;
                 shutter.OnClick();
                 if(StoreUIManager.Instance.closeShutterConfirmationPanel.activeSelf) shutter.EndAndClose();
                 yield return new WaitForSecondsRealtime(5);

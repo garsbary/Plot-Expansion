@@ -32,7 +32,7 @@ namespace PlotExpansion.Tests
             var grey=Promotions(7,false,"grey");
             grey.Line="white"; grey.ThanksPending=true; grey.ReportedMask=7;
             W.Open(grey,47).Progress(grey,"[LEN-FRI-RECOVER-THANKS]");
-            Check("return white",48,grey.RoutineReview?.ScheduledDay??0);
+            Check("return white without review",(false,0),(grey.ThanksPending,grey.RoutineReview?.ScheduledDay??0));
             foreach(bool opened in new[]{false,true})
             foreach(bool delivered in new[]{false,true})
             foreach(bool sale in new[]{false,true})

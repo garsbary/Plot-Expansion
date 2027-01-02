@@ -54,12 +54,48 @@ namespace PlotExpansion.Tests
             var returned=Promotions(7,false,"grey");
             returned.ReportedMask=7;
             returned.Line="white";
+            returned.ThirdReachedGrey=true;
             returned.ThanksPending=true;
             returned.OverreachHistory=1;
             var thanks=W.Open(returned,61);
             thanks.Progress(returned,"[LEN-FRI-RECOVER-THANKS]");
             W.Open(returned,68).Confirm(returned);
-            Check("O17 single review",62,returned.RoutineReview?.ScheduledDay??0);
+            Check("D-128 recovery preserves history without a review",true,returned.ThirdReachedGrey && returned.RoutineReview==null);
+            foreach (bool completed in new[] { false, true })
+            {
+                // A legacy review date may coincide with a real visit, or have already passed.
+                var legacy = Promotions(13);
+                legacy.ReportedMask = 13;
+                legacy.Favor = 72;
+                legacy.ThirdReachedGrey = true;
+                legacy.RoutineReview = new RoutineReviewState
+                {
+                    ScheduledDay = 41,
+                    Done = completed,
+                    Applied = completed,
+                    Result = completed ? "good" : "",
+                };
+                legacy.ReviewFlags = new ReviewFlags
+                {
+                    LunReviewGood = completed,
+                    LunReviewedAtRank = completed ? 3 : 0,
+                };
+                legacy.Opps[1].State = OpportunityStates.Open;
+                legacy = ReloadWindow(legacy);
+
+                Check("D-128 no replacement for the battery errand", LunSchedule.Battery, LunSchedule.Due(legacy, 41));
+                Check("D-128 no overdue visitor", true, LunSchedule.Due(legacy, 42) == null);
+                Check("D-128 normal Friday remains due", LunSchedule.Friday, LunSchedule.Due(legacy, 47));
+                var next = W.Open(legacy, 47);
+                Check("D-128 no review feedback", true, !next.Lines().Any());
+                next.Confirm(legacy);
+                legacy = ReloadWindow(legacy);
+                Check("D-128 legacy review stays inert after reload",
+                    (72, 41, completed, completed, completed, completed ? 3 : 0, true),
+                    (legacy.Favor, legacy.RoutineReview.ScheduledDay, legacy.RoutineReview.Done,
+                        legacy.RoutineReview.Applied, legacy.ReviewFlags.LunReviewGood,
+                        legacy.ReviewFlags.LunReviewedAtRank, legacy.ThirdReachedGrey));
+            }
             Check("no invented prior",false,LunStateCodec.TryDeserialize("{\"priorPending\":true}",out _,out _));
             Check("strict cursor",false,LunStateCodec.TryDeserialize("{\"priorPending\":1}",out _,out _));
             foreach(var route in new[]{"white","grey"})
@@ -86,7 +122,7 @@ namespace PlotExpansion.Tests
                 if(old==3 && n==2) Check("lead",route=="grey"?"另外，":"对了，",batch.Lead(lines.Last()));
                 if(delta==0) Check("five",n,lines.Length);
                 batch.Confirm(model);
-                Check("D91",route=="white" && old<3 && old+n>=3?62:0,model.RoutineReview?.ScheduledDay??0);
+                Check("D-128 no new review",true,model.RoutineReview==null && !model.ThirdReachedGrey);
             }
             var choice=Contributions((1,29),(3,26),(4,27));
             Check("primary before night","[LEN-FRI-TURNIN-MAIN][LEN-FRI-NIGHT-SHORT]",

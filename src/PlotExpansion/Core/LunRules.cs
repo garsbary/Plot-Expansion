@@ -652,7 +652,6 @@ namespace PlotExpansion.Core
             opp.State = OpportunityStates.Done;
             state.Favor = ApplyFavorDelta(state.Favor, AdvancementFavorGain);
             state.Rank = CalculateRank(state);
-            if (state.Line == LunLines.Grey && state.Rank >= 3) state.ThirdReachedGrey = true;
         }
 
         // ───────────────────────── 服务扣费 / 越权 ─────────────────────────

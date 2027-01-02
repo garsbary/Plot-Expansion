@@ -26,7 +26,7 @@ namespace PlotExpansion.Tests
                     loaded.AssailantReported != ((mask & 4) != 0)) return 4;
             }
             if (!LunStateCodec.TryDeserialize(Console.ReadLine(),out var snapshot,out _) ||
-                snapshot.ReportedMask != 7 || snapshot.RoutineReview?.ScheduledDay != 34 ||
+                snapshot.ReportedMask != 7 || snapshot.RoutineReview != null ||
                 snapshot.Rank != 3 || snapshot.Opps[3].State != OpportunityStates.Earned ||
                 new FridayReport(snapshot,40).Batch != 0 ||
                 PromotionWindow.Open(snapshot,40).Batch != 8 || snapshot.Rank != 4) return 5;
@@ -42,7 +42,7 @@ namespace PlotExpansion.Tests
             {
                 if(!LunStateCodec.TryDeserialize(Console.ReadLine(),out var interrupted,out _) ||
                    interrupted.Favor!=80 || interrupted.Rank!=4 || interrupted.ReportedMask!=(warning?15:3) ||
-                   interrupted.RoutineReview?.ScheduledDay!=62) return 9;
+                   interrupted.RoutineReview!=null) return 9;
                 var follow=PromotionWindow.Open(interrupted,68);
                 if(follow.Batch!=(warning?16:12) || interrupted.Favor!=(warning?100:80)) return 10;
             }

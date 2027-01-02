@@ -1,5 +1,9 @@
 # 游戏内验证记录
 
+## D-128 取消白线例行评查
+
+[离线回归与实机缺口](reports/m3-schedule/review128.md)。本项暂无新增游戏内证据。
+
 ## D-121/123 柜台实物恢复
 
 [测试记录](reports/m3-schedule/counter125.md) · [游戏日志](reports/m3-schedule/counter125.txt)。实物回滚、补价与重入定向验证，堆叠使用游戏内模拟商品。
